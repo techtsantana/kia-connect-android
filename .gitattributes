@@ -1,0 +1,12 @@
+# Normaliza finales de línea en el repositorio (LF en el índice).
+* text=auto
+
+# Scripts que se ejecutan en Linux/macOS: siempre LF, también en checkouts de Windows.
+gradlew text eol=lf
+*.sh text eol=lf
+
+# Scripts de Windows: CRLF.
+*.bat text eol=crlf
+
+# Binarios.
+*.jar binary
