@@ -5,8 +5,11 @@ plugins {
 
 android {
     namespace = "io.github.techtsantana.kiaconnect"
-    // 37 lo exige androidx.core:core-ktx 1.20.0 (minCompileSdk=37).
-    compileSdk = 37
+    // 37.1: Compose 1.13.1 (BOM 2026.12.00) exige compilar contra 37.1 o superior;
+    // core-ktx 1.20.0 pide al menos 37. targetSdk sigue en 36.
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "io.github.techtsantana.kiaconnect"
