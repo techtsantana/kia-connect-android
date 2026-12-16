@@ -1,0 +1,102 @@
+{
+  "retCode": "S",
+  "resCode": "0000",
+  "resMsg": {
+    "state": {
+      "Vehicle": {
+        "Date": "20200101120000.000",
+        "Offset": "1",
+        "DrivingReady": 0,
+        "Body": {
+          "Hood": { "Open": 0 },
+          "Trunk": { "Open": 0 },
+          "Sunroof": { "Glass": { "Open": 0 } },
+          "Windshield": {
+            "Front": { "Defog": { "State": 0 }, "WasherFluid": { "LevelLow": 0 } },
+            "Rear": { "Defog": { "State": 1 } }
+          },
+          "Lights": {
+            "Front": {
+              "HeadLamp": { "SystemWarning": 0 },
+              "Left": { "Low": { "Warning": 0 }, "High": { "Warning": 0 }, "TurnSignal": { "Warning": 0 } },
+              "Right": { "Low": { "Warning": 0 }, "High": { "Warning": 0 }, "TurnSignal": { "Warning": 0 } }
+            },
+            "Rear": {
+              "Left": { "StopLamp": { "Warning": 0 }, "TurnSignal": { "Warning": 0 } },
+              "Right": { "StopLamp": { "Warning": 0 }, "TurnSignal": { "Warning": 0 } }
+            },
+            "Hazard": { "Alert": 0 }
+          }
+        },
+        "Cabin": {
+          "Door": {
+            "Row1": { "Driver": { "Open": 0, "Lock": 0 }, "Passenger": { "Open": 0, "Lock": 0 } },
+            "Row2": { "Left": { "Open": 0, "Lock": 0 }, "Right": { "Open": 0, "Lock": 0 } }
+          },
+          "Window": {
+            "Row1": { "Driver": { "Open": 0, "OpenLevel": 0 }, "Passenger": { "Open": 0, "OpenLevel": 2 } },
+            "Row2": { "Left": { "Open": 0, "OpenLevel": 0 }, "Right": { "Open": 0, "OpenLevel": 0 } }
+          },
+          "HVAC": {
+            "Row1": {
+              "Driver": {
+                "Temperature": { "Value": "OFF", "Unit": 0 },
+                "Blower": { "SpeedLevel": 3 }
+              }
+            },
+            "OutsideTemperature": { "Value": 15, "Unit": 0 }
+          },
+          "SteeringWheel": { "Heat": { "State": 0 } },
+          "Seat": {
+            "Row1": {
+              "Driver": { "Climate": { "State": 2 } },
+              "Passenger": { "Climate": { "State": 0 } }
+            },
+            "Row2": {
+              "Left": { "Climate": { "State": 0 } },
+              "Right": { "Climate": { "State": 0 } }
+            }
+          }
+        },
+        "Chassis": {
+          "Axle": {
+            "Row1": {
+              "Left": { "Tire": { "PressureLow": 0, "Pressure": 24 } },
+              "Right": { "Tire": { "PressureLow": 0, "Pressure": 25 } }
+            },
+            "Row2": {
+              "Left": { "Tire": { "PressureLow": 0, "Pressure": 26 } },
+              "Right": { "Tire": { "PressureLow": 0, "Pressure": 27 } }
+            },
+            "Tire": { "PressureLow": 0, "PressureUnit": 2 }
+          },
+          "Brake": { "Fluid": { "Warning": 0 } }
+        },
+        "Drivetrain": {
+          "Odometer": 12345.6,
+          "FuelSystem": {
+            "FuelLevel": 80,
+            "LowFuelWarning": 0,
+            "DTE": { "Total": 600, "Unit": 1 },
+            "AverageFuelEconomy": { "Accumulated": 5.2, "Drive": 4.8, "AfterRefuel": 5.0, "Unit": 1 }
+          },
+          "InternalCombustionEngine": { "OilLevelWarning": 0 }
+        },
+        "Electronics": {
+          "Battery": { "Level": 90, "SensorReliability": 0, "Auxiliary": { "FailWarning": 0 } },
+          "AutoCut": { "BatteryPreWarning": 0 },
+          "FOB": { "LowBattery": 0 }
+        },
+        "Green": {
+          "BatteryManagement": { "BatteryRemain": { "Ratio": 60 } }
+        },
+        "Location": {
+          "GeoCoord": { "Latitude": 0.0, "Longitude": 0.0, "Altitude": 0 },
+          "TimeStamp": { "Year": 2020, "Mon": 1, "Day": 1, "Hour": 13, "Min": 0, "Sec": 0 }
+        },
+        "ZzUnknownBlock": { "Foo": 1 }
+      }
+    }
+  },
+  "msgId": "00000000-0000-0000-0000-000000000099"
+}

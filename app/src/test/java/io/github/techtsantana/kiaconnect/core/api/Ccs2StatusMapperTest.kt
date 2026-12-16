@@ -1,0 +1,226 @@
+package io.github.techtsantana.kiaconnect.core.api
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Instant
+
+class Ccs2StatusMapperTest {
+
+    private fun status(fixture: String): VehicleStatus {
+        val result = KiaResponseParser.parseCarStatus(Fixtures.read(fixture))
+        assertTrue("se esperaba Success en $fixture", result is ApiResult.Success)
+        return (result as ApiResult.Success).value
+    }
+
+    private fun state(json: String): JsonObject = Json.parseToJsonElement(json) as JsonObject
+
+    private fun assertNear(expected: Double, actual: Double?) {
+        assertTrue("se esperaba un número", actual != null)
+        assertEquals(expected, actual!!, 1e-9)
+    }
+
+    @Test
+    fun hevFixtureMapsAllBlocks() {
+        val s = status("carstatus_latest_hev.json")
+
+        // Date gana a Location.TimeStamp (que en la fixture es otra hora).
+        assertEquals(Instant.parse("2020-01-01T12:00:00Z"), s.updatedAt)
+        assertEquals(false, s.engineRunning)
+        assertNear(12345.6, s.odometerKm)
+
+        assertEquals(80, s.fuel.levelPercent)
+        assertEquals(false, s.fuel.lowWarning)
+        assertEquals(FuelEconomy(5.2, 4.8, 5.0, 1), s.fuel.averageEconomy)
+
+        assertEquals(DrivingRange(600.0, null, null, DistanceUnit.KM), s.range)
+
+        assertEquals(90, s.battery12v.percent)
+        assertEquals(false, s.battery12v.autoCutPreWarning)
+        assertEquals(false, s.battery12v.failWarning)
+
+        assertEquals(false, s.hoodOpen)
+        assertEquals(false, s.trunkOpen)
+        assertEquals(false, s.sunroofOpen)
+
+        val closedAndLocked = Door(open = false, locked = true)
+        assertEquals(closedAndLocked, s.doors.frontLeft)
+        assertEquals(closedAndLocked, s.doors.frontRight)
+        assertEquals(closedAndLocked, s.doors.rearLeft)
+        assertEquals(closedAndLocked, s.doors.rearRight)
+        assertEquals(true, s.doors.allLocked)
+
+        assertEquals(false, s.windows.frontLeftOpen)
+        assertEquals(true, s.windows.frontRightOpen) // Open 0, OpenLevel 2: entreabierta
+        assertEquals(false, s.windows.rearLeftOpen)
+        assertEquals(false, s.windows.rearRightOpen)
+
+        assertEquals(PressureUnit.BAR, s.tires.unit)
+        assertNear(2.4, s.tires.frontLeft.pressure)
+        assertNear(2.5, s.tires.frontRight.pressure)
+        assertNear(2.6, s.tires.rearLeft.pressure)
+        assertNear(2.7, s.tires.rearRight.pressure)
+        assertEquals(false, s.tires.frontLeft.lowPressureWarning)
+        assertEquals(false, s.tires.anyLowPressureWarning)
+
+        assertNull(s.climate.driverSetpoint)
+        assertEquals("OFF", s.climate.driverSetpointRaw)
+        assertEquals(TemperatureUnit.CELSIUS, s.climate.temperatureUnit)
+        assertNear(15.0, s.climate.outsideTemperature)
+        assertEquals(TemperatureUnit.CELSIUS, s.climate.outsideTemperatureUnit)
+        assertEquals(3, s.climate.blowerLevel)
+        assertEquals(false, s.climate.frontDefrostOn)
+        assertEquals(true, s.climate.rearDefrostOn)
+        assertEquals(false, s.climate.steeringWheelHeatOn)
+        assertEquals(2, s.climate.seatDriverCode)
+        assertEquals(0, s.climate.seatPassengerCode)
+        assertEquals(0, s.climate.seatRearLeftCode)
+        assertEquals(0, s.climate.seatRearRightCode)
+
+        val noWarning = false
+        assertEquals(
+            Lights(
+                noWarning, noWarning, noWarning, noWarning, noWarning, noWarning,
+                noWarning, noWarning, noWarning, noWarning, noWarning, noWarning,
+            ),
+            s.lights,
+        )
+        assertEquals(Warnings(false, false, false, false), s.warnings)
+    }
+
+    @Test
+    fun iceFixtureHandlesBooleanLocksAndNumericSetpoint() {
+        val s = status("carstatus_latest_ice.json")
+
+        assertEquals(Instant.parse("2020-01-01T12:00:00Z"), s.updatedAt)
+        assertEquals(true, s.doors.frontLeft.locked)
+        assertEquals(true, s.doors.frontRight.locked)
+        assertEquals(true, s.doors.rearLeft.locked)
+        assertEquals(false, s.doors.rearRight.locked)
+        assertEquals(false, s.doors.rearRight.open)
+        assertEquals(false, s.doors.allLocked)
+
+        assertNear(21.5, s.climate.driverSetpoint)
+        assertEquals("21.5", s.climate.driverSetpointRaw)
+
+        assertEquals(PressureUnit.PSI, s.tires.unit)
+        assertNear(28.0, s.tires.rearRight.pressure)
+        assertEquals(true, s.tires.rearRight.lowPressureWarning)
+        assertEquals(true, s.tires.anyLowPressureWarning)
+        assertEquals(75, s.battery12v.percent) // 75.6 trunca a 75
+        assertEquals(true, s.battery12v.autoCutPreWarning)
+        assertEquals(Warnings(true, false, true, true), s.warnings)
+        assertEquals(true, s.lights.stopLampRightWarning)
+        assertEquals(false, s.lights.stopLampLeftWarning)
+        assertEquals(false, s.engineRunning)
+        assertEquals(DrivingRange(420.0, null, null, DistanceUnit.KM), s.range)
+    }
+
+    @Test
+    fun sentinelsBecomeNull() {
+        val s = status("carstatus_latest_sentinels.json")
+
+        assertEquals(PressureUnit.BAR, s.tires.unit)
+        assertNull(s.tires.frontLeft.pressure)
+        assertNull(s.tires.frontRight.pressure)
+        assertNull(s.tires.rearLeft.pressure)
+        assertNull(s.tires.rearRight.pressure)
+
+        assertNull(s.range.total)
+        assertNull(s.range.ev)
+        assertNull(s.range.ice)
+        assertEquals(DistanceUnit.KM, s.range.unit)
+
+        assertNull(s.battery12v.percent)
+        assertNull(s.sunroofOpen)
+        assertEquals(false, s.climate.frontDefrostOn)
+        assertNull(s.climate.driverSetpoint)
+        assertEquals("LO", s.climate.driverSetpointRaw)
+    }
+
+    @Test
+    fun fallsBackToLocationTimestampInBerlin() {
+        val s = status("carstatus_latest_sentinels.json")
+        // 2020-07-01 12:00 en Europe/Berlin (CEST, UTC+2).
+        assertEquals(Instant.parse("2020-07-01T10:00:00Z"), s.updatedAt)
+
+        // Sin Date ni Location.TimeStamp: null, no «ahora».
+        assertNull(Ccs2StatusMapper.map(state("""{"Location":{"GeoCoord":{"Latitude":0.0}}}""")).updatedAt)
+        // Date ilegible: null, sin excepción.
+        assertNull(Ccs2StatusMapper.map(state("""{"Date":"20201399999999"}""")).updatedAt)
+        assertNull(Ccs2StatusMapper.map(state("""{"Date":"OFF"}""")).updatedAt)
+        // Formato ISO también vale.
+        assertEquals(
+            Instant.parse("2020-01-01T12:00:00Z"),
+            Ccs2StatusMapper.map(state("""{"Date":"2020-01-01T12:00:00Z"}""")).updatedAt,
+        )
+    }
+
+    @Test
+    fun unknownPressureUnitNullsPressures() {
+        val tires = """"Row1":{"Left":{"Tire":{"Pressure":30}}}"""
+        val unknownUnit = Ccs2StatusMapper.map(state("""{"Chassis":{"Axle":{"Tire":{"PressureUnit":3},$tires}}}"""))
+        assertNull(unknownUnit.tires.unit)
+        assertNull(unknownUnit.tires.frontLeft.pressure)
+
+        // La misma lectura con una unidad conocida sí sale.
+        val psi = Ccs2StatusMapper.map(state("""{"Chassis":{"Axle":{"Tire":{"PressureUnit":0},$tires}}}"""))
+        assertEquals(PressureUnit.PSI, psi.tires.unit)
+        assertNear(30.0, psi.tires.frontLeft.pressure)
+        val kpa = Ccs2StatusMapper.map(state("""{"Chassis":{"Axle":{"Tire":{"PressureUnit":1},$tires}}}"""))
+        assertNear(150.0, kpa.tires.frontLeft.pressure)
+    }
+
+    @Test
+    fun unreliable12vSensorIsNull() {
+        val unreliable = Ccs2StatusMapper.map(state("""{"Electronics":{"Battery":{"Level":80,"SensorReliability":1}}}"""))
+        assertNull(unreliable.battery12v.percent)
+
+        val reliable = Ccs2StatusMapper.map(state("""{"Electronics":{"Battery":{"Level":80,"SensorReliability":0}}}"""))
+        assertEquals(80, reliable.battery12v.percent)
+        val noReliability = Ccs2StatusMapper.map(state("""{"Electronics":{"Battery":{"Level":80}}}"""))
+        assertEquals(80, noReliability.battery12v.percent)
+        val negative = Ccs2StatusMapper.map(state("""{"Electronics":{"Battery":{"Level":-1}}}"""))
+        assertNull(negative.battery12v.percent)
+    }
+
+    @Test
+    fun emptyStateGivesAllNullAndNoException() {
+        val s = status("carstatus_latest_minimal.json")
+        val noDoor = Door(null, null)
+        val noTire = Tire(null, null)
+        val expected = VehicleStatus(
+            updatedAt = null,
+            engineRunning = null,
+            odometerKm = null,
+            fuel = Fuel(null, null, null),
+            range = DrivingRange(null, null, null, null),
+            doors = Doors(noDoor, noDoor, noDoor, noDoor, null),
+            windows = Windows(null, null, null, null),
+            hoodOpen = null,
+            trunkOpen = null,
+            sunroofOpen = null,
+            lights = Lights(null, null, null, null, null, null, null, null, null, null, null, null),
+            tires = Tires(noTire, noTire, noTire, noTire, null, null),
+            battery12v = Battery12V(null, null, null),
+            climate = Climate(null, null, null, null, null, null, null, null, null, null, null, null, null),
+            warnings = Warnings(null, null, null, null),
+            raw = JsonObject(emptyMap()),
+        )
+        assertEquals(expected, s)
+    }
+
+    @Test
+    fun rangeKeepsEvAndIceWhenPresent() {
+        val s = Ccs2StatusMapper.map(
+            state("""{"Drivetrain":{"FuelSystem":{"DTE":{"Total":500,"Unit":2,"EV":40,"ICE":460}}}}"""),
+        )
+        assertEquals(DrivingRange(500.0, 40.0, 460.0, DistanceUnit.MILES), s.range)
+
+        val noUnit = Ccs2StatusMapper.map(state("""{"Drivetrain":{"FuelSystem":{"DTE":{"Total":500,"Unit":0,"EV":40}}}}"""))
+        assertEquals(DrivingRange(null, null, null, null), noUnit.range)
+    }
+}

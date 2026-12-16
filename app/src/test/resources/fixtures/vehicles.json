@@ -1,0 +1,55 @@
+{
+  "retCode": "S",
+  "resCode": "0000",
+  "resMsg": {
+    "vehicles": [
+      {
+        "vin": "TESTVIN0000001234",
+        "vehicleId": "00000000-0000-0000-0000-000000000001",
+        "vehicleName": "TEST MODEL",
+        "type": "HV",
+        "tmuNum": "TEST-TMU-0001",
+        "nickname": "Coche de prueba",
+        "year": "2020",
+        "master": true,
+        "carShare": 1,
+        "regDate": "2020-01-01 00:00:00.000",
+        "detailInfo": {
+          "inColor": "TST",
+          "outColor": "TST",
+          "saleCarmdlCd": "TS",
+          "bodyType": "0",
+          "saleCarmdlEnNm": "TEST MODEL"
+        },
+        "protocolType": 0,
+        "ccuCCS2ProtocolSupport": 1
+      },
+      {
+        "vin": "TESTVIN0000005678",
+        "vehicleId": "00000000-0000-0000-0000-000000000002",
+        "vehicleName": "TEST MODEL",
+        "type": "GN",
+        "nickname": "Coche de prueba",
+        "master": true,
+        "carShare": 1,
+        "regDate": "2020-01-01 00:00:00.000",
+        "detailInfo": {
+          "inColor": "TST",
+          "outColor": "TST",
+          "saleCarmdlCd": "TS",
+          "bodyType": "0",
+          "saleCarmdlEnNm": "TEST MODEL"
+        }
+      },
+      {
+        "vehicleName": "TEST MODEL",
+        "type": "GN",
+        "nickname": "Coche de prueba",
+        "master": false,
+        "carShare": 1,
+        "regDate": "2020-01-01 00:00:00.000"
+      }
+    ]
+  },
+  "msgId": "00000000-0000-0000-0000-000000000099"
+}

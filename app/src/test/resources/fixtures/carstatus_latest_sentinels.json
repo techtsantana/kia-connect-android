@@ -1,0 +1,45 @@
+{
+  "retCode": "S",
+  "resCode": "0000",
+  "resMsg": {
+    "state": {
+      "Vehicle": {
+        "Body": {
+          "Sunroof": { "Glass": { "Open": 2 } },
+          "Windshield": { "Front": { "Defog": { "State": 2 } } }
+        },
+        "Cabin": {
+          "HVAC": {
+            "Row1": { "Driver": { "Temperature": { "Value": "LO", "Unit": 0 } } }
+          }
+        },
+        "Chassis": {
+          "Axle": {
+            "Row1": {
+              "Left": { "Tire": { "PressureLow": 0, "Pressure": 255 } },
+              "Right": { "Tire": { "PressureLow": 0, "Pressure": 255 } }
+            },
+            "Row2": {
+              "Left": { "Tire": { "PressureLow": 0, "Pressure": 255 } },
+              "Right": { "Tire": { "PressureLow": 0, "Pressure": 255 } }
+            },
+            "Tire": { "PressureLow": 0, "PressureUnit": 2 }
+          }
+        },
+        "Drivetrain": {
+          "FuelSystem": {
+            "DTE": { "Total": 4095, "Unit": 1, "EV": 1023, "ICE": 300 }
+          }
+        },
+        "Electronics": {
+          "Battery": { "Level": 255, "SensorReliability": 0 }
+        },
+        "Location": {
+          "GeoCoord": { "Latitude": 0.0, "Longitude": 0.0 },
+          "TimeStamp": { "Year": 2020, "Mon": 7, "Day": 1, "Hour": 12, "Min": 0, "Sec": 0 }
+        }
+      }
+    }
+  },
+  "msgId": "00000000-0000-0000-0000-000000000099"
+}
