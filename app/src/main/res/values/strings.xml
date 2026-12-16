@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lector KC</string>
+    <string name="placeholder">Aún sin conectar. Esta versión no lee datos del coche.</string>
+</resources>
