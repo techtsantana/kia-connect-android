@@ -1,10 +1,10 @@
 # AGENTS.md — kia-connect-android
 
-Actualizado: 2026-12-16
+Actualizado: 2026-12-17
 
 App Android nativa (Kotlin + Jetpack Compose) de **solo lectura** para ver datos de un Kia vía la API no
-oficial de Kia Connect Europa. Repo público. Estado: esqueleto (#2): una pantalla placeholder, sin red, sin
-permisos. Decisión de stack y build: [`docs/adr/0001-stack-y-build.md`](docs/adr/0001-stack-y-build.md).
+oficial de Kia Connect Europa. Repo público. Estado: esqueleto (#2) más el parseo de respuestas (#3): una pantalla placeholder, sin red, sin
+permisos; el parser de la API existe pero aún no lo llama nadie. Decisión de stack y build: [`docs/adr/0001-stack-y-build.md`](docs/adr/0001-stack-y-build.md).
 
 ## Estructura y capas
 
@@ -12,11 +12,33 @@ Módulo único `:app`, paquete `io.github.techtsantana.kiaconnect` (`app/src/mai
 
 | Paquete | Qué es | Regla |
 |---|---|---|
-| `core/` | Kotlin puro (hoy `Redactor`) | Sin `android.*`: debe poder testearse en JVM |
+| `core/` | Kotlin puro (`Redactor`) | Sin `android.*`: debe poder testearse en JVM |
+| `core/api/` | Parseo de respuestas de Kia (#3): `KiaResponseParser` (`parseVehicles`, `parseCarStatus`), modelos `Vehicle` y `VehicleStatus`, `ApiResult`/`ApiError`, y los internos `Ccs2StatusMapper` y `JsonPaths` | Kotlin puro, sin red. Ver «Parseo de la API» |
 | `ui/` | Compose (`PlaceholderScreen`, `ui/theme/Theme.kt`) | |
 | `MainActivity.kt` | Punto de entrada | |
 
-`data/` (red, almacenamiento) no existe todavía. Tests JVM en `app/src/test/`.
+`data/` (red, almacenamiento) no existe todavía. Tests JVM en `app/src/test/`; fixtures en
+`app/src/test/resources/fixtures/`.
+
+### Parseo de la API (`core/api/`)
+
+- Entrada: el cuerpo (`String`) y el código HTTP opcional. Salida: `ApiResult.Success(valor)` o
+  `ApiResult.Failure(ApiError)`. Los errores son valores, no excepciones.
+- `ApiError` = `Server` (códigos `retCode`/`resCode` saneados, `ServerErrorKind.fromResCode`), `Http` o
+  `Malformed(MalformedReason)`. Ninguno lleva cuerpo, cabeceras ni traza; `Server` valida en `init` y
+  `copy()` no puede saltarse el saneado (`@ConsistentCopyVisibility`).
+- **Regla de accesores** en `core/api/` de producción: solo `as?` y los `*OrNull`; nada de `.jsonObject`,
+  `.int`, `.content`, `toInt()` ni `!!`, porque sus mensajes de excepción llevan el valor. Además
+  `KiaResponseParser` captura cualquier fallo como `Malformed(UNEXPECTED_SHAPE)` sin guardar la excepción.
+- `VehicleStatus` conserva el JSON entero en `raw`; un dato que no se entiende queda en `null`.
+- Cuatro ficheros llevan cabecera de atribución MIT y están en `THIRD_PARTY_NOTICES.md` (derivan de
+  hyundai_kia_connect_api). Un fichero nuevo derivado de ahí debe añadirse a esa tabla.
+- `FixturePrivacyTest` recorre todos los ficheros bajo `fixtures/` y falla ante VIN (también por prefijo WMI
+  de Kia), matrícula, email, JWT, UUID que no sea `00000000-0000-0000-0000-0000000000NN` o coordenadas
+  distintas de `0`. Sus mensajes dan fichero, detector y posición, nunca el valor. Los tests de
+  `core/api/` no usan `println`. Las fixtures solo pueden ser sintéticas (regla de «Datos sensibles»).
+- Los tests localizan las fixtures con la propiedad de sistema `kia.fixturesDir`, fijada en
+  `app/build.gradle.kts` (`Fixtures.kt`).
 
 ## Verificación
 
@@ -46,6 +68,7 @@ el APK sale en `app/build/outputs/apk/debug/app-debug.apk`. No verificado en est
 | AGP / Kotlin | 9.5.3 / 2.4.21 | Kotlin integrado de AGP 9: no se usa `org.jetbrains.kotlin.android` |
 | Gradle | 9.9.4 (wrapper con `distributionSha256Sum`) | Java 17 |
 | Compose BOM | 2026.12.00 | |
+| kotlinx-serialization-json | 1.13.0 | `implementation`, sin el plugin de compilador: solo el árbol `JsonElement`, no clases `@Serializable` |
 
 Las versiones están fijadas en el catálogo y se actualizan a mano (no hay Dependabot todavía).
 
@@ -85,15 +108,16 @@ secretos, acciones fijadas por SHA de commit, `persist-credentials: false` en am
   (los informes de CI son públicos).
 - Sin analítica, sin crash reporting, sin permisos (hoy el manifiesto no declara ninguno).
 
-Las reglas de este apartado resumen la sección C del plan de la v1 (#1); no verificadas aún contra código,
-porque T1 solo implementa `Redactor` y `allowBackup`.
+Las reglas de este apartado resumen la sección C del plan de la v1 (#1). Con código y tests hoy solo:
+`Redactor`, `allowBackup`, y en `core/api/` los errores sin cuerpo y las fixtures sintéticas (#3). El resto
+(almacenamiento cifrado, logs) no está implementado todavía y no se ha verificado.
 
 ## Marcha atrás
 
 No se despliega nada. Revertir = un PR con `git revert <merge-commit>` sobre `main` (nunca push directo).
 Señal de problema: el workflow `APK Android` en rojo en `main`, o un APK que no instala o no abre.
 
-## Fuera de alcance de #2 (no existe todavía)
+## Todavía no existe
 
-Red y autenticación, almacenamiento, firma de release y Releases, tests instrumentados, Dependabot,
-`gradle/verification-metadata.xml`, secret scanning/push protection de GitHub (configuración del repo).
+Red y autenticación (el parser no hace peticiones), almacenamiento, firma de release y Releases, tests instrumentados, Dependabot,
+`gradle/verification-metadata.xml` (incluida la dependencia kotlinx-serialization), secret scanning/push protection de GitHub (configuración del repo).
