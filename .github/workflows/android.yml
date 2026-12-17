@@ -46,6 +46,40 @@ jobs:
           chmod +x gradlew
           ./gradlew testDebugUnitTest lintDebug assembleDebug --stacktrace
 
+      # Prueba el mismo camino que release-apk.yml sin secretos: APK release sin firmar, keystore de usar y tirar
+      # creado aquí, firma con apksigner y comprobación. No se sube nada. Las pruebas en negativo no escriben en
+      # el resumen del run (GITHUB_STEP_SUMMARY vacío).
+      - name: APK release de prueba (keystore efímero), firma y comprobación
+        env:
+          BUILD_TOOLS_VERSION: 37.0.0
+        run: |
+          set -euo pipefail
+          umask 077
+          ks="$RUNNER_TEMP/efimero.p12"
+          firmado="$RUNNER_TEMP/app-release-prueba.apk"
+          trap 'rm -f "$ks" "$firmado" "$firmado.idsig"' EXIT
+          ./gradlew assembleRelease --stacktrace
+          mapfile -t apks < <(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk')
+          [ "${#apks[@]}" -eq 1 ] || { echo "::error::Se esperaba un APK release y hay ${#apks[@]}"; exit 1; }
+          KIA_RELEASE_STORE_PASSWORD="$(openssl rand -hex 32)"
+          export KIA_RELEASE_STORE_PASSWORD
+          keytool -genkeypair -storetype PKCS12 -keystore "$ks" -storepass:env KIA_RELEASE_STORE_PASSWORD \
+            -alias kiaconnect-ci-efimera -keyalg RSA -keysize 2048 -validity 1 -dname "CN=CI efimera" -noprompt
+          # Sin firmar, la comprobación tiene que suspender por la firma.
+          if GITHUB_STEP_SUMMARY='' bash .github/scripts/verify-release-apk.sh "${apks[0]}" "$ks" kiaconnect-ci-efimera > "$RUNNER_TEMP/sinfirma.log" 2>&1; then
+            echo "::error::La comprobación dio por bueno un APK sin firmar"; exit 1
+          fi
+          grep -q "FALLO firma" "$RUNNER_TEMP/sinfirma.log" || { cat "$RUNNER_TEMP/sinfirma.log"; echo "::error::Falta FALLO firma con el APK sin firmar"; exit 1; }
+          bash .github/scripts/sign-release-apk.sh "${apks[0]}" "$firmado" "$ks" kiaconnect-ci-efimera
+          bash .github/scripts/verify-release-apk.sh "$firmado" "$ks" kiaconnect-ci-efimera
+          # Autotest: el APK debug tiene que suspender (depurable y con el certificado de debug).
+          if GITHUB_STEP_SUMMARY='' bash .github/scripts/verify-release-apk.sh app/build/outputs/apk/debug/app-debug.apk "$ks" kiaconnect-ci-efimera > "$RUNNER_TEMP/autotest.log" 2>&1; then
+            echo "::error::La comprobación dio por bueno el APK debug"; exit 1
+          fi
+          for motivo in "FALLO debuggable" "FALLO certificado"; do
+            grep -q "$motivo" "$RUNNER_TEMP/autotest.log" || { cat "$RUNNER_TEMP/autotest.log"; echo "::error::Falta $motivo con el APK debug"; exit 1; }
+          done
+
       - name: Subir APK debug
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
