@@ -967,3 +967,25 @@ importantes, S3-S6 menores). Se incorporan todos; ninguno se rechaza.
 
 Decisiones de Tomás recogidas en esta revisión: **S1 = (a)**; **P-a** confirmada (`CN=Lector KC`); **P-b**: `Refs #5`
 y cierre a mano tras CA6. P-c se queda como no verificada.
+
+---
+
+## Desviaciones de la implementación (documenter, 2026-12-17)
+
+Mandó el diff. Lo que difiere del Contrato, todo menor, según el informe del implementer:
+
+- Paso efímero de `android.yml`: las dos pruebas en negativo llevan `GITHUB_STEP_SUMMARY=''`; el `trap` borra también
+  el `.idsig` que genera `apksigner`; si falta un motivo esperado se imprime el log de la prueba antes del `::error::`;
+  el autotest comprueba los dos motivos en un `for`.
+- `verify-release-apk.sh`: imprime una línea final `Resultado: …`; si `keytool -exportcert` falla cuenta como
+  `FALLO certificado`; si `aapt2` no lee el APK cuenta como `FALLO debuggable`; comprueba también `java` en el PATH.
+- `sign-release-apk.sh`: comprueba `java` y que existan el APK y el keystore (`exit 2`); el temporal de `mktemp` no
+  lleva extensión `.apk`.
+- Los scripts quedan en `100644` (se invocan con `bash <script>`).
+- Resuelto el «no verificado» de la alineación: en el run de la rama, `Alineación de la salida de AGP: sí`.
+- El patrón `pass:` de «Verificación» casa con `-storepass:env`, forma exigida por el propio Contrato; se comprobó con
+  un patrón que excluye `:env`.
+- La cabecera de comentarios de `android.yml` no se tocó; el paso nuevo se documenta en `AGENTS.md`.
+- Pasada de seguridad `impl`: SECURE, con tres menores. M1: la comprobación compara con el keystore recibido, no con
+  una huella fija (ver ADR-0004). M2: el resumen del run de un PR lleva el bloque «Comprobación del APK release» con
+  datos del keystore efímero. M3: `release-apk.yml` solo se revisó (actionlint/shellcheck), no se ejecutó.

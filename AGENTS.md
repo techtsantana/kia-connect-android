@@ -3,7 +3,7 @@
 Actualizado: 2026-12-17
 
 App Android nativa (Kotlin + Jetpack Compose) de **solo lectura** para ver datos de un Kia vía la API no
-oficial de Kia Connect Europa. Repo público. Estado: esqueleto (#2), parseo de respuestas (#3) y almacén cifrado de secretos (#4): una pantalla
+oficial de Kia Connect Europa. Repo público. Estado: esqueleto (#2), parseo de respuestas (#3) almacén cifrado de secretos (#4) y build release no depurable firmada en CI (#5): una pantalla
 placeholder, sin red, sin permisos; el parser y el almacén existen pero aún no los llama nadie. Decisión de stack y build: [`docs/adr/0001-stack-y-build.md`](docs/adr/0001-stack-y-build.md).
 
 ## Estructura y capas
@@ -77,6 +77,7 @@ assembleDebug --stacktrace` y, en paralelo, un escaneo de secretos con gitleaks.
 ```
 gh run list -R techtsantana/kia-connect-android --workflow android.yml
 gh pr checks <pr>
+gh run list -R techtsantana/kia-connect-android --workflow release-apk.yml
 ```
 
 Cualquier cambio de código Android se da por verificado solo con un run en verde; sin él, "no verificado".
@@ -109,16 +110,46 @@ secretos, acciones fijadas por SHA de commit, `persist-credentials: false` en am
 - Job `build`: `wrapper-validation`, JDK 17 Temurin, `setup-gradle` (caché; escribe solo desde `main`),
   tests JVM + lint + APK debug. Sube el APK como artefacto `kia-connect-debug-apk` (14 días) y, siempre,
   los informes de `app/build/reports/` como `informes` (7 días). La subida del APK se omite en PR de forks.
+  Además, un paso «APK release de prueba (keystore efímero), firma y comprobación» (#5): `assembleRelease` sin
+  firmar, keystore de usar y tirar creado en el runner, `sign-release-apk.sh` y `verify-release-apk.sh`, y el
+  autotest en negativo (rechaza el APK sin firmar y el debug). No sube nada.
 - Job `secrets-scan`: gitleaks 8.30.1 (binario verificado por SHA-256) sobre todo el historial; falla si
   encuentra algo.
 - Lint: `abortOnError = true`. No hay tests instrumentados ni emulador en CI.
+
+### Release firmado (`.github/workflows/release-apk.yml`, `APK release firmado`)
+
+Decisión y consecuencias: [`docs/adr/0004-firma-del-apk-release.md`](docs/adr/0004-firma-del-apk-release.md).
+
+- Solo `push` a `main` y `workflow_dispatch`; nunca `pull_request`. Los dos jobs llevan `if: github.ref ==
+  'refs/heads/main'`. Misma política de acciones fijadas por SHA; añade `actions/download-artifact` v8.0.2.
+- Job `build-unsigned`: sin secretos, `./gradlew assembleRelease`, artefacto intermedio `kia-connect-release-unsigned`
+  (1 día) y su SHA-256 como salida.
+- Job `sign`: **sin Gradle**; `environment: release` (rama `main` + revisor obligatorio: Tomás). Falla con «Faltan
+  secretos de firma» si no existen `KIA_RELEASE_KEYSTORE_BASE64` y `KIA_RELEASE_STORE_PASSWORD` (secretos del
+  environment, nunca valores aquí). Comprueba el SHA-256, `zipalign`, `apksigner sign`, comprobación con `apksigner`,
+  `aapt2` y `zipalign` de Build-tools 37.0.0, y sube `kia-connect-release-apk` (30 días). Borra el keystore con
+  `if: always()`.
+- `build.gradle.kts`: `release` con `isDebuggable = false`, sin firma y con R8 apagado (`isMinifyEnabled` y
+  `isShrinkResources` en `false`); Gradle no lee secretos ni variables `KIA_RELEASE_*`.
+- **Regla: ningún agente aprueba un despliegue del environment `release`**, ni por la web ni por la API
+  (`pending_deployments`). Solo Tomás, y solo de commits que reconozca.
+- La clave es de Tomás y su copia de seguridad también; perderla obliga a desinstalar la app. Creación del
+  environment, keystore y secretos: plan de #5, apartado «Lo que hace Tomás».
+- **No verificado**: el job `sign` con la clave real (el workflow no se puede lanzar antes de estar en `main`); se
+  verifica tras el merge con el primer run aprobado y la huella coincidente. Antes del merge solo está probado el
+  mismo camino con keystore efímero en `APK Android`.
 
 ## Distribución del APK (reglas)
 
 1. **Solo se instalan APK de runs sobre `main` o ramas propias, nunca de PR de forks.** Los artefactos de un
    repo público los puede descargar cualquiera con sesión en GitHub, y un fork puede editar el workflow.
-2. **Con la cuenta real de Kia solo se usa un APK no depurable** (a partir de #5, decisión P9 = a). El APK debug
+2. **Con la cuenta real de Kia solo se usa un APK no depurable** (#5, decisión P9 = a): el artefacto
+   `kia-connect-release-apk` de un run de `APK release firmado` sobre `main`, con el SHA-256 del fichero igual al
+   `SHA-256 del APK` del resumen del run y la huella del certificado igual a la del keystore de Tomás. El APK debug
    es `debuggable`: con acceso ADB se puede ejecutar código en el proceso y usar la clave del Keystore.
+3. Desinstalar el debug antes de la primera instalación del release (firma distinta) y nunca instalar el debug
+   encima. Hasta #10, `versionCode = 1`: no verificado que Android reinstale encima con el mismo código.
 
 ## Datos sensibles (reglas para el código que llegue)
 
@@ -154,5 +185,5 @@ Señal de problema: el workflow `APK Android` en rojo en `main`, o un APK que no
 
 ## Todavía no existe
 
-Red y autenticación (el parser no hace peticiones), pantallas que usen el almacén (login, Ajustes, importar el perfil de firma), firma de release y Releases, tests instrumentados, Dependabot,
+Red y autenticación (el parser no hace peticiones), pantallas que usen el almacén (login, Ajustes, importar el perfil de firma), Releases de GitHub y `versionCode` real (#10), R8 en release, tests instrumentados, Dependabot,
 `gradle/verification-metadata.xml` (incluida la dependencia kotlinx-serialization), secret scanning/push protection de GitHub (configuración del repo).
