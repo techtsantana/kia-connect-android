@@ -3,8 +3,8 @@
 Actualizado: 2026-12-17
 
 App Android nativa (Kotlin + Jetpack Compose) de **solo lectura** para ver datos de un Kia vía la API no
-oficial de Kia Connect Europa. Repo público. Estado: esqueleto (#2) más el parseo de respuestas (#3): una pantalla placeholder, sin red, sin
-permisos; el parser de la API existe pero aún no lo llama nadie. Decisión de stack y build: [`docs/adr/0001-stack-y-build.md`](docs/adr/0001-stack-y-build.md).
+oficial de Kia Connect Europa. Repo público. Estado: esqueleto (#2), parseo de respuestas (#3) y almacén cifrado de secretos (#4): una pantalla
+placeholder, sin red, sin permisos; el parser y el almacén existen pero aún no los llama nadie. Decisión de stack y build: [`docs/adr/0001-stack-y-build.md`](docs/adr/0001-stack-y-build.md).
 
 ## Estructura y capas
 
@@ -14,10 +14,12 @@ Módulo único `:app`, paquete `io.github.techtsantana.kiaconnect` (`app/src/mai
 |---|---|---|
 | `core/` | Kotlin puro (`Redactor`) | Sin `android.*`: debe poder testearse en JVM |
 | `core/api/` | Parseo de respuestas de Kia (#3): `KiaResponseParser` (`parseVehicles`, `parseCarStatus`), modelos `Vehicle` y `VehicleStatus`, `ApiResult`/`ApiError`, y los internos `Ccs2StatusMapper` y `JsonPaths` | Kotlin puro, sin red. Ver «Parseo de la API» |
+| `core/secure/` | Almacén cifrado (#4): `SecureStore`/`SecureEntry` (conjunto cerrado de entradas), `AesGcmCipher` + `DecryptResult`, `KeyProvider`, `AccountSecrets` (política de la cuenta) | Kotlin puro (`javax.crypto` sí, `android.*` no). Ver «Almacén de secretos» |
+| `data/secure/` | `DataStoreSecureStore` (sin `android.*`, se prueba en JVM), `AndroidKeystoreKeyProvider` y `SecureStoreFactory` | `android.*` solo en el proveedor y la fábrica |
 | `ui/` | Compose (`PlaceholderScreen`, `ui/theme/Theme.kt`) | |
 | `MainActivity.kt` | Punto de entrada | |
 
-`data/` (red, almacenamiento) no existe todavía. Tests JVM en `app/src/test/`; fixtures en
+`data/` solo tiene `data/secure/`; la red no existe todavía. Tests JVM en `app/src/test/`; fixtures en
 `app/src/test/resources/fixtures/`.
 
 ### Parseo de la API (`core/api/`)
@@ -39,6 +41,32 @@ Módulo único `:app`, paquete `io.github.techtsantana.kiaconnect` (`app/src/mai
   `core/api/` no usan `println`. Las fixtures solo pueden ser sintéticas (regla de «Datos sensibles»).
 - Los tests localizan las fixtures con la propiedad de sistema `kia.fixturesDir`, fijada en
   `app/build.gradle.kts` (`Fixtures.kt`).
+
+### Almacén de secretos (`core/secure/`, `data/secure/`)
+
+Decisión y consecuencias: [`docs/adr/0003-almacen-de-secretos.md`](docs/adr/0003-almacen-de-secretos.md).
+
+- API: `SecureStore` (`get`, `put`, `remove`, `getOrPut`, `clear`); ningún método lanza, los fallos son `null` o
+  `false`. `SecureStoreFactory.create(context)` lo monta con DataStore (`secure_store`) y la clave de
+  `AndroidKeyStore` (alias `kia_securestore_aes_gcm_v1`); nadie lo llama todavía.
+- Formato `[0x01][IV 12 B][ciphertext ‖ tag]`, IV generado por el `Cipher`, AAD = versión + `storageKey`.
+  `AEADBadTagException` o formato inválido = `Corrupt` (se borra esa entrada); cualquier otro fallo =
+  `KeyUnavailable` (no se borra nada). Cambiar `storageKey`, alias, nombre de fichero o formato deja ilegible lo guardado.
+- `SecureEntry` es un conjunto cerrado: los datos del coche no entran. Añadir una entrada exige actualizar
+  `entriesAreTheClosedSet`.
+- Código `suspend` (`DataStoreSecureStore`, `AccountSecrets`): solo se captura `IOException` y la excepción privada
+  de aborto de `getOrPut`; nunca `catch (Exception|Throwable)` ni `runCatching` (tragarían la `CancellationException`).
+  `catch (Exception)` solo en `AesGcmCipher` y `AndroidKeystoreKeyProvider`. Ningún `catch` guarda ni imprime la excepción.
+- `AndroidKeystoreKeyProvider` genera la clave solo si el alias no existe; con alias presente y fallo, propaga y no
+  regenera. Ninguna clave de software ni `SoftwareKeyProvider`/`InMemoryPreferencesDataStore` en `src/main` (son de test).
+- `AccountSecrets`: la contraseña solo se guarda con «recordar» (`saveLogin(..., rememberPassword)`);
+  `logout()` borra entradas y clave; `deviceId()` es un UUID aleatorio, no derivado del hardware.
+- Pendiente para #6: una sola instancia de `SecureStore` por proceso, cancelar escrituras de tokens antes de
+  `logout()`, y ofrecer «Cerrar sesión» cuando `get` devuelva null con entradas presentes (ADR-0003).
+- Tests: `AesGcmCipherTest`, `DataStoreSecureStoreTest`, `AccountSecretsTest`, `NoLoggingInMainSourcesTest`
+  (falla ante `android.util.Log`, `println`, `print(`, `System.out|err`, `printStackTrace`, `Timber` en
+  `src/main`) y `BackupRulesTest` (manifiesto y reglas de backup); usan la propiedad `kia.mainDir`, fijada en
+  `app/build.gradle.kts` junto a `kia.fixturesDir`.
 
 ## Verificación
 
@@ -69,6 +97,7 @@ el APK sale en `app/build/outputs/apk/debug/app-debug.apk`. No verificado en est
 | Gradle | 9.9.4 (wrapper con `distributionSha256Sum`) | Java 17 |
 | Compose BOM | 2026.12.00 | |
 | kotlinx-serialization-json | 1.13.0 | `implementation`, sin el plugin de compilador: solo el árbol `JsonElement`, no clases `@Serializable` |
+| datastore-preferences | 1.3.0 | `implementation` (#4). Su `minCompileSdk` es 34. Trae `kotlinx-coroutines`, `okio`, `atomicfu` y un protobuf-lite reempaquetado (OSV no lo ve por coordenadas) |
 
 Las versiones están fijadas en el catálogo y se actualizan a mano (no hay Dependabot todavía).
 
@@ -88,7 +117,7 @@ secretos, acciones fijadas por SHA de commit, `persist-credentials: false` en am
 
 1. **Solo se instalan APK de runs sobre `main` o ramas propias, nunca de PR de forks.** Los artefactos de un
    repo público los puede descargar cualquiera con sesión en GitHub, y un fork puede editar el workflow.
-2. **Con la cuenta real de Kia solo se usa un APK no depurable** (a partir de la tarea T3b). El APK debug
+2. **Con la cuenta real de Kia solo se usa un APK no depurable** (a partir de #5, decisión P9 = a). El APK debug
    es `debuggable`: con acceso ADB se puede ejecutar código en el proceso y usar la clave del Keystore.
 
 ## Datos sensibles (reglas para el código que llegue)
@@ -96,21 +125,27 @@ secretos, acciones fijadas por SHA de commit, `persist-credentials: false` en am
 - **Logs**: nunca VIN completo, coordenadas, tokens, contraseña, device id, ids de vehículo/usuario, email,
   `code` OAuth ni cuerpos de respuesta. Todo pasa por `core/Redactor` (`vin`, `coordinates`, `secret`, `id`,
   `email`). Sin interceptor de log HTTP en v1.
-- **Almacenamiento**: secretos cifrados con AES-256-GCM, clave en `AndroidKeyStore`, ciphertext en DataStore.
-  No `EncryptedSharedPreferences`. Los datos del coche no se guardan en disco en v1. Backup desactivado
+- **Almacenamiento** (implementado en #4, ver «Almacén de secretos»): secretos cifrados con AES-256-GCM, clave en
+  `AndroidKeyStore`, ciphertext en DataStore. No `EncryptedSharedPreferences`. Sin `android.util.Log`, `println` ni
+  `printStackTrace` en `src/main`, en debug ni en release (lo vigila `NoLoggingInMainSourcesTest`). Los datos del coche no se guardan en disco en v1. Backup desactivado
   (`allowBackup="false"` + reglas de extracción en `app/src/main/res/xml/`).
 - **Fixtures**: sintéticas o anonimizadas (VIN ficticio tipo `TESTVIN0000001234`, UUID inventados,
   coordenadas `0.0`). Una captura real sin anonimizar nunca entra en un worktree ni en un commit.
 - **Valores extraídos de la app oficial de Kia** (claves, piezas de firma, identificadores de app): no van
   al repo, ni a issues, PR, ADR o este fichero, ni siquiera truncados con más detalle del necesario.
-  Qué se hace con ellos está pendiente de decisión de Tomás (P1 del plan) y bloquea T4.
+  P1 = A (decidido el 2026-12-16, #1): el usuario importa un perfil de firma en la app y se guarda cifrado en
+  `SecureStore` (`SIGNING_PROFILE`); nunca en el repo ni en el APK. La pantalla de importación y la validación
+  del perfil son de otra tarea.
 - **Errores**: ninguna excepción propia incluye cuerpo de respuesta ni cabeceras en `message`/`toString()`
   (los informes de CI son públicos).
 - Sin analítica, sin crash reporting, sin permisos (hoy el manifiesto no declara ninguno).
 
-Las reglas de este apartado resumen la sección C del plan de la v1 (#1). Con código y tests hoy solo:
-`Redactor`, `allowBackup`, y en `core/api/` los errores sin cuerpo y las fixtures sintéticas (#3). El resto
-(almacenamiento cifrado, logs) no está implementado todavía y no se ha verificado.
+Las reglas de este apartado resumen la sección C del plan de la v1 (#1). Con código y tests JVM hoy:
+`Redactor`, `allowBackup` y reglas de backup (`BackupRulesTest`), en `core/api/` los errores sin cuerpo y las
+fixtures sintéticas (#3), y el almacén cifrado, la política de contraseña «solo si recordar» y la ausencia de logs
+en `src/main` (#4). **No verificado en dispositivo**: `AndroidKeystoreKeyProvider` y `SecureStoreFactory` (no hay
+emulador ni tests instrumentados en CI; la primera prueba real es la manual de #6 con el APK de #5), ni el
+comportamiento de `setUnlockedDeviceRequired` con el móvil bloqueado.
 
 ## Marcha atrás
 
@@ -119,5 +154,5 @@ Señal de problema: el workflow `APK Android` en rojo en `main`, o un APK que no
 
 ## Todavía no existe
 
-Red y autenticación (el parser no hace peticiones), almacenamiento, firma de release y Releases, tests instrumentados, Dependabot,
+Red y autenticación (el parser no hace peticiones), pantallas que usen el almacén (login, Ajustes, importar el perfil de firma), firma de release y Releases, tests instrumentados, Dependabot,
 `gradle/verification-metadata.xml` (incluida la dependencia kotlinx-serialization), secret scanning/push protection de GitHub (configuración del repo).

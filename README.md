@@ -2,7 +2,7 @@
 App Android (Kotlin) de solo lectura para ver todos los datos de un Kia a través de la API de Kia Connect (Europa)
 
 **Estado: esqueleto.** Hoy la app solo muestra una pantalla placeholder («Aún sin conectar»): no hace
-peticiones de red, no guarda datos y no pide permisos. Ya existe, sin conectar a la interfaz, el código que interpreta las respuestas de la API (lista de vehículos y estado CCS2), probado con fixtures sintéticas. Proyecto personal, **sin afiliación con Kia**; usa una
+peticiones de red, no guarda datos y no pide permisos. Ya existen, sin conectar a la interfaz, el código que interpreta las respuestas de la API (lista de vehículos y estado CCS2), probado con fixtures sintéticas, y el almacén cifrado para credenciales y tokens (AES-256-GCM, clave en Android Keystore; [ADR-0003](docs/adr/0003-almacen-de-secretos.md)), probado en JVM pero aún no en dispositivo. Proyecto personal, **sin afiliación con Kia**; usa una
 API no oficial.
 
 ## Compilar y probar

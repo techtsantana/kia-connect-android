@@ -795,3 +795,23 @@ que lo importe (Fuera de alcance). Q7 la confirmó Tomás con el OK previo.
 - Regla de `catch` en código `suspend`.
 
 **Ficheros**: sin altas ni bajas. `InMemoryPreferencesDataStore.kt` gana el gancho `beforeNextUpdate`.
+
+---
+
+## Desviaciones en la implementación
+
+Anotado por el documenter tras la implementación (`6abfc5d`); manda el código.
+
+- «Verificación» dice «las seis de `core/api/`»: en `main` hay cinco clases de test (`ApiErrorTest`,
+  `Ccs2StatusMapperTest`, `FixturePrivacyTest`, `JsonPathsTest`, `KiaResponseParserTest`). Errata del plan.
+- `AesGcmCipher.decrypt` lee el IV con `copyOfRange(1, 13)` y descifra `copyOfRange(13, size)`: equivale a la regla 2.
+- `NoLoggingInMainSourcesTest.detectorsCatchSamples` usa varias muestras por patrón y comprueba que cada patrón casa
+  alguna; `BackupRulesTest.noPermissions` mira también `uses-permission-sdk-23`; `ioErrorsAreValues` cubre además
+  `getOrPut`.
+- Ayudantes de test: `InMemoryPreferencesDataStore` expone `current`; `SoftwareKeyProvider` cuenta en `deleteCalls`
+  también las llamadas que lanzan y, en modo «falla», lanza también en `deleteKey()`.
+- Hallazgos menores de la pasada `impl` sin resolver aquí, para #6: S10 (un proveedor nuevo por `create()`; usar una
+  sola instancia de `SecureStore`) y S11 (un `put` concurrente con `logout` puede sobrevivir; cancelar o serializar
+  antes). Recogidos en ADR-0003.
+- Sin PR ni run posterior a `6abfc5d`: el run verde de referencia es
+  https://github.com/techtsantana/kia-connect-android/actions/runs/50034922241 (102 tests, 0 fallos).
