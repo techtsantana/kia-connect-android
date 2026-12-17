@@ -1,0 +1,54 @@
+# ADR-0003 — Secretos cifrados con AES-256-GCM, clave de AndroidKeyStore y ciphertext en DataStore
+
+- **Estado:** Aceptada
+- **Fecha:** 2026-12-17
+- **Tarea:** #4 (parte de #1)
+- **Decide:** Tomás
+
+## Contexto
+La app guardará en el móvil secretos de la cuenta (usuario, contraseña si el usuario marca «recordar», tokens,
+`deviceId`) y el «perfil de firma» que el usuario importa (P1 = A, decidido en #1: los valores de la app oficial de
+Kia no van ni al repo ni al APK). El repo es público, hasta #5 el APK que se usa es el debug (`debuggable`) y en CI no
+hay emulador ni tests instrumentados, así que nada que use `AndroidKeyStore` se ejecuta allí.
+
+## Decisión
+AES-256-GCM directo con `javax.crypto`, con una clave no exportable de `AndroidKeyStore` detrás de la interfaz
+`KeyProvider`. Cada secreto es una entrada de Preferences DataStore 1.3.0 con su blob cifrado. Formato
+`[0x01][IV 12 B][ciphertext ‖ tag 16 B]`; el IV lo genera el `Cipher` (nunca el llamante) y el AAD es el byte de
+versión más `"kia.securestore:" + storageKey`, de modo que un blob copiado a otra entrada no se descifra. Los fallos son
+valores (`DecryptResult`: `Ok` / `Corrupt` / `KeyUnavailable`), no excepciones. Solo `AEADBadTagException` y un formato
+inválido cuentan como `Corrupt` y borran **esa** entrada; cualquier otro fallo es `KeyUnavailable` y no borra nada.
+«Cerrar sesión» (`AccountSecrets.logout` → `SecureStore.clear`) borra todas las entradas y después la clave, siempre.
+Código en `core/secure/` y `data/secure/` (ver `AGENTS.md`).
+
+## Opciones consideradas
+| Opción | A favor | En contra |
+|---|---|---|
+| **Keystore directo + una entrada de DataStore por secreto** | Sin piezas de más; fallos aislados por entrada; el cifrado se prueba en JVM con AES-GCM real y una clave de software | Formato propio que hay que mantener |
+| `EncryptedSharedPreferences` (`security-crypto`) | Hecho | Deprecada en `security-crypto` 1.1.0 — descartada |
+| `datastore-tink` (nuevo en 1.3.0) | Cifra el fichero entero | Añade Tink al APK y un keyset que a su vez hay que envolver con una clave de Keystore; su API no se investigó a fondo — descartada |
+| Un solo blob cifrado con todo el estado | Un único cifrado | Cada escritura reescribe todo, un fallo lo pierde todo y quitar solo la contraseña obliga a recifrar el resto — descartada |
+| Borrar todo ante cualquier fallo de descifrado | Simple | Con el móvil bloqueado el descifrado falla de forma transitoria: obligaría a iniciar sesión sin motivo — descartada |
+
+## Consecuencias
+- El formato con byte de versión lo heredan #6 y siguientes. Cambiar `storageKey`, `KEY_ALIAS`, `FILE_NAME` o el formato
+  deja ilegible lo guardado: exige migrar o borrar las entradas.
+- El almacén **no protege** frente a código que corra dentro del proceso de un APK `debuggable`; por eso la
+  build no depurable de #5 (P9 = a) va antes de usar la cuenta real. Tampoco frente a código de la propia app con el
+  móvil desbloqueado (`setUserAuthenticationRequired(false)`, asunción de la v1).
+- Con el móvil bloqueado (API 28+, `setUnlockedDeviceRequired(true)`) no se puede descifrar.
+- Perder la clave (reinstalar, borrar datos) o un fichero de DataStore corrupto obliga a volver a iniciar sesión.
+- **Fallo permanente del Keystore** (S3 de la pasada de seguridad del plan): un blob de clave inválido tras una
+  actualización del sistema, o `KeyStoreException`/`ProviderException` repetidos, se ve como `KeyUnavailable`: `get`
+  devuelve null para siempre y no se borra nada. La salida es «Cerrar sesión». #6 debe ofrecerla cuando `get` devuelva
+  null con entradas presentes.
+- Dos riesgos menores señalados por la pasada `impl`, para #6 (no resueltos aquí, nadie llama aún al almacén):
+  `SecureStoreFactory.create()` crea un proveedor nuevo en cada llamada y `@Synchronized` es por instancia, así que
+  conviene una sola instancia de `SecureStore` por proceso; y un `put` concurrente con `logout` puede dejar un secreto
+  guardado tras cerrar sesión, así que hay que cancelar o serializar las escrituras de tokens antes de `logout()`.
+- Lo que depende de `AndroidKeyStore` (`AndroidKeystoreKeyProvider`, `SecureStoreFactory`) **no se verifica en CI ni
+  se ha probado en dispositivo**: la primera comprobación real es la manual de #6 con el APK de #5.
+- Entran DataStore 1.3.0 y sus transitivas, entre ellas `datastore-preferences-external-protobuf` (protobuf-lite
+  reempaquetado, que OSV no ve por coordenadas). El crecimiento del APK no se ha medido.
+- Revisar la decisión si se pide biometría o PIN por uso, StrongBox, o si el Keystore real se comporta distinto de lo
+  asumido (p. ej. otra excepción al descifrar con el móvil bloqueado).
