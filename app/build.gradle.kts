@@ -22,8 +22,12 @@ android {
 
     buildTypes {
         release {
-            // Firma y minify llegan con la build no depurable (T3b).
+            // No depurable: con la cuenta real solo se usa este APK (P9 = a, #5).
+            // Sale sin firmar: lo firma CI con apksigner, fuera de Gradle (ADR-0004).
+            isDebuggable = false
+            // Sin R8 hasta tener una prueba en dispositivo (ADR-0004).
             isMinifyEnabled = false
+            isShrinkResources = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

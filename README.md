@@ -12,7 +12,26 @@ No hace falta Android Studio ni el SDK en local: el APK se compila en GitHub Act
 `./gradlew testDebugUnitTest lintDebug assembleDebug`.
 
 Para descargar el APK debug: Actions → ejecución del workflow → *Artifacts* → `kia-connect-debug-apk`
-(se conserva 14 días). **Instala solo APK de `main` o de ramas del propio repo, nunca de PR de forks.**
+(se conserva 14 días). **Instala solo APK de `main` o de ramas del propio repo, nunca de PR de forks.** El debug es
+solo para pruebas **sin la cuenta real de Kia**.
+
+### APK release (para usar con la cuenta real)
+
+El workflow `APK release firmado` (`.github/workflows/release-apk.yml`) genera un APK no depurable firmado con la clave
+del propietario del repo, solo en `main`. El job de firma espera la aprobación del propietario, así que sin la clave y
+esa aprobación nadie más obtiene este APK ([ADR-0004](docs/adr/0004-firma-del-apk-release.md)).
+
+1. Descarga el artefacto `kia-connect-release-apk` (30 días) de un run de `APK release firmado` sobre `main`:
+   `gh run download <id> -R techtsantana/kia-connect-android -n kia-connect-release-apk`.
+2. Calcula `sha256sum app-release.apk` y compara con `SHA-256 del APK` del resumen del run. En el mismo resumen,
+   `SHA-256 del certificado del keystore` debe ser la huella (sin `:`, en minúsculas) de tu keystore. Si no coinciden,
+   no lo instales.
+3. Desinstala antes el APK debug si lo tenías: la firma es distinta y Android no deja instalar uno sobre el otro.
+
+Los pasos para crear la clave, el environment `release` y los secretos, y su copia de seguridad, están en el
+[plan de #5](docs/superpowers/plans/2026-12-17-5-apk-release-firmado.md), apartado «Lo que hace Tomás». **Perder la
+clave obliga a desinstalar la app.** Hasta el primer run con la clave real (verificación posterior al merge) este
+camino no está probado de extremo a extremo.
 
 Para compilar en un equipo propio: JDK 17 y Android SDK con la plataforma `android-37.1` (`compileSdk` 37.1;
 `targetSdk` 36, `minSdk` 26, es decir Android 8.0 o superior). Detalle de versiones, CI y reglas del
