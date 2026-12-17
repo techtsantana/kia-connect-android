@@ -2,7 +2,7 @@
 
 - **Estado:** Aceptada
 - **Fecha:** 2026-12-17
-- **Tarea:** #4 (parte de #1) · PR pendiente de abrir
+- **Tarea:** #4 (parte de #1)
 - **Decide:** Tomás
 
 ## Contexto
