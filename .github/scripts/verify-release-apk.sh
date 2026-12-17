@@ -7,7 +7,7 @@
 #
 # Ejecuta todas las comprobaciones aunque falle una. La contraseña del keystore solo entra por la variable
 # KIA_RELEASE_STORE_PASSWORD y se pasa a keytool como :env, nunca como valor. No imprime variables ni la
-# salida de keytool. Nunca set -x.
+# salida de keytool, ni activa la traza de la shell.
 set -euo pipefail
 
 if [ "$#" -ne 3 ]; then

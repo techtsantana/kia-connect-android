@@ -6,7 +6,7 @@
 #
 # La contraseña del keystore (que es también la de la clave) solo entra por la variable
 # KIA_RELEASE_STORE_PASSWORD y se pasa a apksigner como env:, nunca como valor.
-# No imprime variables. Nunca set -x. La comprobación del resultado es de verify-release-apk.sh.
+# No imprime variables ni activa la traza de la shell. La comprobación del resultado es de verify-release-apk.sh.
 set -euo pipefail
 
 if [ "$#" -ne 4 ]; then
