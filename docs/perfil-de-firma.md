@@ -55,6 +55,8 @@ hora del móvil está mal, y el mensaje lo dice; revísala antes de buscar un pe
 
 `.gitleaks.toml` tiene cinco reglas por forma que marcan estos valores si alguien los pega junto a su nombre de campo
 (piezas HMAC, clave del Stamp, UUID, y los campos de texto: paquete, URI, agentes de usuario, nombre de cliente y
-`pushType`). No cubren `cciClientVersion`, `cciClientOsCode`, `cciClientOsVersion`, `cciDeviceModel` ni
+`pushType`), en las formas `nombre = "…"`, `nombre: Tipo = "…"` y `"nombre": "…"`. No cubren las formas
+`"campo" to "…"`, textos `"""…"""`, `X: Final[str] = …` ni YAML sin comillas. Las reglas de UUID y del triplete no
+dependen del nombre del campo. Tampoco cubren `cciClientVersion`, `cciClientOsCode`, `cciClientOsVersion`, `cciDeviceModel` ni
 `cciNotificationProvider`: son demasiado cortos o genéricos y dependen de la revisión. Los valores sintéticos de tests
 empiezan por `TEST`/`test` (o `VEVTV`, el base64 de «TEST»); si una regla marca uno, se cambia el valor, no la regla.

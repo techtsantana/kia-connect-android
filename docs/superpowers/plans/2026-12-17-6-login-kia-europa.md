@@ -249,7 +249,7 @@ el `documenter` con este contenido:
   - Ningún identificador completo se copia al ADR: se cita `fichero:línea` de upstream.
   - Hasta la primera prueba real, que es la de #8 con el APK release de #5 y con el presupuesto de #7 ya en marcha
     (Q-T1 = a), el flujo solo está verificado contra MockWebServer y vectores sintéticos.
-  - Los hosts solo aparecen en `KiaEuEndpoints.PRODUCTION` y en sus tests. No se copian al ADR, a AGENTS.md ni a
+  - Los hosts solo aparecen en `KiaEuEndpoints.PRODUCTION`. No se copian al ADR, a AGENTS.md ni a
     otros documentos; el plan de la v1 ya versionado es la única excepción (Q-T2).
   - Gitleaks detecta por forma las piezas HMAC, la clave del Stamp, los UUID y los campos de texto del perfil
     cuando aparecen con su nombre. `cciClientVersion`, `cciClientOsCode`, `cciClientOsVersion`, `cciDeviceModel` y
@@ -991,7 +991,7 @@ run (paso 16).
    test: `DataStoreSecureStoreTest.storedEntriesListsPresentBlobsWithoutDecrypting`,
    `…storedEntriesIoErrorIsNull` y `AccountSecretsTest.saveDeviceIdOverridesRandom` (CA10).
 10. **Cliente HTTP** — `KiaEuEndpoints` (copiar los 3 hosts de las líneas citadas de upstream **sin escribirlos en
-    ningún comentario, documento, commit ni informe** más allá de esa constante y de sus tests: Q-T2, revisión 3),
+    ningún comentario, documento, commit ni informe** más allá de esa constante: Q-T2, revisión 3),
     `KiaHttpClientFactory`, `InMemoryCookieJar` y `CallAwait`. · patrón: sin precedente en el repo; la API de OkHttp
     5.5.1 · test: `KiaHttpClientFactoryTest` (CA11) e `InMemoryCookieJarTest`.
 11. **`KiaAuthApi`** — los 7 pasos según la tabla de peticiones. `RequestGate` antes de cada `newCall`, y redirecciones
@@ -1127,7 +1127,7 @@ run (paso 16).
     `KiaResponseParser`. `PasswordCipher` captura `GeneralSecurityException` e `IllegalArgumentException`;
   - búsqueda de `C:\\Users` en el diff, sin resultados.
 - Revisión (`reviewer` y `security-auditor`): que el diff no tenga ningún valor de la app oficial. Los hosts solo
-  pueden estar en `KiaEuEndpoints.PRODUCTION` y en sus tests (Q-T2), nunca en ADR-0002, AGENTS.md, README,
+  pueden estar en `KiaEuEndpoints.PRODUCTION` (Q-T2), nunca en ADR-0002, AGENTS.md, README,
   `docs/perfil-de-firma.md` ni en este plan.
 - Manual: **ninguna en esta tarea**. La primera prueba real es la de #8 (Q-T1 = a).
 
@@ -1351,7 +1351,7 @@ Todos se comprueban en el run de CI salvo los que dicen «revisión».
   de esa tabla lleva la cabecera de derivación · revisión: `reviewer` (diff de `THIRD_PARTY_NOTICES.md` frente a
   `git grep -l "Derivado de hyundai_kia_connect_api"`).
 - **CA29** — Ni el diff ni el PR, el ADR-0002, `docs/perfil-de-firma.md` o AGENTS.md contienen un valor de la app
-  oficial de Kia. Los hosts solo pueden estar en `KiaEuEndpoints.PRODUCTION` y en sus tests; ni ADR-0002, ni AGENTS.md,
+  oficial de Kia. Los hosts solo pueden estar en `KiaEuEndpoints.PRODUCTION`; ni ADR-0002, ni AGENTS.md,
   ni `docs/perfil-de-firma.md`, ni README los escriben (Q-T2). ADR-0003 y AGENTS.md ya no dicen que la primera prueba
   real sea la de #6 (Q-T1) · revisión: `reviewer` y `security-auditor`
   sobre el diff completo, más CA26-CA27 como red automática.
@@ -1421,7 +1421,7 @@ Todos se comprueban en el run de CI salvo los que dicen «revisión».
     el repo.
   - Fijarlos ata las credenciales a su destino. Llevarlos al perfil abre la desviación de credenciales por un perfil de
     terceros, y solo se compensa con una lista blanca de dominios en el código, que los vuelve a poner en el repo.
-  - Recomienda dejarlos en `KiaEuEndpoints.PRODUCTION` y aceptar que aparezcan en ese fichero y en sus tests, por
+  - Recomienda dejarlos en `KiaEuEndpoints.PRODUCTION` y aceptar que aparezcan en ese fichero, por
     esquema y host. No hace falta ocultarlos en comentarios con más celo que el resto del protocolo, pero tampoco
     copiarlos a más sitios.
 
@@ -1476,8 +1476,8 @@ la opinión del auditor recogida en cada una.
 
 ## Desviaciones
 
-Registradas el 2026-12-18 a partir del informe del implementer. Ninguna cambia un criterio de aceptación; en ningún
-caso se tocó un fichero fuera de la lista del plan. Manda el diff.
+Registradas el 2026-12-18 a partir del informe del implementer. Ninguna cambia un criterio de aceptación; el implementer no
+tocó ningún fichero fuera de la lista del plan. Manda el diff.
 
 1. **`core/auth/SignInRedirect.kt` importa `okhttp3.HttpUrl`.** El Contrato fija `classify(location: HttpUrl?)`, y choca
    con la nota de Impacto «core/auth sin OkHttp». Se mantuvo el Contrato: es el único import de OkHttp en `core/auth`.
@@ -1511,3 +1511,6 @@ caso se tocó un fichero fuera de la lista del plan. Manda el diff.
 **Verificación del implementer:** CI en verde sobre `e0b1487` (run 50281901163; 213 tests, lint, APK release de
 prueba, gitleaks y canario) y sobre `fe816c9` (run 50283529310). Sin ninguna petición a Kia: el login real no está
 probado (prueba en #8).
+
+Ficheros fuera de la lista «Ficheros» del plan: `docs/adr/0003-almacen-de-secretos.md` se modificó (primera prueba real
+de #6 a #8, pendientes de #4 resueltos y `SESSION_TOKENS`), porque lo piden el paso 17 y CA29.

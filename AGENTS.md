@@ -70,6 +70,7 @@ Decisión y consecuencias: [`docs/adr/0003-almacen-de-secretos.md`](docs/adr/000
   `SingleSecureStoreTest`) y `logout()` que sube una época, cancela y espera lo que haya en marcha y borra bajo el
   `Mutex` de `SessionManager` (`SessionManagerTest`). **Sigue pendiente de #8** ofrecer «Cerrar sesión» cuando
   `SessionManager.state()` sea `Unreadable`.
+
 ### Autenticación y red (`core/auth/`, `data/net/`)
 
 Decisión: [ADR-0002](docs/adr/0002-region-y-secretos-de-kia.md). Formato del perfil de firma:
@@ -105,6 +106,10 @@ registrar el dispositivo ante el error 4002 de `ccapi`.
 - Ofrecer «Cerrar sesión» cuando `state()` sea `Unreadable`. Además (S12): cancelar al llamante, por ejemplo salir de
   la pantalla de login, **no** deshace un login en marcha (corre en el scope propio de `SessionManager` y, con
   «recordar», guarda contraseña y tokens): «Cancelar» no basta, la UI debe ofrecer «Cerrar sesión».
+- Con `SIGNING_PROFILE` presente pero ilegible (clave no disponible), `SessionManager.loadProfile` da
+  `SigningProfileMissing` («Falta el perfil de firma») en lugar de `StorageUnavailable`: distinguirlo con
+  `storedEntries()` para no engañar al usuario. Caso límite parecido: sin `DEVICE_ID` pero con `SESSION_TOKENS`,
+  `accessGrant` da `StorageUnavailable` mientras `state()` da `SignedIn`.
 - Importar el perfil y olvidar la contraseña **solo** con `SessionManager.importSigningProfile`/`forgetPassword`, nunca
   con `AccountSecrets` directo (`AppContainer` no lo expone).
 - `FLAG_SECURE` en la pantalla de login, y no abrir nunca un `Location` o redirect en un navegador ni con un intent.
@@ -120,12 +125,22 @@ fichero de huellas ignoradas. Si una regla marca un valor de un test, se cambia 
 la revisión. `.github/scripts/gitleaks-canary.sh` (paso «Reglas propias de gitleaks (canario)» del job `secrets-scan`)
 genera muestras y exige que cada regla las detecte y que un fichero negativo no dé hallazgos; solo se ha ejecutado en CI.
 
+Formas que cubren las reglas con nombre de campo: `nombre = "…"`, `nombre: Tipo = "…"` y `"nombre": "…"`. **No cubren**
+`"campo" to "…"`, textos `"""…"""`, `X: Final[str] = …` ni YAML sin comillas. Las reglas de UUID (`kia-uuid-literal`) y del
+triplete (`kia-fingerprint-triplet`) **no dependen del nombre del campo**.
+
 ### Tests
 
-- Tests: `AesGcmCipherTest`, `DataStoreSecureStoreTest`, `AccountSecretsTest`, `NoLoggingInMainSourcesTest`
-  (falla ante `android.util.Log`, `println`, `print(`, `System.out|err`, `printStackTrace`, `Timber` en
-  `src/main`) y `BackupRulesTest` (manifiesto y reglas de backup; el único permiso es `INTERNET`); usan la propiedad `kia.mainDir`, fijada en
-  `app/build.gradle.kts` junto a `kia.fixturesDir`.
+- #4: `AesGcmCipherTest`, `DataStoreSecureStoreTest`, `AccountSecretsTest`, `NoLoggingInMainSourcesTest` (falla ante
+  `android.util.Log`, `println`, `print(`, `System.out|err`, `printStackTrace`, `Timber` en `src/main`) y
+  `BackupRulesTest` (manifiesto y reglas de backup; el único permiso es `INTERNET`); usan la propiedad `kia.mainDir`,
+  fijada en `app/build.gradle.kts` junto a `kia.fixturesDir`.
+- #6, `core/`: `NetworkSecurityConfigTest`, `NoInsecureNetworkInMainSourcesTest`, `SingleSecureStoreTest`.
+- #6, `core/auth/`: `SigningProfileParserTest`, `CciFingerprintTest`, `CcapiStampTest`, `PasswordCipherTest`,
+  `CciResponseParserTest`, `SignInRedirectTest`, `TokenSetCodecTest`, `AuthErrorTest`, `LoginThrottleTest`,
+  `SessionManagerTest` (con `FakeAuthApi`).
+- #6, `data/net/`: `KiaAuthApiTest`, `KiaHttpClientFactoryTest`, `InMemoryCookieJarTest` y `LoginFlowTest` (de extremo a
+  extremo con `KiaMockServers`, tres MockWebServer).
 
 ## Verificación
 
@@ -227,8 +242,8 @@ Decisión y consecuencias: [`docs/adr/0004-firma-del-apk-release.md`](docs/adr/0
 - **Valores extraídos de la app oficial de Kia** (claves, piezas de firma, identificadores de app): no van
   al repo, ni a issues, PR, ADR o este fichero, ni siquiera truncados con más detalle del necesario.
   P1 = A (decidido el 2026-12-16, #1): el usuario importa un perfil de firma en la app y se guarda cifrado en
-  `SecureStore` (`SIGNING_PROFILE`); nunca en el repo ni en el APK. La pantalla de importación y la validación
-  del perfil se hace en `SigningProfileParser` (#6); la pantalla de importación es de #8.
+  `SecureStore` (`SIGNING_PROFILE`); nunca en el repo ni en el APK. La validación del perfil la hace
+  `SigningProfileParser` (#6); la pantalla de importación es de #8.
 - **Errores**: ninguna excepción propia incluye cuerpo de respuesta ni cabeceras en `message`/`toString()`
   (los informes de CI son públicos).
 - **Red** (#6): solo HTTPS con las anclas del sistema, sin interceptor de log, sin `TrustManager` ni `HostnameVerifier`

@@ -44,7 +44,7 @@ presupuesto de peticiones de #7 ya en marcha.
 - Cambia la lista de entradas de ADR-0003: fuera `CCI_ACCESS_TOKEN`, `CCI_REFRESH_TOKEN`, `CCS_ACCESS_TOKEN` y
   `CCS_REFRESH_TOKEN`, dentro `SESSION_TOKENS`. Nadie las había escrito: no hay migración.
 - Ningún identificador completo se copia a la documentación: se cita `fichero:línea` de upstream.
-- Los hosts solo aparecen en `KiaEuEndpoints.PRODUCTION` y en sus tests (salvo lo ya versionado en el plan de la v1).
+- Los hosts solo aparecen en `KiaEuEndpoints.PRODUCTION` (salvo lo ya versionado en el plan de la v1).
 - Gitleaks detecta por forma las piezas HMAC, la clave del Stamp, los UUID y los campos de texto del perfil cuando
   aparecen con su nombre. `cciClientVersion`, `cciClientOsCode`, `cciClientOsVersion`, `cciDeviceModel` y
   `cciNotificationProvider` son demasiado cortos o genéricos para una regla sin falsos positivos: dependen de la
