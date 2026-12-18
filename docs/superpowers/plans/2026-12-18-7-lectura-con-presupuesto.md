@@ -1123,3 +1123,39 @@ orquestador.
 
 **Ficheros**: entran `core/budget/LimitsRules.kt`, `core/auth/AuthResult.kt` (modificado) y la fixture
 `error_rate_limit_bk02.json`. No sale ninguno.
+
+---
+
+## Desviaciones
+
+Registradas el 2026-12-18 a partir del informe del implementer y de la pasada de seguridad `impl`. Manda el diff.
+
+1. **HTTP 429 en el registro del dispositivo → `AuthError.RateLimited`** (`KiaAuthApi.registerDevice`), además de los
+   `resCode` de límite. Adición al contrato; más restrictiva.
+2. **`ParkLocation.raw`.** La implementación inicial guardaba el `resMsg` entero; la pasada `impl` (S10) lo corrigió y
+   ahora es el objeto del que se leen las coordenadas (`gpsDetail` si es un objeto no vacío, si no `resMsg`).
+3. **`ForceRefreshGuard.tryStart` con el almacén corrupto** solo devuelve `Denied(STORAGE)` y no escribe el estado
+   cerrado; sí lo escriben `RequestBudget.tryAcquire` y `reportRateLimited`.
+4. **Single-flight de `VehicleReader`:** la entrada se quita en el `finally` del propio `async` (S3) y además hay un
+   `invokeOnCompletion` para la cancelación antes de arrancar. Las dos limpiezas comparan identidad.
+5. **Tests y helpers extra:** `everyOperationIsOneRequest`, `invalidVehicleIsNotSent`, `http429LocksUntilTomorrow`,
+   `grantRateLimitedIsRateLimited`, `messagesAreLiteral` (`VehicleReaderTest`); `permitSkipsTheGateOnce`
+   (`KiaReadApiTest`); `internal fun inFlightCount()` y `batterySnapshotOf()` en `VehicleReader`.
+6. **`exhaustedSendsNothing`** llena el contador directamente (`used = dailyLimit`), porque `setDailyLimit` no baja de 50.
+7. **S8 (pasada `impl`):** `RequestGate` gana `suspend fun isBlocked(): Boolean = false` (sin sumar). Con un
+   `PrepaidPermit`, `KiaReadApi.send` envía solo si `!gate.isBlocked()`; si no, `NotSent`. `VehicleReader.forceRefresh`
+   convierte un `BudgetExhausted` con `blockedUntil` en `RateLimited` (`blockedAfterReservation`). Lo reservado no se
+   devuelve. Tests: `isBlockedDoesNotCount`, `permitRespectsBlock`, `forceBlockedAfterReservation`,
+   `blockDuringWakeWaitStopsLatest`.
+8. **S11 (pasada `impl`):** los `toString` de `TripSummary`, `DayTripCount`, `Trip`, `DrivingPeriodStats` y
+   `DailyDrivingStats` dan `<Clase>(<redactado>)`, y los de `MonthTrips`, `DayTrips` y `DrivingHistory` solo tamaños
+   (`TripStatsMapperTest.toStringHidesDrivingData`).
+9. **Valores de tests cambiados para no disparar `kia-fingerprint-triplet`** de gitleaks (se cambió el valor, no la
+   regla) en `VehicleReaderTest` y `WiringRulesTest`. Dos tests se corrigieron tras la CI: `WiringRulesTest.budgetIsWired`
+   busca `UNLIMITED` y `KiaResponseParserTest.ackEnvelope` usa una entrada que no es JSON; `ReadFlowTest.renewalCounts`
+   arranca a las 08:00Z para no cruzar la medianoche de Madrid.
+10. **S7** queda como pendiente de #8 (`AGENTS.md`). Ningún agente del repo afectado (no hay `.claude/agents/`).
+
+**Verificación del implementer:** CI en verde sobre `d0de24b` (run 50335805720; jobs `build` y `secrets-scan`). Sin
+ninguna petición a Kia. No verificado: `LimitsStoreFactory` y el fichero real en Android, el comportamiento contra Kia
+y el `wakeDelayMillis` de 25 s.
