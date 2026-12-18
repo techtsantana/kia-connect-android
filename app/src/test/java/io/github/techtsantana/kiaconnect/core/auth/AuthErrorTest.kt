@@ -16,7 +16,10 @@ class AuthErrorTest {
                 "Usuario o contraseña incorrectos. Si tu contraseña tiene más de 20 caracteres, prueba con los 20 primeros.",
             AuthError.ConsentRequired to
                 "Kia pide aceptar sus condiciones: entra una vez en su web o en su app y vuelve a intentarlo.",
-            AuthError.Blocked to "Kia ha bloqueado el acceso por demasiadas peticiones. Espera un rato antes de reintentar.",
+            AuthError.Blocked to "Kia ha bloqueado el acceso. La app no volverá a llamar hasta mañana; si sigue pasando, " +
+                "revisa la cuenta en la web o la app de Kia.",
+            AuthError.RateLimited to
+                "Kia ha rechazado la petición por exceso de uso. La app no volverá a llamar hasta mañana.",
             AuthError.SigningProfileMissing to "Falta el perfil de firma. Impórtalo antes de iniciar sesión.",
             AuthError.SigningProfileInvalid(ProfileInvalidReason.BAD_FORMAT, ProfileField.PUSH_TYPE) to
                 "El perfil de firma no es válido (PUSH_TYPE).",
@@ -63,11 +66,11 @@ class AuthErrorTest {
             cci,
             CcsToken("$MARKER-ccs", 3600),
             TokenSet(cci, "$MARKER-ccs", 0L),
-            AccessGrant("$MARKER-ccs", "$MARKER-device"),
+            AccessGrant("$MARKER-ccs", "$MARKER-device", TestProfiles.synthetic),
             AuthCode("$MARKER-code"),
             profile,
             AuthResult.Success(cci),
-            AuthResult.Success(AccessGrant("$MARKER-ccs", "$MARKER-device")),
+            AuthResult.Success(AccessGrant("$MARKER-ccs", "$MARKER-device", TestProfiles.synthetic)),
             AuthResult.Failure(AuthError.InvalidCredentials(true)),
             Jwk("$MARKER-kid", "$MARKER-n", "$MARKER-e"),
             SignInOutcome.Code(AuthCode("$MARKER-code")),
@@ -79,7 +82,7 @@ class AuthErrorTest {
         val objects = listOf(
             AuthError.ConsentRequired, AuthError.Blocked, AuthError.SigningProfileMissing, AuthError.Network,
             AuthError.BudgetExhausted, AuthError.NeedsPassword, AuthError.NotSignedIn, AuthError.StorageUnavailable,
-            AuthError.Cancelled,
+            AuthError.Cancelled, AuthError.RateLimited,
         )
         for (error in objects) {
             assertFalse(error.toString().contains(MARKER))
@@ -103,10 +106,11 @@ class AuthErrorTest {
         is AuthError.Throttled -> 13
         is AuthError.Unexpected -> 14
         AuthError.Cancelled -> 15
+        AuthError.RateLimited -> 16
     }
 
     private companion object {
         const val MARKER = "MARCADOR-SECRETO"
-        const val KINDS = 15
+        const val KINDS = 16
     }
 }

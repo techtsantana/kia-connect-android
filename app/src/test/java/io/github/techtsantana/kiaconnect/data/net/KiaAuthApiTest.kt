@@ -10,6 +10,7 @@ import io.github.techtsantana.kiaconnect.core.auth.CciTokens
 import io.github.techtsantana.kiaconnect.core.auth.RequestGate
 import io.github.techtsantana.kiaconnect.core.auth.RsaTestKeys
 import io.github.techtsantana.kiaconnect.core.auth.TestProfiles
+import io.github.techtsantana.kiaconnect.core.api.Fixtures
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -32,7 +33,14 @@ class KiaAuthApiTest {
     private val profile = TestProfiles.synthetic
     private val acquired = AtomicInteger()
     private var allowed = Int.MAX_VALUE
-    private val gate = RequestGate { acquired.incrementAndGet() <= allowed }
+    private val reported = AtomicInteger()
+    private val gate = object : RequestGate {
+        override suspend fun tryAcquire(): Boolean = acquired.incrementAndGet() <= allowed
+
+        override suspend fun reportRateLimited() {
+            reported.incrementAndGet()
+        }
+    }
     private val api = KiaAuthApi(KiaHttpClientFactory.create(), servers.endpoints, gate, clock = { NOW })
 
     @After
@@ -352,6 +360,51 @@ class KiaAuthApiTest {
 
         assertEquals(7, servers.total())
         assertEquals(servers.total(), acquired.get())
+        assertEquals(0, reported.get())
+    }
+
+    // --- #7: códigos de límite (CA16, CA16b) ---------------------------------------------------------------
+
+    @Test
+    fun rateLimitIsReported() = runBlocking<Unit> {
+        servers.on("ccapi", KiaMockServers.REGISTER) { KiaMockServers.json(429, "{}") }
+        assertEquals(AuthResult.Failure(AuthError.RateLimited), api.registerDevice(profile))
+        assertEquals(1, reported.get())
+
+        servers.on("idp", KiaMockServers.CERTS) { MockResponse.Builder().code(429).build() }
+        assertEquals(AuthResult.Failure(AuthError.Unexpected(AuthStep.CERTS, 429, null)), api.signIn(profile, USER, PASSWORD))
+        assertEquals(2, reported.get())
+
+        servers.on("cci", KiaMockServers.TOKEN) { KiaMockServers.json(429, "{}") }
+        assertEquals(
+            AuthResult.Failure(AuthError.Unexpected(AuthStep.CODE_EXCHANGE, 429, null)),
+            api.exchangeCode(profile, DEVICE_ID, AuthCode(KiaMockServers.CODE)),
+        )
+        assertEquals(3, reported.get())
+
+        servers.on("idp", KiaMockServers.AUTHORIZE) {
+            MockResponse.Builder().code(200).body("<html>Abusing Request detected</html>").build()
+        }
+        assertEquals(AuthResult.Failure(AuthError.Blocked), api.signIn(profile, USER, PASSWORD))
+        assertEquals(4, reported.get())
+    }
+
+    @Test
+    fun registerRateLimitClosesGate() = runBlocking<Unit> {
+        servers.on("ccapi", KiaMockServers.REGISTER) { KiaMockServers.json(200, Fixtures.read("error_rate_limit_bk02.json")) }
+        assertEquals(AuthResult.Failure(AuthError.RateLimited), api.registerDevice(profile))
+        assertEquals(1, reported.get())
+
+        servers.on("ccapi", KiaMockServers.REGISTER) {
+            KiaMockServers.json(200, """{"retCode":"F","resCode":"BK01","msgId":"00000000-0000-0000-0000-000000000099"}""")
+        }
+        assertEquals(AuthResult.Failure(AuthError.Blocked), api.registerDevice(profile))
+        assertEquals(2, reported.get())
+
+        // Otro error del registro sigue siendo Unexpected (y SessionManager usa su plan B).
+        servers.on("ccapi", KiaMockServers.REGISTER) { KiaMockServers.json(200, """{"retCode":"F","resCode":"1234"}""") }
+        assertEquals(AuthResult.Failure(AuthError.Unexpected(AuthStep.REGISTER_DEVICE, 200, null)), api.registerDevice(profile))
+        assertEquals(2, reported.get())
     }
 
     @Test

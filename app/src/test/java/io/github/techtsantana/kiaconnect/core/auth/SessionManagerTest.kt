@@ -1,5 +1,6 @@
 package io.github.techtsantana.kiaconnect.core.auth
 
+import io.github.techtsantana.kiaconnect.core.budget.InMemoryLimitsStore
 import io.github.techtsantana.kiaconnect.core.secure.AccountSecrets
 import io.github.techtsantana.kiaconnect.core.secure.AesGcmCipher
 import io.github.techtsantana.kiaconnect.core.secure.SecureEntry
@@ -22,7 +23,7 @@ import org.junit.Test
 import java.util.Collections
 import java.util.UUID
 
-/** CA17-CA20: SessionManager con FakeAuthApi y el almacén cifrado real en memoria. */
+/** CA17-CA20 de #6 y CA14-CA16c de #7: SessionManager con FakeAuthApi y el almacén cifrado real en memoria. */
 class SessionManagerTest {
 
     private var now = 1_700_000_000_000L
@@ -31,7 +32,8 @@ class SessionManagerTest {
     private val store = CountingStore(DataStoreSecureStore(dataStore, AesGcmCipher(keys)))
     private val account = AccountSecrets(store)
     private val api = FakeAuthApi()
-    private val session = SessionManager(account, api, { now })
+    private val limits = InMemoryLimitsStore()
+    private val session = SessionManager(account, api, { now }, LoginThrottle(limits, { now }))
 
     // --- CA17 ---------------------------------------------------------------------------------------------
 
@@ -392,6 +394,127 @@ class SessionManagerTest {
         assertEquals(1, api.count("signIn"))
     }
 
+    // --- #7: el perfil en el grant (CA14) -----------------------------------------------------------------
+
+    @Test
+    fun grantCarriesProfile() = runBlocking<Unit> {
+        loggedIn()
+
+        val grant = successOf(session.accessGrant())
+
+        assertEquals(TestProfiles.synthetic.ccspServiceId, grant.profile.ccspServiceId)
+        assertEquals(TestProfiles.synthetic.ccapiUserAgent, grant.profile.ccapiUserAgent)
+        assertEquals("AccessGrant(<redactado>)", grant.toString())
+
+        assertTrue(store.remove(SecureEntry.SIGNING_PROFILE))
+        assertEquals(AuthResult.Failure(AuthError.SigningProfileMissing), session.accessGrant())
+        expire()
+        assertEquals(AuthResult.Failure(AuthError.SigningProfileMissing), session.accessGrant())
+        assertTrue(api.calls.isEmpty())
+    }
+
+    // --- #7: 4002 → onDeviceRejected (CA15) ---------------------------------------------------------------
+
+    @Test
+    fun deviceRejectedReRegistersOnce() = runBlocking<Unit> {
+        loggedIn()
+        val rejected = successOf(session.accessGrant())
+        api.registerResult = AuthResult.Success(NEW_DEVICE_ID)
+
+        val first = async(Dispatchers.Default) { session.onDeviceRejected(rejected) }
+        val second = async(Dispatchers.Default) { session.onDeviceRejected(rejected) }
+        val a = successOf(withTimeout(TIMEOUT) { first.await() })
+        val b = successOf(withTimeout(TIMEOUT) { second.await() })
+
+        assertEquals(listOf("registerDevice"), api.calls)
+        assertEquals(NEW_DEVICE_ID, a.deviceId)
+        assertEquals(NEW_DEVICE_ID, b.deviceId)
+        assertEquals(rejected.ccsAccessToken, a.ccsAccessToken)
+        assertEquals(NEW_DEVICE_ID, account.deviceId())
+        assertEquals(NEW_DEVICE_ID, successOf(session.accessGrant()).deviceId)
+    }
+
+    @Test
+    fun deviceRejectedStaleGrant() = runBlocking<Unit> {
+        loggedIn()
+        val old = successOf(session.accessGrant())
+        assertTrue(account.saveDeviceId(NEW_DEVICE_ID))
+
+        val current = successOf(session.onDeviceRejected(old))
+
+        assertEquals(NEW_DEVICE_ID, current.deviceId)
+        assertTrue(api.calls.isEmpty())
+    }
+
+    @Test
+    fun deviceRejectedFailure() = runBlocking<Unit> {
+        loggedIn()
+        val rejected = successOf(session.accessGrant())
+        val error = AuthError.Unexpected(AuthStep.REGISTER_DEVICE, 400, null)
+        api.registerResult = AuthResult.Failure(error)
+
+        assertEquals(AuthResult.Failure(error), session.onDeviceRejected(rejected))
+
+        assertEquals(FakeAuthApi.SERVER_DEVICE_ID, account.deviceId())
+        assertEquals(listOf("registerDevice"), api.calls)
+    }
+
+    // --- #7: límite en el registro, sin plan B (CA16c) ----------------------------------------------------
+
+    @Test
+    fun rateLimitOnRegisterNoPlanB() = runBlocking<Unit> {
+        withProfile()
+        for (error in listOf(AuthError.RateLimited, AuthError.Blocked)) {
+            api.calls.clear()
+            api.registerResult = AuthResult.Failure(error)
+
+            assertEquals(AuthResult.Failure(error), session.login(USER, PASSWORD, rememberPassword = true))
+
+            assertEquals(listOf("registerDevice"), api.calls)
+            assertFalse(SecureEntry.DEVICE_ID in account.storedEntries()!!)
+            assertFalse(SecureEntry.SESSION_TOKENS in account.storedEntries()!!)
+        }
+    }
+
+    @Test
+    fun deviceRejectedRateLimited() = runBlocking<Unit> {
+        loggedIn()
+        val rejected = successOf(session.accessGrant())
+        api.registerResult = AuthResult.Failure(AuthError.RateLimited)
+
+        assertEquals(AuthResult.Failure(AuthError.RateLimited), session.onDeviceRejected(rejected))
+
+        assertEquals(FakeAuthApi.SERVER_DEVICE_ID, account.deviceId())
+    }
+
+    @Test
+    fun noReloginOnRateLimitOrBlocked() = runBlocking<Unit> {
+        loggedIn(remember = true)
+        expire()
+        for (error in listOf(AuthError.RateLimited, AuthError.Blocked)) {
+            api.refreshResult = AuthResult.Failure(error)
+
+            assertEquals(AuthResult.Failure(error), session.accessGrant())
+        }
+        assertEquals(0, api.count("signIn"))
+    }
+
+    @Test
+    fun throttleIsPersisted() = runBlocking<Unit> {
+        withProfile()
+        api.signInResult = AuthResult.Failure(AuthError.InvalidCredentials(false))
+        repeat(3) { session.login(USER, PASSWORD, rememberPassword = false) }
+
+        assertEquals(now + 15 * 60_000L, limits.state.loginLockedUntilEpochMillis)
+        val restarted = SessionManager(account, api, { now }, LoginThrottle(limits, { now }))
+        api.calls.clear()
+        assertEquals(
+            AuthResult.Failure(AuthError.Throttled(now + 15 * 60_000L)),
+            restarted.login(USER, PASSWORD, rememberPassword = false),
+        )
+        assertTrue(api.calls.isEmpty())
+    }
+
     // --- Ayudantes ----------------------------------------------------------------------------------------
 
     private suspend fun withProfile() {
@@ -418,6 +541,7 @@ class SessionManagerTest {
         const val USER = "usuario-de-prueba"
         const val PASSWORD = "contraseña-de-prueba"
         const val TIMEOUT = 5_000L
+        const val NEW_DEVICE_ID = "00000000-0000-0000-0000-000000000011"
     }
 }
 

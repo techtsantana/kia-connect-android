@@ -28,10 +28,17 @@ sealed class AuthError {
             get() = "Kia pide aceptar sus condiciones: entra una vez en su web o en su app y vuelve a intentarlo."
     }
 
-    /** Bloqueo del WAF («abusing»). */
+    /** Bloqueo del WAF («abusing») y, desde #7, `ACCOUNT_BLOCKED` en el registro. El gate ya está cerrado hasta mañana. */
     data object Blocked : AuthError() {
         override val userMessage: String
-            get() = "Kia ha bloqueado el acceso por demasiadas peticiones. Espera un rato antes de reintentar."
+            get() = "Kia ha bloqueado el acceso. La app no volverá a llamar hasta mañana; si sigue pasando, revisa " +
+                "la cuenta en la web o la app de Kia."
+    }
+
+    /** Código de límite de ccapi (RATE_LIMIT) en un paso de auth; el gate ya está cerrado hasta mañana. */
+    data object RateLimited : AuthError() {
+        override val userMessage: String
+            get() = "Kia ha rechazado la petición por exceso de uso. La app no volverá a llamar hasta mañana."
     }
 
     data object SigningProfileMissing : AuthError() {
