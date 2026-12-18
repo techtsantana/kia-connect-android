@@ -32,7 +32,10 @@ sealed interface CallOutcome<out T> {
 interface ReadApi {
     suspend fun vehicles(grant: AccessGrant): CallOutcome<List<Vehicle>>
 
-    /** [permit] != null y `consume()` true → no se consulta el gate (petición ya contada, S5). */
+    /**
+     * [permit] != null y `consume()` true → no se cuenta (petición ya contada, S5), pero con un bloqueo vigente
+     * (`RequestGate.isBlocked()`) tampoco se envía (S8).
+     */
     suspend fun cachedStatus(grant: AccessGrant, vehicle: Vehicle, permit: PrepaidPermit? = null): CallOutcome<VehicleStatus>
 
     suspend fun parkLocation(grant: AccessGrant, vehicle: Vehicle): CallOutcome<ParkLocation>

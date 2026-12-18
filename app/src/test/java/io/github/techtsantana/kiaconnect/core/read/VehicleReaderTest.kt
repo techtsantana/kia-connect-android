@@ -365,6 +365,21 @@ class VehicleReaderTest {
         assertEquals(3, limits.state.used)
     }
 
+    /** S8: un bloqueo fijado tras la reserva para el envío prepagado; la lectura forzada da RateLimited. */
+    @Test
+    fun forceBlockedAfterReservation() = runBlocking<Unit> {
+        loggedIn()
+        successOf(reader.cachedStatus(hev))
+        val unlock = BudgetCalendar.serverUnlockAt(now)
+        // Otra operación recibe un código de límite mientras el coche despierta.
+        api.beforeSend = { operation -> if (operation == CACHED_STATUS) budget.reportRateLimited() }
+
+        assertEquals(ReadResult.Failure(ReadError.RateLimited(unlock)), reader.forceRefresh(hev))
+
+        assertEquals(listOf(CACHED_STATUS, WAKE), api.sent.toList())
+        assertEquals(3, limits.state.used)
+    }
+
     @Test
     fun wakeResendOnlyAfterAuth() = runBlocking<Unit> {
         loggedIn()

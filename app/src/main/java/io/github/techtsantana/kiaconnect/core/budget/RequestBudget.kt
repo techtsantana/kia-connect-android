@@ -57,6 +57,13 @@ class RequestBudget(private val store: LimitsStore, private val clock: () -> Lon
         }
     }
 
+    /** Bloqueo de Kia vigente, sin escribir ni sumar. Fallo de E/S o estado corrupt → true (cerrado ante el fallo). */
+    override suspend fun isBlocked(): Boolean {
+        val stored = store.read() ?: return true
+        if (stored.corrupt) return true
+        return LimitsRules.rollover(stored, clock()).serverBlockedUntilEpochMillis != null
+    }
+
     /** Lectura sin escribir, con el cambio de día aplicado en memoria. null si falla la E/S o el estado es corrupt. */
     suspend fun status(): BudgetStatus? {
         val now = clock()

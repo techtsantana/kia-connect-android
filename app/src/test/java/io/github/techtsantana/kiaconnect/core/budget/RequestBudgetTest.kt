@@ -161,5 +161,26 @@ class RequestBudgetTest {
         assertEquals(0, store.writes.get())
     }
 
+    /** S8: consulta sin sumar ni escribir; cerrada ante E/S fallida o estado corrupt; un bloqueo vencido no cuenta. */
+    @Test
+    fun isBlockedDoesNotCount() = runBlocking<Unit> {
+        assertFalse(budget.isBlocked())
+
+        budget.reportRateLimited()
+        val writes = store.writes.get()
+        assertTrue(budget.isBlocked())
+        assertEquals(0, store.state.used)
+        assertEquals(writes, store.writes.get())
+
+        now = BudgetCalendar.serverUnlockAt(now) + 1
+        assertFalse(budget.isBlocked())
+
+        store.state = LimitsState.DEFAULT.copy(corrupt = true)
+        assertTrue(budget.isBlocked())
+        store.state = LimitsState.DEFAULT
+        store.failWithIOException = true
+        assertTrue(budget.isBlocked())
+    }
+
     private fun ms(iso: String): Long = Instant.parse(iso).toEpochMilli()
 }

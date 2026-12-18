@@ -157,10 +157,21 @@ class VehicleReader(
         }
         // S4: el despertar solo se reenvía tras AUTH; con 4002 se devuelve el error.
         val woke = withRetries(ref, allowDeviceCycle = false) { grant -> api.wakeForStatus(grant, vehicle, allowed.wake) }
-        if (woke is ReadResult.Failure) return woke
+        if (woke is ReadResult.Failure) return blockedAfterReservation(woke)
         delay(wakeDelayMillis)
-        return withRetries(ref, allowDeviceCycle = true) { grant -> api.cachedStatus(grant, vehicle, allowed.latest) }
-            .also { rememberBattery(vehicle, it, started) }
+        return blockedAfterReservation(
+            withRetries(ref, allowDeviceCycle = true) { grant -> api.cachedStatus(grant, vehicle, allowed.latest) },
+        ).also { rememberBattery(vehicle, it, started) }
+    }
+
+    /**
+     * S8: tryStart reservó sin bloqueo vigente; si después una petición no sale por un bloqueo, es que Kia lo ha fijado
+     * entre medias (otra operación recibió un código de límite) → RateLimited, no «presupuesto agotado».
+     */
+    private fun <T> blockedAfterReservation(result: ReadResult<T>): ReadResult<T> {
+        val error = (result as? ReadResult.Failure)?.error as? ReadError.BudgetExhausted ?: return result
+        val until = error.blockedUntilEpochMillis ?: return result
+        return fail(ReadError.RateLimited(until))
     }
 
     // --- Piezas comunes -----------------------------------------------------------------------------------

@@ -32,7 +32,8 @@ import java.time.YearMonth
 /**
  * Las lecturas de `ccapi` de la región 1 (#7), una petición por método. Mismas reglas que [KiaAuthApi]:
  * - `gate.tryAcquire()` antes de cada petición, **salvo** que llegue un [PrepaidPermit] y su `consume()` dé true (la
- *   petición ya está contada, S5). Si el gate dice que no → [CallOutcome.NotSent], sin enviar.
+ *   petición ya está contada, S5); entonces solo `gate.isBlocked()` (S8). Si el gate dice que no →
+ *   [CallOutcome.NotSent], sin enviar.
  * - Antes de construir la petición se validan el `deviceId`, el token y el `vehicleId`; si alguno no casa su patrón →
  *   `Answered(0, Malformed(UNEXPECTED_SHAPE))` sin pasar por el gate (OkHttp lanzaría con el valor en el mensaje).
  * - URL solo con `HttpUrl.Builder` sobre [KiaEuEndpoints.ccapiBase]; el `vehicleId` con `addPathSegment`.
@@ -141,8 +142,9 @@ class KiaReadApi(
             builder.post(jsonBody.toByteArray(Charsets.UTF_8).toRequestBody(JSON)).build()
         }
 
-        val prepaid = permit?.consume() == true
-        if (!prepaid && !gate.tryAcquire()) return CallOutcome.NotSent
+        // S8: el permiso exime de contar, no del bloqueo que se haya fijado después de la reserva.
+        val allowed = if (permit?.consume() == true) !gate.isBlocked() else gate.tryAcquire()
+        if (!allowed) return CallOutcome.NotSent
         val (code, body) = try {
             client.newCall(request).await().use { response -> response.code to response.peekBody(MAX_BODY_BYTES).string() }
         } catch (e: IOException) {

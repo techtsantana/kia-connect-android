@@ -36,8 +36,15 @@ class KiaReadApiTest {
     private val acquired = AtomicInteger()
     private val reported = AtomicInteger()
     private var allowed = Int.MAX_VALUE
+    private var blocked = false
+    private val blockChecks = AtomicInteger()
     private val gate = object : RequestGate {
         override suspend fun tryAcquire(): Boolean = acquired.incrementAndGet() <= allowed
+
+        override suspend fun isBlocked(): Boolean {
+            blockChecks.incrementAndGet()
+            return blocked
+        }
 
         override suspend fun reportRateLimited() {
             reported.incrementAndGet()
@@ -135,6 +142,21 @@ class KiaReadApiTest {
         assertTrue(api.cachedStatus(grant, ccs2Vehicle, allowed.latest) is CallOutcome.Answered)
         assertEquals(1, acquired.get())
         assertEquals(3, servers.ccapi.requestCount)
+        assertEquals(2, blockChecks.get())
+    }
+
+    /** S8: con un bloqueo fijado después de la reserva, el permiso no basta: no se envía ni se cuenta. */
+    @Test
+    fun permitRespectsBlock() = runBlocking<Unit> {
+        val allowed = ForceRefreshGuard(InMemoryLimitsStore(), { NOW }).tryStart() as ForceDecision.Allowed
+        assertTrue(api.wakeForStatus(grant, ccs2Vehicle, allowed.wake) is CallOutcome.Answered)
+
+        blocked = true
+
+        assertEquals(CallOutcome.NotSent, api.cachedStatus(grant, ccs2Vehicle, allowed.latest))
+        assertEquals(1, servers.ccapi.requestCount)
+        assertEquals(0, acquired.get())
+        assertEquals(2, blockChecks.get())
     }
 
     // --- CA29 ---------------------------------------------------------------------------------------------

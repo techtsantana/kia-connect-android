@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * [ReadApi] programable para los tests de [VehicleReader]. Imita las reglas de `KiaReadApi`: con un [PrepaidPermit]
- * que se consume no consulta el gate; si el gate dice que no, devuelve [CallOutcome.NotSent] sin «enviar». Cada
+ * que se consume no cuenta, pero respeta `isBlocked()`; si el gate dice que no, devuelve [CallOutcome.NotSent] sin «enviar». Cada
  * envío se anota en [sent] (nombre de la operación) y [grants]. Las respuestas salen de [enqueue] y, si no hay, de
  * las fixtures sintéticas. Solo existe bajo `src/test`.
  */
@@ -36,6 +36,9 @@ internal class FakeReadApi(private val gate: RequestGate) : ReadApi {
 
     /** Si no es null, cada envío espera a que se complete (para provocar carreras). */
     @Volatile var hold: CompletableDeferred<Unit>? = null
+
+    /** Si no es null, se llama al empezar cada operación, antes de mirar el permiso o el gate. */
+    @Volatile var beforeSend: (suspend (operation: String) -> Unit)? = null
 
     /** Se completa en el primer envío tras asignarlo. */
     @Volatile var started: CompletableDeferred<Unit> = CompletableDeferred()
@@ -84,8 +87,10 @@ internal class FakeReadApi(private val gate: RequestGate) : ReadApi {
         default: () -> CallOutcome<T>,
     ): CallOutcome<T> {
         currentCoroutineContext().ensureActive()
+        beforeSend?.invoke(operation)
         if (permit != null && permit.consume()) {
             permitUses.incrementAndGet()
+            if (gate.isBlocked()) return CallOutcome.NotSent
         } else {
             gateChecks.incrementAndGet()
             if (!gate.tryAcquire()) return CallOutcome.NotSent

@@ -1,10 +1,12 @@
 package io.github.techtsantana.kiaconnect.data.net
 
+import io.github.techtsantana.kiaconnect.core.api.Fixtures
 import io.github.techtsantana.kiaconnect.core.api.Vehicle
 import io.github.techtsantana.kiaconnect.core.auth.AuthResult
 import io.github.techtsantana.kiaconnect.core.auth.LoginThrottle
 import io.github.techtsantana.kiaconnect.core.auth.SessionManager
 import io.github.techtsantana.kiaconnect.core.auth.TestProfiles
+import io.github.techtsantana.kiaconnect.core.budget.BudgetCalendar
 import io.github.techtsantana.kiaconnect.core.budget.ForceRefreshGuard
 import io.github.techtsantana.kiaconnect.core.budget.RequestBudget
 import io.github.techtsantana.kiaconnect.core.read.ReadError
@@ -16,7 +18,11 @@ import io.github.techtsantana.kiaconnect.core.secure.SoftwareKeyProvider
 import io.github.techtsantana.kiaconnect.data.budget.DataStoreLimitsStore
 import io.github.techtsantana.kiaconnect.data.secure.DataStoreSecureStore
 import io.github.techtsantana.kiaconnect.data.secure.InMemoryPreferencesDataStore
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -105,6 +111,46 @@ class ReadFlowTest {
         )
         assertEquals(servers.total(), used())
         assertEquals("Bearer token-de-prueba-ccs-2", servers.requests.last().request.headers["Authorization"])
+    }
+
+    /**
+     * S8: la lectura forzada reserva sus 2 peticiones; mientras se espera tras el despertar, otra operación recibe un
+     * código de límite. El `/latest` prepagado no llega al servidor y la lectura da RateLimited.
+     */
+    @Test
+    fun blockDuringWakeWaitStopsLatest() = runBlocking<Unit> {
+        now = Instant.parse("2020-01-01T13:00:00Z").toEpochMilli()
+        val woken = CompletableDeferred<Unit>()
+        servers.on("ccapi", KiaMockServers.vehiclePath("ccs2/carstatus")) {
+            woken.complete(Unit)
+            KiaMockServers.json(200, Fixtures.read("ccs2_wake_ack.json"))
+        }
+        val slowReader = VehicleReader(
+            session,
+            KiaReadApi(client, servers.endpoints, budget, clock = { now }),
+            budget,
+            ForceRefreshGuard(limits, { now }),
+            { now },
+            wakeDelayMillis = 1_000,
+        )
+        login()
+        val vehicle = successOf(slowReader.vehicles()).first()
+        successOf(slowReader.cachedStatus(vehicle))
+        val before = servers.total()
+
+        val forced = async(Dispatchers.Default) { slowReader.forceRefresh(vehicle) }
+        withTimeout(5_000) { woken.await() }
+        budget.reportRateLimited()
+
+        assertEquals(
+            ReadResult.Failure(ReadError.RateLimited(BudgetCalendar.serverUnlockAt(now))),
+            withTimeout(5_000) { forced.await() },
+        )
+        assertEquals(
+            listOf("ccapi GET ${KiaMockServers.vehiclePath("ccs2/carstatus")}"),
+            servers.requests.drop(before).map { it.toString() },
+        )
+        assertEquals(before + 2, used())
     }
 
     private suspend fun login() {
