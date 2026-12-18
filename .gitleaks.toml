@@ -1,0 +1,58 @@
+# Reglas propias de gitleaks (#6, ADR-0002): detectan por FORMA los valores del perfil de firma de Kia.
+# Ningún valor real, prefijo ni fragmento aquí ni en una lista blanca. Las listas blancas solo admiten los
+# prefijos sintéticos (TEST/test, VEVTV, https://test.invalid/), el UUID ficticio y el triplete con los tres
+# elementos TEST…. Prohibidas las exclusiones en línea y el fichero de huellas ignoradas. Si una regla marca un
+# valor sintético de un test, se cambia el valor, no la regla.
+title = "kia-connect-android"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "kia-signing-profile-field"
+description = "Valor de un campo secreto del perfil de firma"
+regex = '''(?i)["']?(fingerprint_?(?:secret|piece|suffix)|stamp_?key(?:_?base64)?)["']?\s*[:=]\s*["']([A-Za-z0-9+/=]{8,})["']'''
+secretGroup = 2
+keywords = ["fingerprint", "stampkey", "stamp_key"]
+  [[rules.allowlists]]
+  regexTarget = "secret"
+  regexes = ['''^TEST''', '''^VEVTV''']
+
+[[rules]]
+id = "kia-fingerprint-triplet"
+description = "Tres cadenas alfanuméricas seguidas con forma de piezas HMAC"
+regex = '''["']([A-Za-z0-9]{8,32})["']\s*,\s*["']([A-Za-z0-9]{8,32})["']\s*,\s*["']([A-Za-z0-9]{8,32})["']'''
+secretGroup = 1
+entropy = 3.0
+  [[rules.allowlists]]
+  # Revisión 2 (S6): solo si los TRES elementos son sintéticos.
+  regexTarget = "match"
+  regexes = ['''^["']TEST[A-Za-z0-9]*["']\s*,\s*["']TEST[A-Za-z0-9]*["']\s*,\s*["']TEST[A-Za-z0-9]*["']$''']
+
+[[rules]]
+id = "kia-stamp-key-base64"
+description = "Clave XOR del Stamp en base64 junto a su contexto"
+regex = '''(?i)(?:cfb|stamp_?key|b64decode)[\s(=:"']{0,40}["']([A-Za-z0-9+/]{40,120}={1,2})["']'''
+secretGroup = 1
+keywords = ["cfb", "stamp", "b64decode"]
+  [[rules.allowlists]]
+  regexes = ['''^VEVTV''']
+
+[[rules]]
+id = "kia-uuid-literal"
+description = "UUID literal (forma de client id o de id ccsp)"
+regex = '''\b([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\b'''
+secretGroup = 1
+  [[rules.allowlists]]
+  regexes = ['''^0{8}-0{4}-0{4}-0{4}-0{8}[0-9a-fA-F]{4}$''']
+
+[[rules]]
+# Revisión 2 (S5): campos de texto del perfil citados por su nombre.
+id = "kia-signing-profile-text-field"
+description = "Valor de un campo de identidad del perfil de firma"
+regex = '''(?i)["']?(cci_?package_?id|one_?app_?redirect_?uri|(?:cci|idp|ccapi)_?user_?agent|cci_?client_?name|push_?type)["']?\s*[:=]\s*["']([^"'\n]{2,200})["']'''
+secretGroup = 2
+keywords = ["packageid", "package_id", "redirecturi", "redirect_uri", "useragent", "user_agent", "clientname", "client_name", "pushtype", "push_type"]
+  [[rules.allowlists]]
+  regexTarget = "secret"
+  regexes = ['''(?i)^test''', '''^https://test\.invalid/''']

@@ -1,0 +1,10 @@
+{
+  "accessToken": "token-de-prueba-access",
+  "refreshToken": "token-de-prueba-refresh",
+  "exchangeableAccessToken": "token-de-prueba-exchangeable",
+  "exchangeableRefreshToken": "token-de-prueba-exchangeable-refresh",
+  "nonCcsToken": "token-de-prueba-non-ccs",
+  "nonCcsRefreshToken": "token-de-prueba-non-ccs-refresh",
+  "idToken": "token-de-prueba-id",
+  "expiresIn": 3599
+}

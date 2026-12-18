@@ -246,4 +246,29 @@ class KiaResponseParserTest {
         assertFalse(listText.contains("TESTVIN000000"))
         assertFalse(listText.contains("detailInfo"))
     }
+
+    @Test
+    fun deviceRegistrationReturnsDeviceId() {
+        val deviceId = successOf(KiaResponseParser.parseDeviceRegistration(Fixtures.read("notifications_register.json"), 200))
+
+        assertEquals("00000000-0000-0000-0000-000000000010", deviceId)
+    }
+
+    @Test
+    fun deviceRegistrationServerErrorIsFailure() {
+        val error = failureOf(
+            KiaResponseParser.parseDeviceRegistration("""{"retCode": "F", "resCode": "4002", "resMsg": "x"}""", 200),
+        )
+
+        assertTrue(error is ApiError.Server)
+    }
+
+    @Test
+    fun deviceRegistrationRejectsBadDeviceId() {
+        val error = failureOf(
+            KiaResponseParser.parseDeviceRegistration("""{"retCode": "S", "resMsg": {"deviceId": "con espacio y más"}}"""),
+        )
+
+        assertEquals(ApiError.Malformed(MalformedReason.MISSING_PAYLOAD, null), error)
+    }
 }

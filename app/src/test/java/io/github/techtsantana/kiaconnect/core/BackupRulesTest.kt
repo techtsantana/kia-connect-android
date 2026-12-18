@@ -10,7 +10,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * Fija que el almacén cifrado (`files/datastore/…`, bajo `root`) no sale del móvil por copia de
- * seguridad ni por transferencia, y que el manifiesto no pide permisos (CA14). Lee los XML de
+ * seguridad ni por transferencia, y que el manifiesto solo pide INTERNET (CA14 de #4, CA23 de #6). Lee los XML de
  * `src/main` con la propiedad de sistema `kia.mainDir` (`app/build.gradle.kts`).
  */
 class BackupRulesTest {
@@ -38,12 +38,17 @@ class BackupRulesTest {
     }
 
     @Test
-    fun noPermissions() {
+    fun onlyInternetPermission() {
         val document = manifest()
 
-        for (tag in listOf("uses-permission", "uses-permission-sdk-23")) {
-            assertEquals(tag, 0, elements(document, tag).size)
-        }
+        val permissions = elements(document, "uses-permission").map { it.getAttributeNS(ANDROID_NS, "name") }
+        assertEquals(listOf("android.permission.INTERNET"), permissions)
+        assertEquals(0, elements(document, "uses-permission-sdk-23").size)
+
+        val application = elements(document, "application").single()
+        assertEquals(".KiaConnectApp", application.getAttributeNS(ANDROID_NS, "name"))
+        assertEquals("@xml/network_security_config", application.getAttributeNS(ANDROID_NS, "networkSecurityConfig"))
+        assertTrue(application.getAttributeNS(ANDROID_NS, "usesCleartextTraffic") != "true")
     }
 
     private fun excludesRoot(parent: Element): Boolean {

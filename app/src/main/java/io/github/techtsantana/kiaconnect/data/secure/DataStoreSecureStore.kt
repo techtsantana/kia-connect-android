@@ -104,6 +104,17 @@ class DataStoreSecureStore(
         return ok
     }
 
+    override suspend fun storedEntries(): Set<SecureEntry>? {
+        val prefs = try {
+            dataStore.data.first()
+        } catch (e: IOException) {
+            return null
+        }
+        // Las claves de DataStore que no son de una SecureEntry se ignoran. No se descifra nada.
+        val names = prefs.asMap().keys.map { it.name }.toSet()
+        return SecureEntry.entries.filter { it.storageKey in names }.toSet()
+    }
+
     /** Borra la entrada solo si sigue guardado el mismo blob: un put concurrente válido no se pierde. */
     private suspend fun removeIfUnchanged(key: Preferences.Key<ByteArray>, blob: ByteArray) {
         try {

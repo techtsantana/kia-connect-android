@@ -5,7 +5,8 @@ name: APK Android
 #   El APK queda en la ejecución → "Artifacts" → kia-connect-debug-apk.
 #   Los PR de forks compilan y testean, pero no publican APK (solo defensa en profundidad:
 #   un fork puede editar este fichero; la regla real es no instalar APK de PR de forks).
-# - secrets-scan: gitleaks sobre todo el historial; falla si encuentra secretos.
+# - secrets-scan: gitleaks sobre todo el historial con las reglas de .gitleaks.toml (por defecto + las del perfil de
+#   firma, #6) y un canario que comprueba que esas reglas detectan muestras generadas aquí.
 # Sin secretos y con permisos de solo lectura. Acciones fijadas por SHA de commit.
 on:
   push:
@@ -45,6 +46,26 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew testDebugUnitTest lintDebug assembleDebug --stacktrace
+
+      # El APK debug solo pide INTERNET (#6) y el permiso propio que añade androidx.core. Imprime los nombres de
+      # permiso (no son secretos) y falla ante cualquier otro.
+      - name: Permisos del APK debug
+        env:
+          BUILD_TOOLS_VERSION: 37.0.0
+        run: |
+          set -euo pipefail
+          aapt2="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/aapt2"
+          [ -x "$aapt2" ] || { echo "::error::No se encuentra aapt2 de Build-tools $BUILD_TOOLS_VERSION"; exit 2; }
+          salida="$("$aapt2" dump permissions app/build/outputs/apk/debug/app-debug.apk)"
+          mapfile -t permisos < <(printf '%s\n' "$salida" | sed -n "s/^uses-permission\(-sdk-23\)\{0,1\}: name='\([^']*\)'.*/\2/p")
+          [ "${#permisos[@]}" -gt 0 ] || { printf '%s\n' "$salida"; echo "::error::No se ha podido leer ningún uses-permission"; exit 1; }
+          printf 'Permiso: %s\n' "${permisos[@]}"
+          for permiso in "${permisos[@]}"; do
+            case "$permiso" in
+              android.permission.INTERNET|io.github.techtsantana.kiaconnect.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION) ;;
+              *) echo "::error::Permiso no permitido en el APK debug: $permiso"; exit 1 ;;
+            esac
+          done
 
       # Prueba el mismo camino que release-apk.yml sin secretos: APK release sin firmar, keystore de usar y tirar
       # creado aquí, firma con apksigner y comprobación. No se sube nada. Las pruebas en negativo no escriben en
@@ -123,4 +144,7 @@ jobs:
           echo "$RUNNER_TEMP/gitleaks-bin" >> "$GITHUB_PATH"
 
       - name: Buscar secretos en todo el historial
-        run: gitleaks git --redact --no-banner .
+        run: gitleaks git --config .gitleaks.toml --redact --no-banner .
+
+      - name: Reglas propias de gitleaks (canario)
+        run: bash .github/scripts/gitleaks-canary.sh .gitleaks.toml

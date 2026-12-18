@@ -1,0 +1,276 @@
+// Derivado de hyundai_kia_connect_api (MIT), KiaUvoApiEU.py y VehicleManager.py.
+package io.github.techtsantana.kiaconnect.core.auth
+
+import io.github.techtsantana.kiaconnect.core.secure.AccountSecrets
+import io.github.techtsantana.kiaconnect.core.secure.SecureEntry
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+
+sealed interface SessionState {
+    /** No hay blob de SESSION_TOKENS. */
+    data object SignedOut : SessionState
+
+    /** SESSION_TOKENS legible. */
+    data object SignedIn : SessionState
+
+    /** Hay blob pero get() da null, o storedEntries() da null → ofrecer «Cerrar sesión». */
+    data object Unreadable : SessionState
+}
+
+/**
+ * Sesión de Kia Connect Europa: login, renovación del token CCS y cierre de sesión.
+ *
+ * Todas las operaciones (salvo [state]) se serializan con un [Mutex] y corren en un *scope* propio: dos
+ * llamadas concurrentes provocan una sola renovación. [logout] sube la época, cancela lo que esté en marcha,
+ * espera y borra; una operación que empieza con un logout en curso, o que ve la época cambiada antes de
+ * escribir, devuelve [AuthError.Cancelled] sin tocar la API ni el almacén.
+ *
+ * Código `suspend`: no se captura `Exception` ni `Throwable`; solo la `CancellationException` del *scope*
+ * propio, y se relanza si la cancelación viene del llamante.
+ */
+class SessionManager(
+    private val account: AccountSecrets,
+    private val api: AuthApi,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val throttle: LoginThrottle = LoginThrottle(clock),
+) {
+    private val mutex = Mutex()
+    private val scopeJob = SupervisorJob()
+    private val scope = CoroutineScope(scopeJob)
+    private val epoch = AtomicLong(0)
+    private val closing = AtomicInteger(0)
+
+    suspend fun state(): SessionState {
+        val entries = account.storedEntries() ?: return SessionState.Unreadable
+        if (SecureEntry.SESSION_TOKENS !in entries) return SessionState.SignedOut
+        val tokens = account.sessionTokens()?.let(TokenSetCodec::decode)
+        return if (tokens == null) SessionState.Unreadable else SessionState.SignedIn
+    }
+
+    suspend fun login(
+        username: String,
+        password: String,
+        rememberPassword: Boolean,
+        truncatePasswordTo20: Boolean = false,
+    ): AuthResult<Unit> = runExclusive { started ->
+        when (val result = fullLogin(started, username, password, rememberPassword, truncatePasswordTo20)) {
+            is AuthResult.Success -> AuthResult.Success(Unit)
+            is AuthResult.Failure -> result
+        }
+    }
+
+    suspend fun accessGrant(): AuthResult<AccessGrant> = runExclusive { started -> grant(started, rejectedToken = null) }
+
+    /** #7 la llama una sola vez tras un 401/AUTH con ese grant: fuerza una renovación (o devuelve el token ya renovado). */
+    suspend fun onAccessRejected(rejected: AccessGrant): AuthResult<AccessGrant> =
+        runExclusive { started -> grant(started, rejectedToken = rejected.ccsAccessToken) }
+
+    /** Sube la época, cancela lo que esté en marcha, espera y borra todo (AccountSecrets.logout) bajo el Mutex. */
+    suspend fun logout(): Boolean = withContext(NonCancellable) {
+        closing.incrementAndGet()
+        epoch.incrementAndGet()
+        try {
+            val running = scopeJob.children.toList()
+            running.forEach { it.cancel() }
+            running.joinAll()
+            mutex.withLock { account.logout() }
+        } finally {
+            closing.decrementAndGet()
+        }
+    }
+
+    /** Para #8 (S7): valida con SigningProfileParser y guarda bajo el Mutex. Invalid → SigningProfileInvalid. */
+    suspend fun importSigningProfile(json: String): AuthResult<Unit> = runExclusive { started ->
+        when (val parsed = SigningProfileParser.parse(json)) {
+            is ProfileParseResult.Invalid -> fail(AuthError.SigningProfileInvalid(parsed.reason, parsed.field))
+            is ProfileParseResult.Valid -> when {
+                isStale(started) -> fail(AuthError.Cancelled)
+                account.saveSigningProfile(json) -> AuthResult.Success(Unit)
+                else -> fail(AuthError.StorageUnavailable)
+            }
+        }
+    }
+
+    /** Para #8 (S7): «Olvidar contraseña» bajo el Mutex. */
+    suspend fun forgetPassword(): Boolean {
+        val result = runExclusive { started ->
+            when {
+                isStale(started) -> fail(AuthError.Cancelled)
+                account.forgetPassword() -> AuthResult.Success(Unit)
+                else -> fail(AuthError.StorageUnavailable)
+            }
+        }
+        return result is AuthResult.Success
+    }
+
+    // --- Ejecución exclusiva ------------------------------------------------------------------------------
+
+    /**
+     * Ejecuta [block] en el *scope* propio y bajo el [Mutex]. La época se captura al llamar; ya dentro del
+     * Mutex, con un logout en curso o con otra época, devuelve Cancelled sin ejecutar [block].
+     */
+    private suspend fun <T> runExclusive(block: suspend (startedAt: Long) -> AuthResult<T>): AuthResult<T> {
+        val started = epoch.get()
+        val deferred = scope.async {
+            mutex.withLock {
+                if (isStale(started)) fail(AuthError.Cancelled) else block(started)
+            }
+        }
+        return try {
+            deferred.await()
+        } catch (e: CancellationException) {
+            // Cancelado por logout (el llamante sigue activo) → Cancelled; si el cancelado es el llamante, se relanza.
+            if (currentCoroutineContext().isActive) fail(AuthError.Cancelled) else throw e
+        }
+    }
+
+    private fun isStale(started: Long): Boolean = closing.get() > 0 || epoch.get() != started
+
+    // --- Login y renovación (siempre dentro del Mutex) -----------------------------------------------------
+
+    private suspend fun fullLogin(
+        started: Long,
+        username: String,
+        password: String,
+        rememberPassword: Boolean,
+        truncatePasswordTo20: Boolean,
+    ): AuthResult<AccessGrant> {
+        throttle.blockedUntil()?.let { return fail(AuthError.Throttled(it)) }
+        val profile = when (val loaded = loadProfile()) {
+            is AuthResult.Success -> loaded.value
+            is AuthResult.Failure -> return loaded
+        }
+
+        val deviceId = when (val registered = api.registerDevice(profile)) {
+            is AuthResult.Success -> {
+                if (isStale(started)) return fail(AuthError.Cancelled)
+                if (!account.saveDeviceId(registered.value)) return fail(AuthError.StorageUnavailable)
+                registered.value
+            }
+            is AuthResult.Failure -> when (registered.error) {
+                AuthError.Network, AuthError.BudgetExhausted -> return registered
+                else -> {
+                    // Plan B, como upstream: el UUID aleatorio de AccountSecrets.deviceId() (getOrPut, escribe).
+                    if (isStale(started)) return fail(AuthError.Cancelled)
+                    account.deviceId() ?: return fail(AuthError.StorageUnavailable)
+                }
+            }
+        }
+
+        val usedPassword = if (truncatePasswordTo20) password.take(MAX_PASSWORD_HINT) else password
+        val code = when (val signed = api.signIn(profile, username, usedPassword)) {
+            is AuthResult.Success -> signed.value
+            is AuthResult.Failure -> {
+                if (signed.error is AuthError.InvalidCredentials) throttle.recordInvalidCredentials()
+                return signed
+            }
+        }
+        val cci = when (val exchanged = api.exchangeCode(profile, deviceId, code)) {
+            is AuthResult.Success -> exchanged.value
+            is AuthResult.Failure -> return exchanged
+        }
+        val ccs = when (val exchanged = api.exchangeCcs(profile, deviceId, cci)) {
+            is AuthResult.Success -> exchanged.value
+            is AuthResult.Failure -> return exchanged
+        }
+
+        if (isStale(started)) return fail(AuthError.Cancelled)
+        val tokens = TokenSet(cci, ccs.accessToken, TokenSet.validUntil(clock(), ccs.expiresInSeconds))
+        if (!account.saveLogin(username, usedPassword, rememberPassword)) return fail(AuthError.StorageUnavailable)
+        if (!account.saveSessionTokens(TokenSetCodec.encode(tokens))) return fail(AuthError.StorageUnavailable)
+        throttle.reset()
+        return AuthResult.Success(AccessGrant(tokens.ccsAccessToken, deviceId))
+    }
+
+    /**
+     * Grant vigente o renovado. Con [rejectedToken] (onAccessRejected): si el token guardado sigue siendo ese,
+     * renueva sin mirar la caducidad; si ya cambió, sigue como accessGrant con el actual.
+     */
+    private suspend fun grant(started: Long, rejectedToken: String?): AuthResult<AccessGrant> {
+        val entries = account.storedEntries() ?: return fail(AuthError.StorageUnavailable)
+        if (SecureEntry.SESSION_TOKENS !in entries) return fail(AuthError.NotSignedIn)
+        if (SecureEntry.DEVICE_ID !in entries) return fail(AuthError.StorageUnavailable)
+        val tokens = account.sessionTokens()?.let(TokenSetCodec::decode) ?: return fail(AuthError.StorageUnavailable)
+        val deviceId = account.deviceId()?.takeIf { HeaderValues.DEVICE_ID.matches(it) }
+            ?: return fail(AuthError.StorageUnavailable)
+
+        val forced = rejectedToken != null && rejectedToken == tokens.ccsAccessToken
+        if (!forced && tokens.isValidAt(clock())) return AuthResult.Success(AccessGrant(tokens.ccsAccessToken, deviceId))
+        return renew(started, tokens, deviceId)
+    }
+
+    /** Como mucho un ciclo por llamada: refresh + CCS; si no, como mucho un login con la contraseña recordada. */
+    private suspend fun renew(started: Long, tokens: TokenSet, deviceId: String): AuthResult<AccessGrant> {
+        val profile = when (val loaded = loadProfile()) {
+            is AuthResult.Success -> loaded.value
+            is AuthResult.Failure -> return loaded
+        }
+        val error = when (val refreshed = api.refreshCci(profile, deviceId, tokens.cci)) {
+            is AuthResult.Success -> when (val ccs = api.exchangeCcs(profile, deviceId, refreshed.value)) {
+                is AuthResult.Success -> {
+                    if (isStale(started)) return fail(AuthError.Cancelled)
+                    val renewed = TokenSet(
+                        refreshed.value,
+                        ccs.value.accessToken,
+                        TokenSet.validUntil(clock(), ccs.value.expiresInSeconds),
+                    )
+                    if (!account.saveSessionTokens(TokenSetCodec.encode(renewed))) return fail(AuthError.StorageUnavailable)
+                    return AuthResult.Success(AccessGrant(renewed.ccsAccessToken, deviceId))
+                }
+                is AuthResult.Failure -> ccs.error
+            }
+            is AuthResult.Failure -> refreshed.error
+        }
+        if (!allowsRelogin(error)) return fail(error)
+
+        val password = account.rememberedPassword() ?: return fail(AuthError.NeedsPassword)
+        val username = account.username() ?: return fail(AuthError.NeedsPassword)
+        val relogin = fullLogin(started, username, password, rememberPassword = true, truncatePasswordTo20 = false)
+        if (relogin is AuthResult.Failure && relogin.error is AuthError.InvalidCredentials) {
+            // S3: una contraseña cambiada en Kia no se reintenta en cada operación hasta el bloqueo.
+            if (isStale(started)) return fail(AuthError.Cancelled)
+            account.forgetPassword()
+            return fail(AuthError.NeedsPassword)
+        }
+        return relogin
+    }
+
+    /** Errores con los que la renovación termina sin login completo. */
+    private fun allowsRelogin(error: AuthError): Boolean = when (error) {
+        is AuthError.SigningProfileOutdated,
+        is AuthError.ServerUnavailable,
+        AuthError.Network,
+        AuthError.BudgetExhausted,
+        AuthError.SigningProfileMissing,
+        is AuthError.SigningProfileInvalid,
+        AuthError.StorageUnavailable,
+        AuthError.Cancelled,
+        -> false
+        else -> true
+    }
+
+    private suspend fun loadProfile(): AuthResult<SigningProfile> {
+        val json = account.signingProfile() ?: return fail(AuthError.SigningProfileMissing)
+        return when (val parsed = SigningProfileParser.parse(json)) {
+            is ProfileParseResult.Valid -> AuthResult.Success(parsed.profile)
+            is ProfileParseResult.Invalid -> fail(AuthError.SigningProfileInvalid(parsed.reason, parsed.field))
+        }
+    }
+
+    private fun fail(error: AuthError): AuthResult.Failure = AuthResult.Failure(error)
+
+    private companion object {
+        const val MAX_PASSWORD_HINT = 20
+    }
+}

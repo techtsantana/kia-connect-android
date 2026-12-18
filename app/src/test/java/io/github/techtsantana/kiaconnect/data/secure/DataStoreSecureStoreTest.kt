@@ -57,11 +57,11 @@ class DataStoreSecureStoreTest {
     fun swappedBlobIsRejectedAndRemoved() = runBlocking<Unit> {
         assertTrue(store.put(SecureEntry.PASSWORD, SAMPLE_1))
         val passwordKey = byteArrayPreferencesKey(SecureEntry.PASSWORD.storageKey)
-        val tokenKey = byteArrayPreferencesKey(SecureEntry.CCI_ACCESS_TOKEN.storageKey)
+        val tokenKey = byteArrayPreferencesKey(SecureEntry.SESSION_TOKENS.storageKey)
         val blob = dataStore.current[passwordKey]!!
         dataStore.edit { it[tokenKey] = blob }
 
-        assertNull(store.get(SecureEntry.CCI_ACCESS_TOKEN))
+        assertNull(store.get(SecureEntry.SESSION_TOKENS))
 
         assertNull(dataStore.current[tokenKey])
         assertEquals(SAMPLE_1, store.get(SecureEntry.PASSWORD))
@@ -164,10 +164,7 @@ class DataStoreSecureStoreTest {
         val expected = listOf(
             "username",
             "password",
-            "cci_access_token",
-            "cci_refresh_token",
-            "ccs_access_token",
-            "ccs_refresh_token",
+            "session_tokens",
             "device_id",
             "signing_profile",
         )
@@ -175,6 +172,26 @@ class DataStoreSecureStoreTest {
 
         assertEquals(expected, actual)
         assertEquals(actual.size, actual.toSet().size)
+    }
+
+    @Test
+    fun storedEntriesListsPresentBlobsWithoutDecrypting() = runBlocking<Unit> {
+        assertEquals(emptySet<SecureEntry>(), store.storedEntries())
+        assertTrue(store.put(SecureEntry.USERNAME, SAMPLE_1))
+        assertTrue(store.put(SecureEntry.SESSION_TOKENS, SAMPLE_2))
+        dataStore.edit { it[byteArrayPreferencesKey("clave_ajena")] = byteArrayOf(1, 2, 3) }
+        keys.failing = true
+
+        assertEquals(setOf(SecureEntry.USERNAME, SecureEntry.SESSION_TOKENS), store.storedEntries())
+        assertNull(store.get(SecureEntry.SESSION_TOKENS))
+    }
+
+    @Test
+    fun storedEntriesIoErrorIsNull() = runBlocking<Unit> {
+        assertTrue(store.put(SecureEntry.USERNAME, SAMPLE_1))
+        dataStore.failWithIOException = true
+
+        assertNull(store.storedEntries())
     }
 
     private fun sampleFor(entry: SecureEntry): String = "valor-de-prueba-${entry.ordinal}"

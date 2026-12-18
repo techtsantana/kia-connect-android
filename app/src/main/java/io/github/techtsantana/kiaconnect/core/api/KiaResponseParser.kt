@@ -43,6 +43,17 @@ object KiaResponseParser {
         }
 
     /**
+     * `POST …/notifications/register` → `resMsg.deviceId`, solo si cumple `^[A-Za-z0-9-]{8,64}$` (va a una
+     * cabecera HTTP; si no, MISSING_PAYLOAD).
+     */
+    fun parseDeviceRegistration(body: String, httpStatus: Int? = null): ApiResult<String> =
+        parse(body, httpStatus) { resMsg ->
+            JsonPaths.string(resMsg["deviceId"])?.takeIf { DEVICE_ID.matches(it) }
+        }
+
+    private val DEVICE_ID = Regex("^[A-Za-z0-9-]{8,64}$")
+
+    /**
      * Envoltorio común. [payload] recibe `resMsg` y devuelve null si falta lo que busca.
      */
     private fun <T> parse(body: String, httpStatus: Int?, payload: (JsonObject) -> T?): ApiResult<T> {

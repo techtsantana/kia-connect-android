@@ -1,0 +1,23 @@
+{
+  "format": "kia-eu-signing-profile",
+  "version": 1,
+  "oneAppClientId": "00000000-0000-0000-0000-000000000001",
+  "oneAppRedirectUri": "https://test.invalid/redirect",
+  "cciPackageId": "test.package.eu",
+  "cciClientName": "TestEU",
+  "cciClientVersion": "9.9.9",
+  "cciClientOsCode": "android",
+  "cciClientOsVersion": "99",
+  "cciDeviceModel": "TEST-MODEL",
+  "cciNotificationProvider": "TEST_PROVIDER",
+  "cciUserAgent": "TEST-cci-agent/1",
+  "idpUserAgent": "TEST-idp-agent/1",
+  "ccapiUserAgent": "TEST-ccapi-agent/1",
+  "fingerprintSecret": "TESTsecret01",
+  "fingerprintPiece": "TESTpiece002",
+  "fingerprintSuffix": "TESTsuffix3",
+  "ccspServiceId": "00000000-0000-0000-0000-000000000003",
+  "ccspApplicationId": "00000000-0000-0000-0000-000000000002",
+  "stampKeyBase64": "VEVTVFRFU1RURVNUVEVTVFRFU1RURVNUVEVTVFRFU1RURVNUVEVTVFRFU1RURVNUVEVTVA==",
+  "pushType": "TEST"
+}
