@@ -40,14 +40,17 @@ Código en `core/secure/` y `data/secure/` (ver `AGENTS.md`).
 - Perder la clave (reinstalar, borrar datos) o un fichero de DataStore corrupto obliga a volver a iniciar sesión.
 - **Fallo permanente del Keystore** (S3 de la pasada de seguridad del plan): un blob de clave inválido tras una
   actualización del sistema, o `KeyStoreException`/`ProviderException` repetidos, se ve como `KeyUnavailable`: `get`
-  devuelve null para siempre y no se borra nada. La salida es «Cerrar sesión». #6 debe ofrecerla cuando `get` devuelva
-  null con entradas presentes.
-- Dos riesgos menores señalados por la pasada `impl`, para #6 (no resueltos aquí, nadie llama aún al almacén):
+  devuelve null para siempre y no se borra nada. La salida es «Cerrar sesión». #6 lo resolvió en el modelo
+  (`SessionManager.state()` da `Unreadable` si hay entradas y no se pueden leer); la pantalla que la ofrece es de #8.
+- Dos riesgos menores señalados por la pasada `impl`, para #6 (resueltos en #6: instancia única en `AppContainer` y
+  `logout()` que cancela y espera lo que esté en marcha bajo el `Mutex` de `SessionManager`):
   `SecureStoreFactory.create()` crea un proveedor nuevo en cada llamada y `@Synchronized` es por instancia, así que
   conviene una sola instancia de `SecureStore` por proceso; y un `put` concurrente con `logout` puede dejar un secreto
   guardado tras cerrar sesión, así que hay que cancelar o serializar las escrituras de tokens antes de `logout()`.
 - Lo que depende de `AndroidKeyStore` (`AndroidKeystoreKeyProvider`, `SecureStoreFactory`) **no se verifica en CI ni
-  se ha probado en dispositivo**: la primera comprobación real es la manual de #6 con el APK de #5.
+  se ha probado en dispositivo**: la primera comprobación real es la manual de #8 con el APK de #5 (Q-T1 de #6: #6 no tiene pantalla).
+- **Actualizado en #6** ([ADR-0002](0002-region-y-secretos-de-kia.md)): `SecureEntry` ya no tiene las cuatro entradas
+  `CCI_*`/`CCS_*`; los tokens van juntos en `SESSION_TOKENS`. Nadie las había escrito: no hay migración.
 - Entran DataStore 1.3.0 y sus transitivas, entre ellas `datastore-preferences-external-protobuf` (protobuf-lite
   reempaquetado, que OSV no ve por coordenadas). El crecimiento del APK no se ha medido.
 - Revisar la decisión si se pide biometría o PIN por uso, StrongBox, o si el Keystore real se comporta distinto de lo

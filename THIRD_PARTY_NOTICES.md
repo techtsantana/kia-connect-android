@@ -2,20 +2,31 @@
 
 ## hyundai_kia_connect_api
 
-Partes de `core/api/` derivan de hyundai_kia_connect_api
-(https://github.com/Hyundai-Kia-Connect/hyundai_kia_connect_api), commit
-`125bf82d93e5b7b8fd3f683acab15b11070a4ede`.
+Partes de `core/api/`, `core/auth/` y `data/net/` derivan de hyundai_kia_connect_api
+(https://github.com/Hyundai-Kia-Connect/hyundai_kia_connect_api). Cada fichero indica el commit de upstream del que
+deriva.
 
-Ficheros derivados (en `app/src/main/java/io/github/techtsantana/kiaconnect/core/api/`) y su origen:
+Ficheros derivados (rutas bajo `app/src/main/java/io/github/techtsantana/kiaconnect/`) y su origen:
 
-| Fichero | Origen upstream |
-|---|---|
-| `Ccs2StatusMapper.kt` | `hyundai_kia_connect_api/ApiImplType1.py` y `hyundai_kia_connect_api/utils.py` |
-| `KiaResponseParser.kt` | `hyundai_kia_connect_api/ApiImplType1.py` |
-| `JsonPaths.kt` | `hyundai_kia_connect_api/utils.py` |
-| `ApiError.kt` | `hyundai_kia_connect_api/ApiImplType1.py` |
+| Fichero | Origen upstream | Commit |
+|---|---|---|
+| `core/api/Ccs2StatusMapper.kt` | `hyundai_kia_connect_api/ApiImplType1.py` y `hyundai_kia_connect_api/utils.py` | `125bf82d93e5b7b8fd3f683acab15b11070a4ede` |
+| `core/api/KiaResponseParser.kt` | `hyundai_kia_connect_api/ApiImplType1.py` | `125bf82d93e5b7b8fd3f683acab15b11070a4ede` |
+| `core/api/JsonPaths.kt` | `hyundai_kia_connect_api/utils.py` | `125bf82d93e5b7b8fd3f683acab15b11070a4ede` |
+| `core/api/ApiError.kt` | `hyundai_kia_connect_api/ApiImplType1.py` | `125bf82d93e5b7b8fd3f683acab15b11070a4ede` |
+| `core/auth/CciFingerprint.kt` | `hyundai_kia_connect_api/cci_fingerprint.py` | `e1b02afe850dac878ad9cf09fe060a801cb4a6f1` |
+| `core/auth/CcapiStamp.kt` | `hyundai_kia_connect_api/ApiImplType1.py` | `e1b02afe850dac878ad9cf09fe060a801cb4a6f1` |
+| `core/auth/PasswordCipher.kt` | `hyundai_kia_connect_api/KiaUvoApiEU.py` | `e1b02afe850dac878ad9cf09fe060a801cb4a6f1` |
+| `core/auth/CciResponseParser.kt` | `hyundai_kia_connect_api/cci_auth.py` y `hyundai_kia_connect_api/cci_fingerprint.py` | `e1b02afe850dac878ad9cf09fe060a801cb4a6f1` |
+| `core/auth/SignInRedirect.kt` | `hyundai_kia_connect_api/KiaUvoApiEU.py` | `e1b02afe850dac878ad9cf09fe060a801cb4a6f1` |
+| `core/auth/SessionManager.kt` | `hyundai_kia_connect_api/KiaUvoApiEU.py` y `hyundai_kia_connect_api/VehicleManager.py` | `e1b02afe850dac878ad9cf09fe060a801cb4a6f1` |
+| `data/net/KiaAuthApi.kt` | `hyundai_kia_connect_api/KiaUvoApiEU.py`, `hyundai_kia_connect_api/cci_auth.py` y `hyundai_kia_connect_api/ApiImplType1.py` | `e1b02afe850dac878ad9cf09fe060a801cb4a6f1` |
 
-Licencia de hyundai_kia_connect_api, copiada literal de su fichero `LICENSE` en ese commit:
+Los ficheros derivados no copian ningún valor de upstream que identifique a la app oficial (claves, piezas de firma,
+identificadores): esos valores llegan en el perfil de firma que importa el usuario.
+
+Licencia de hyundai_kia_connect_api, copiada literal de su fichero `LICENSE` en el commit `125bf82…` (no cambia en
+`e1b02afe…`):
 
 ```
 MIT License

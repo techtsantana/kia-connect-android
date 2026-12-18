@@ -63,7 +63,8 @@ class AccountSecretsTest {
         assertTrue(account.saveLogin(SAMPLE_USER, SAMPLE_1, rememberPassword = true))
         assertTrue(account.saveSigningProfile(SAMPLE_PROFILE))
         assertNotNull(account.deviceId())
-        assertTrue(store.put(SecureEntry.CCS_ACCESS_TOKEN, SAMPLE_2))
+        assertTrue(account.saveSessionTokens(SAMPLE_2))
+        assertEquals(SecureEntry.entries.toSet(), account.storedEntries())
 
         assertTrue(account.logout())
 
@@ -72,7 +73,27 @@ class AccountSecretsTest {
         assertNull(account.signingProfile())
         for (entry in SecureEntry.entries) assertNull(entry.name, store.get(entry))
         assertTrue(dataStore.current.asMap().isEmpty())
+        assertEquals(emptySet<SecureEntry>(), account.storedEntries())
         assertEquals(1, keys.deleteCalls.get())
+    }
+
+    @Test
+    fun saveDeviceIdOverridesRandom() = runBlocking<Unit> {
+        assertNotNull(account.deviceId())
+
+        assertTrue(account.saveDeviceId(SERVER_DEVICE_ID))
+
+        assertEquals(SERVER_DEVICE_ID, account.deviceId())
+    }
+
+    @Test
+    fun sessionTokensRoundTrip() = runBlocking<Unit> {
+        assertNull(account.sessionTokens())
+
+        assertTrue(account.saveSessionTokens(SAMPLE_2))
+
+        assertEquals(SAMPLE_2, account.sessionTokens())
+        assertEquals(setOf(SecureEntry.SESSION_TOKENS), account.storedEntries())
     }
 
     @Test
@@ -108,6 +129,7 @@ class AccountSecretsTest {
         const val SAMPLE_USER = "usuario-de-prueba"
         const val SAMPLE_1 = "valor-de-prueba-1"
         const val SAMPLE_2 = "valor-de-prueba-2"
+        const val SERVER_DEVICE_ID = "00000000-0000-0000-0000-000000000010"
         const val SAMPLE_PROFILE = """{"perfil": "de-prueba", "version": 1}"""
     }
 }

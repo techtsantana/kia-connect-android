@@ -33,7 +33,18 @@ class AccountSecrets(private val store: SecureStore) {
     /** UUID.randomUUID().toString() creado una vez (getOrPut). Nunca derivado del hardware. null si no hay clave. */
     suspend fun deviceId(): String? = store.getOrPut(SecureEntry.DEVICE_ID) { UUID.randomUUID().toString() }
 
-    /** Perfil de firma (P1 = A): se guarda tal cual. Validarlo es de la tarea de la pantalla. */
+    /** deviceId que asigna el servidor al registrar el dispositivo (#6): sustituye al aleatorio. */
+    suspend fun saveDeviceId(id: String): Boolean = store.put(SecureEntry.DEVICE_ID, id)
+
+    /** SESSION_TOKENS en claro (formato de TokenSetCodec), o null. */
+    suspend fun sessionTokens(): String? = store.get(SecureEntry.SESSION_TOKENS)
+
+    suspend fun saveSessionTokens(encoded: String): Boolean = store.put(SecureEntry.SESSION_TOKENS, encoded)
+
+    /** Entradas presentes sin descifrarlas (para ofrecer «Cerrar sesión» si no se pueden leer). */
+    suspend fun storedEntries(): Set<SecureEntry>? = store.storedEntries()
+
+    /** Perfil de firma (P1 = A): se guarda tal cual. Lo valida SessionManager.importSigningProfile antes. */
     suspend fun saveSigningProfile(json: String): Boolean = store.put(SecureEntry.SIGNING_PROFILE, json)
 
     suspend fun signingProfile(): String? = store.get(SecureEntry.SIGNING_PROFILE)

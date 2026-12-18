@@ -8,10 +8,8 @@ package io.github.techtsantana.kiaconnect.core.secure
 enum class SecureEntry(val storageKey: String) {
     USERNAME("username"),
     PASSWORD("password"),
-    CCI_ACCESS_TOKEN("cci_access_token"),
-    CCI_REFRESH_TOKEN("cci_refresh_token"),
-    CCS_ACCESS_TOKEN("ccs_access_token"),
-    CCS_REFRESH_TOKEN("ccs_refresh_token"),
+    /** Tokens CCI y CCS en un solo JSON con versión (TokenSetCodec, #6): se renuevan siempre juntos. */
+    SESSION_TOKENS("session_tokens"),
     DEVICE_ID("device_id"),
     SIGNING_PROFILE("signing_profile"),
 }
@@ -35,4 +33,7 @@ interface SecureStore {
 
     /** Borra todas las entradas y después la clave. true si las entradas quedaron borradas. */
     suspend fun clear(): Boolean
+
+    /** Entradas con blob guardado, sin descifrar. null si falla la lectura (IOException). Nunca lanza. */
+    suspend fun storedEntries(): Set<SecureEntry>?
 }

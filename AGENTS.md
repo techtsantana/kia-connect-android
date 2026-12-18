@@ -1,10 +1,10 @@
 # AGENTS.md — kia-connect-android
 
-Actualizado: 2026-12-17
+Actualizado: 2026-12-18
 
 App Android nativa (Kotlin + Jetpack Compose) de **solo lectura** para ver datos de un Kia vía la API no
-oficial de Kia Connect Europa. Repo público. Estado: esqueleto (#2), parseo de respuestas (#3) almacén cifrado de secretos (#4) y build release no depurable firmada en CI (#5): una pantalla
-placeholder, sin red, sin permisos; el parser y el almacén existen pero aún no los llama nadie. Decisión de stack y build: [`docs/adr/0001-stack-y-build.md`](docs/adr/0001-stack-y-build.md).
+oficial de Kia Connect Europa. Repo público. Estado: esqueleto (#2), parseo de respuestas (#3), almacén cifrado de secretos (#4), build release no depurable firmada en CI (#5) y login con renovación de token (#6): una pantalla
+placeholder y un único permiso (`INTERNET`). Existen parser, almacén y login (`AppContainer.session`), pero **ninguna pantalla los llama todavía** y el login **no se ha probado contra Kia** (solo MockWebServer y vectores sintéticos): la primera prueba real es la de #8. Decisión de stack y build: [`docs/adr/0001-stack-y-build.md`](docs/adr/0001-stack-y-build.md).
 
 ## Estructura y capas
 
@@ -16,10 +16,13 @@ Módulo único `:app`, paquete `io.github.techtsantana.kiaconnect` (`app/src/mai
 | `core/api/` | Parseo de respuestas de Kia (#3): `KiaResponseParser` (`parseVehicles`, `parseCarStatus`), modelos `Vehicle` y `VehicleStatus`, `ApiResult`/`ApiError`, y los internos `Ccs2StatusMapper` y `JsonPaths` | Kotlin puro, sin red. Ver «Parseo de la API» |
 | `core/secure/` | Almacén cifrado (#4): `SecureStore`/`SecureEntry` (conjunto cerrado de entradas), `AesGcmCipher` + `DecryptResult`, `KeyProvider`, `AccountSecrets` (política de la cuenta) | Kotlin puro (`javax.crypto` sí, `android.*` no). Ver «Almacén de secretos» |
 | `data/secure/` | `DataStoreSecureStore` (sin `android.*`, se prueba en JVM), `AndroidKeystoreKeyProvider` y `SecureStoreFactory` | `android.*` solo en el proveedor y la fábrica |
+| `core/auth/` | Login y sesión (#6): `SessionManager` (`login`, `accessGrant`, `onAccessRejected`, `logout`, `importSigningProfile`, `forgetPassword`, `state`), `AuthApi`, `SigningProfile`/`SigningProfileParser`, `CciFingerprint`, `CcapiStamp`, `PasswordCipher`, `CciResponseParser`, `SignInRedirect`, `TokenSet`/`TokenSetCodec`, `AuthResult`/`AuthError`, `LoginThrottle`, `RequestGate` | Kotlin puro (`javax.crypto` sí, `android.*` no). Único import de OkHttp: `HttpUrl` en `SignInRedirect`. Ver «Autenticación y red» |
+| `data/net/` | `KiaAuthApi` (implementa `AuthApi`), `KiaEuEndpoints`, `KiaHttpClientFactory`, `InMemoryCookieJar`, `CallAwait` | OkHttp, sin `android.*`; se prueba en JVM con MockWebServer |
+| `AppContainer.kt` / `KiaConnectApp.kt` | Instancia única de `SecureStore` por proceso y cableado; solo expone `session` | `SecureStoreFactory.create` solo se llama aquí (`SingleSecureStoreTest`) |
 | `ui/` | Compose (`PlaceholderScreen`, `ui/theme/Theme.kt`) | |
 | `MainActivity.kt` | Punto de entrada | |
 
-`data/` solo tiene `data/secure/`; la red no existe todavía. Tests JVM en `app/src/test/`; fixtures en
+`data/` tiene `data/secure/` y `data/net/`. Tests JVM en `app/src/test/`; fixtures en
 `app/src/test/resources/fixtures/`.
 
 ### Parseo de la API (`core/api/`)
@@ -47,12 +50,14 @@ Módulo único `:app`, paquete `io.github.techtsantana.kiaconnect` (`app/src/mai
 Decisión y consecuencias: [`docs/adr/0003-almacen-de-secretos.md`](docs/adr/0003-almacen-de-secretos.md).
 
 - API: `SecureStore` (`get`, `put`, `remove`, `getOrPut`, `clear`); ningún método lanza, los fallos son `null` o
-  `false`. `SecureStoreFactory.create(context)` lo monta con DataStore (`secure_store`) y la clave de
-  `AndroidKeyStore` (alias `kia_securestore_aes_gcm_v1`); nadie lo llama todavía.
+  `false`. `storedEntries()` (entradas con blob, sin descifrar). `SecureStoreFactory.create(context)` lo monta con DataStore
+  (`secure_store`) y la clave de `AndroidKeyStore` (alias `kia_securestore_aes_gcm_v1`); solo lo llama `AppContainer`.
 - Formato `[0x01][IV 12 B][ciphertext ‖ tag]`, IV generado por el `Cipher`, AAD = versión + `storageKey`.
   `AEADBadTagException` o formato inválido = `Corrupt` (se borra esa entrada); cualquier otro fallo =
   `KeyUnavailable` (no se borra nada). Cambiar `storageKey`, alias, nombre de fichero o formato deja ilegible lo guardado.
-- `SecureEntry` es un conjunto cerrado: los datos del coche no entran. Añadir una entrada exige actualizar
+- `SecureEntry` es un conjunto cerrado (`USERNAME`, `PASSWORD`, `SESSION_TOKENS`, `DEVICE_ID`, `SIGNING_PROFILE`): los
+  tokens CCI y CCS van juntos en `SESSION_TOKENS` (JSON con `v`, `TokenSetCodec`), ver
+  [ADR-0002](docs/adr/0002-region-y-secretos-de-kia.md). Los datos del coche no entran. Añadir una entrada exige actualizar
   `entriesAreTheClosedSet`.
 - Código `suspend` (`DataStoreSecureStore`, `AccountSecrets`): solo se captura `IOException` y la excepción privada
   de aborto de `getOrPut`; nunca `catch (Exception|Throwable)` ni `runCatching` (tragarían la `CancellationException`).
@@ -61,12 +66,81 @@ Decisión y consecuencias: [`docs/adr/0003-almacen-de-secretos.md`](docs/adr/000
   regenera. Ninguna clave de software ni `SoftwareKeyProvider`/`InMemoryPreferencesDataStore` en `src/main` (son de test).
 - `AccountSecrets`: la contraseña solo se guarda con «recordar» (`saveLogin(..., rememberPassword)`);
   `logout()` borra entradas y clave; `deviceId()` es un UUID aleatorio, no derivado del hardware.
-- Pendiente para #6: una sola instancia de `SecureStore` por proceso, cancelar escrituras de tokens antes de
-  `logout()`, y ofrecer «Cerrar sesión» cuando `get` devuelva null con entradas presentes (ADR-0003).
-- Tests: `AesGcmCipherTest`, `DataStoreSecureStoreTest`, `AccountSecretsTest`, `NoLoggingInMainSourcesTest`
-  (falla ante `android.util.Log`, `println`, `print(`, `System.out|err`, `printStackTrace`, `Timber` en
-  `src/main`) y `BackupRulesTest` (manifiesto y reglas de backup); usan la propiedad `kia.mainDir`, fijada en
-  `app/build.gradle.kts` junto a `kia.fixturesDir`.
+- Pendientes de #4, resueltos en #6: una sola instancia de `SecureStore` por proceso (`AppContainer`,
+  `SingleSecureStoreTest`) y `logout()` que sube una época, cancela y espera lo que haya en marcha y borra bajo el
+  `Mutex` de `SessionManager` (`SessionManagerTest`). **Sigue pendiente de #8** ofrecer «Cerrar sesión» cuando
+  `SessionManager.state()` sea `Unreadable`.
+
+### Autenticación y red (`core/auth/`, `data/net/`)
+
+Decisión: [ADR-0002](docs/adr/0002-region-y-secretos-de-kia.md). Formato del perfil de firma:
+[`docs/perfil-de-firma.md`](docs/perfil-de-firma.md). Plan y desviaciones:
+`docs/superpowers/plans/2026-12-17-6-login-kia-europa.md`.
+
+- Flujo de la región 1 (registro del dispositivo, *authorize*, clave RSA, *signin*, canje del código a CCI, canje CCI
+  a CCS) y renovación con `refreshCci` + canje CCS. Sin rutas *legacy*: un rechazo 9035/9036/9037 es
+  `SigningProfileOutdated`. Los errores son valores (`AuthResult.Failure(AuthError)`), con `userMessage` en español
+  y sin cuerpo, cabeceras ni excepción.
+- Los valores de la app oficial salen del perfil de firma (`SIGNING_PROFILE`); **los hosts van en el código**, solo en
+  `KiaEuEndpoints.PRODUCTION`, y no se copian a documentación.
+- Red: OkHttp sin interceptores, `retryOnConnectionFailure(false)`, `followRedirects(false)` (las redirecciones de
+  *authorize* las sigue `KiaAuthApi`, solo al mismo origen que el IDP), sin caché, `CookieJar.NO_COOKIES` (el login usa
+  un jar en memoria por intento). Tiempos: 5 s conexión, 30 s lectura y escritura, 40 s por llamada.
+  `network_security_config.xml`: sin texto plano y solo anclas `system`. Sin certificate pinning.
+- `RequestGate.tryAcquire()` se consulta antes de **cada** petición, saltos de redirección incluidos. Hoy es
+  `UNLIMITED`; #7 conectará el presupuesto. `LoginThrottle`: 3 `InvalidCredentials` seguidos bloquean 15 min, solo en
+  memoria.
+- Todo valor que viene del servidor y va a una cabecera se valida por forma antes (OkHttp lanza con el valor en el
+  mensaje). Las URL se construyen solo con `HttpUrl.Builder`/`resolve`/`toHttpUrlOrNull`; `toHttpUrl()` y
+  `Request.Builder.url(String)` no se usan con datos. Los `catch` de código `suspend` siguen la regla de «Almacén».
+- `SessionManager`: un `Mutex` y una época; `login`, `accessGrant`, `onAccessRejected` y `logout` se serializan. Tras
+  un refresh fallido hace un solo login con la contraseña recordada; si da `InvalidCredentials` olvida la contraseña
+  y devuelve `NeedsPassword`.
+- Siete ficheros nuevos derivan de hyundai_kia_connect_api (`e1b02afe`) y están en `THIRD_PARTY_NOTICES.md`.
+
+**Pendiente para #7:** conectar el presupuesto de peticiones a `RequestGate`, persistir `LoginThrottle`, y volver a
+registrar el dispositivo ante el error 4002 de `ccapi`.
+
+**Pendiente para #8:**
+- Primera prueba real con la cuenta, con el APK release de #5 (Q-T1).
+- Ofrecer «Cerrar sesión» cuando `state()` sea `Unreadable`. Además (S12): cancelar al llamante, por ejemplo salir de
+  la pantalla de login, **no** deshace un login en marcha (corre en el scope propio de `SessionManager` y, con
+  «recordar», guarda contraseña y tokens): «Cancelar» no basta, la UI debe ofrecer «Cerrar sesión».
+- Con `SIGNING_PROFILE` presente pero ilegible (clave no disponible), `SessionManager.loadProfile` da
+  `SigningProfileMissing` («Falta el perfil de firma») en lugar de `StorageUnavailable`: distinguirlo con
+  `storedEntries()` para no engañar al usuario. Caso límite parecido: sin `DEVICE_ID` pero con `SESSION_TOKENS`,
+  `accessGrant` da `StorageUnavailable` mientras `state()` da `SignedIn`.
+- Importar el perfil y olvidar la contraseña **solo** con `SessionManager.importSigningProfile`/`forgetPassword`, nunca
+  con `AccountSecrets` directo (`AppContainer` no lo expone).
+- `FLAG_SECURE` en la pantalla de login, y no abrir nunca un `Location` o redirect en un navegador ni con un intent.
+
+### Reglas de gitleaks (`.gitleaks.toml`)
+
+Extiende las reglas por defecto y añade cinco por forma, para los valores del perfil de firma:
+`kia-signing-profile-field`, `kia-fingerprint-triplet`, `kia-stamp-key-base64`, `kia-uuid-literal` y
+`kia-signing-profile-text-field`. Las listas blancas solo admiten prefijos sintéticos (`TEST`/`test`, `VEVTV`,
+`https://test.invalid/`), el UUID ficticio y el triplete con los tres elementos `TEST…`; ni exclusiones en línea ni
+fichero de huellas ignoradas. Si una regla marca un valor de un test, se cambia el valor, no la regla. No cubren
+`cciClientVersion`, `cciClientOsCode`, `cciClientOsVersion`, `cciDeviceModel` ni `cciNotificationProvider`: dependen de
+la revisión. `.github/scripts/gitleaks-canary.sh` (paso «Reglas propias de gitleaks (canario)» del job `secrets-scan`)
+genera muestras y exige que cada regla las detecte y que un fichero negativo no dé hallazgos; solo se ha ejecutado en CI.
+
+Formas que cubren las reglas con nombre de campo: `nombre = "…"`, `nombre: Tipo = "…"` y `"nombre": "…"`. **No cubren**
+`"campo" to "…"`, textos `"""…"""`, `X: Final[str] = …` ni YAML sin comillas. Las reglas de UUID (`kia-uuid-literal`) y del
+triplete (`kia-fingerprint-triplet`) **no dependen del nombre del campo**.
+
+### Tests
+
+- #4: `AesGcmCipherTest`, `DataStoreSecureStoreTest`, `AccountSecretsTest`, `NoLoggingInMainSourcesTest` (falla ante
+  `android.util.Log`, `println`, `print(`, `System.out|err`, `printStackTrace`, `Timber` en `src/main`) y
+  `BackupRulesTest` (manifiesto y reglas de backup; el único permiso es `INTERNET`); usan la propiedad `kia.mainDir`,
+  fijada en `app/build.gradle.kts` junto a `kia.fixturesDir`.
+- #6, `core/`: `NetworkSecurityConfigTest`, `NoInsecureNetworkInMainSourcesTest`, `SingleSecureStoreTest`.
+- #6, `core/auth/`: `SigningProfileParserTest`, `CciFingerprintTest`, `CcapiStampTest`, `PasswordCipherTest`,
+  `CciResponseParserTest`, `SignInRedirectTest`, `TokenSetCodecTest`, `AuthErrorTest`, `LoginThrottleTest`,
+  `SessionManagerTest` (con `FakeAuthApi`).
+- #6, `data/net/`: `KiaAuthApiTest`, `KiaHttpClientFactoryTest`, `InMemoryCookieJarTest` y `LoginFlowTest` (de extremo a
+  extremo con `KiaMockServers`, tres MockWebServer).
 
 ## Verificación
 
@@ -99,6 +173,8 @@ el APK sale en `app/build/outputs/apk/debug/app-debug.apk`. No verificado en est
 | Compose BOM | 2026.12.00 | |
 | kotlinx-serialization-json | 1.13.0 | `implementation`, sin el plugin de compilador: solo el árbol `JsonElement`, no clases `@Serializable` |
 | datastore-preferences | 1.3.0 | `implementation` (#4). Su `minCompileSdk` es 34. Trae `kotlinx-coroutines`, `okio`, `atomicfu` y un protobuf-lite reempaquetado (OSV no lo ve por coordenadas) |
+| okhttp | 5.5.1 | `implementation` (#6). Resuelve a `okhttp-android`; sube `okio` a 3.18.1. Sin `logging-interceptor`. Test: `mockwebserver3` 5.5.1 |
+| kotlinx-coroutines-core | 1.11.0 | `implementation` (#6), declarada explícita: sube la 1.9.0 que traía DataStore |
 
 Las versiones están fijadas en el catálogo y se actualizan a mano (no hay Dependabot todavía).
 
@@ -108,13 +184,14 @@ Disparadores: push a `main`, `pull_request`, `workflow_dispatch`. `permissions: 
 secretos, acciones fijadas por SHA de commit, `persist-credentials: false` en ambos `checkout`.
 
 - Job `build`: `wrapper-validation`, JDK 17 Temurin, `setup-gradle` (caché; escribe solo desde `main`),
-  tests JVM + lint + APK debug. Sube el APK como artefacto `kia-connect-debug-apk` (14 días) y, siempre,
+  tests JVM + lint + APK debug, y un paso «Permisos del APK debug» que falla si el APK pide algo distinto de `INTERNET` y del
+  permiso propio de `androidx.core`. Sube el APK como artefacto `kia-connect-debug-apk` (14 días) y, siempre,
   los informes de `app/build/reports/` como `informes` (7 días). La subida del APK se omite en PR de forks.
   Además, un paso «APK release de prueba (keystore efímero), firma y comprobación» (#5): `assembleRelease` sin
   firmar, keystore de usar y tirar creado en el runner, `sign-release-apk.sh` y `verify-release-apk.sh`, y el
   autotest en negativo (rechaza el APK sin firmar y el debug). No sube nada.
-- Job `secrets-scan`: gitleaks 8.30.1 (binario verificado por SHA-256) sobre todo el historial; falla si
-  encuentra algo.
+- Job `secrets-scan`: gitleaks 8.30.1 (binario verificado por SHA-256) sobre todo el historial con
+  `--config .gitleaks.toml`, y el canario de esas reglas; falla si encuentra algo.
 - Lint: `abortOnError = true`. No hay tests instrumentados ni emulador en CI.
 
 ### Release firmado (`.github/workflows/release-apk.yml`, `APK release firmado`)
@@ -165,18 +242,22 @@ Decisión y consecuencias: [`docs/adr/0004-firma-del-apk-release.md`](docs/adr/0
 - **Valores extraídos de la app oficial de Kia** (claves, piezas de firma, identificadores de app): no van
   al repo, ni a issues, PR, ADR o este fichero, ni siquiera truncados con más detalle del necesario.
   P1 = A (decidido el 2026-12-16, #1): el usuario importa un perfil de firma en la app y se guarda cifrado en
-  `SecureStore` (`SIGNING_PROFILE`); nunca en el repo ni en el APK. La pantalla de importación y la validación
-  del perfil son de otra tarea.
+  `SecureStore` (`SIGNING_PROFILE`); nunca en el repo ni en el APK. La validación del perfil la hace
+  `SigningProfileParser` (#6); la pantalla de importación es de #8.
 - **Errores**: ninguna excepción propia incluye cuerpo de respuesta ni cabeceras en `message`/`toString()`
   (los informes de CI son públicos).
-- Sin analítica, sin crash reporting, sin permisos (hoy el manifiesto no declara ninguno).
+- **Red** (#6): solo HTTPS con las anclas del sistema, sin interceptor de log, sin `TrustManager` ni `HostnameVerifier`
+  propios (lo vigilan `NetworkSecurityConfigTest` y `NoInsecureNetworkInMainSourcesTest`). Ningún error ni mensaje lleva
+  cuerpo, cabeceras, tokens ni el valor de un campo del perfil (`AuthErrorTest`, `SigningProfileParserTest`).
+- Sin analítica, sin crash reporting. Único permiso: `INTERNET` (`BackupRulesTest.onlyInternetPermission`).
 
 Las reglas de este apartado resumen la sección C del plan de la v1 (#1). Con código y tests JVM hoy:
 `Redactor`, `allowBackup` y reglas de backup (`BackupRulesTest`), en `core/api/` los errores sin cuerpo y las
-fixtures sintéticas (#3), y el almacén cifrado, la política de contraseña «solo si recordar» y la ausencia de logs
-en `src/main` (#4). **No verificado en dispositivo**: `AndroidKeystoreKeyProvider` y `SecureStoreFactory` (no hay
-emulador ni tests instrumentados en CI; la primera prueba real es la manual de #6 con el APK de #5), ni el
-comportamiento de `setUnlockedDeviceRequired` con el móvil bloqueado.
+fixtures sintéticas (#3), el almacén cifrado, la política de contraseña «solo si recordar» y la ausencia de logs
+en `src/main` (#4), y la red segura, la validación del perfil, los vectores de firma y Stamp, y los errores sin datos (#6). **No verificado en dispositivo**: `AndroidKeystoreKeyProvider` y `SecureStoreFactory` (no hay
+emulador ni tests instrumentados en CI; la primera prueba real es la manual de #8 con el APK de #5, decisión Q-T1 de #6), ni el
+comportamiento de `setUnlockedDeviceRequired` con el móvil bloqueado. **No verificado contra Kia**: todo el login (#6);
+se ignora si hay captcha, cuánto dura el refresh token CCI y si las redirecciones de *authorize* se quedan en el IDP.
 
 ## Marcha atrás
 
@@ -185,5 +266,5 @@ Señal de problema: el workflow `APK Android` en rojo en `main`, o un APK que no
 
 ## Todavía no existe
 
-Red y autenticación (el parser no hace peticiones), pantallas que usen el almacén (login, Ajustes, importar el perfil de firma), Releases de GitHub y `versionCode` real (#10), R8 en release, tests instrumentados, Dependabot,
+Pantallas que usen el login y el almacén (login, Ajustes, importar el perfil de firma, «Cerrar sesión»; #8), lista de vehículos y lecturas de `ccapi` (#7), presupuesto de peticiones conectado a `RequestGate` (#7), prueba real contra Kia, *certificate pinning*, Releases de GitHub y `versionCode` real (#10), R8 en release, tests instrumentados, Dependabot,
 `gradle/verification-metadata.xml` (incluida la dependencia kotlinx-serialization), secret scanning/push protection de GitHub (configuración del repo).

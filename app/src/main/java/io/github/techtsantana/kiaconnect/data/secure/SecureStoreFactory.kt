@@ -15,7 +15,7 @@ private val Context.secureDataStore: DataStore<Preferences> by preferencesDataSt
     corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
 )
 
-/** Crea el [SecureStore] de la app. Nadie lo llama todavía (lo usará el login, #6). */
+/** Crea el [SecureStore] de la app. La llama solo `AppContainer`: una instancia por proceso (#6, ADR-0003). */
 object SecureStoreFactory {
     const val FILE_NAME = "secure_store"
     const val KEY_ALIAS = "kia_securestore_aes_gcm_v1"
