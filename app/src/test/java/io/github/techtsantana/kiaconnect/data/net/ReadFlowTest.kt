@@ -21,6 +21,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 
 /**
  * CA33 de #7: de extremo a extremo con KiaMockServers y las piezas reales (SessionManager, KiaAuthApi, KiaReadApi,
@@ -28,7 +29,8 @@ import org.junit.Test
  */
 class ReadFlowTest {
 
-    private var now = 1_700_000_000_000L
+    /** Por la mañana en Madrid: la renovación de dos horas después cae en el mismo día del presupuesto. */
+    private var now = Instant.parse("2023-11-14T08:00:00Z").toEpochMilli()
     private val servers = KiaMockServers()
     private val account = AccountSecrets(DataStoreSecureStore(InMemoryPreferencesDataStore(), AesGcmCipher(SoftwareKeyProvider())))
     private val limits = DataStoreLimitsStore(InMemoryPreferencesDataStore())
