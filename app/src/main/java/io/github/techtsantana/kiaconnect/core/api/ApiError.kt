@@ -87,8 +87,11 @@ enum class ServerErrorKind {
     /** 5031. */
     SERVICE_UNAVAILABLE,
 
-    /** 5091. */
+    /** 5091, 4292, BK02, BK03, E200 y la familia 429-NNN (EU_ERROR_CODE_TABLE.md de upstream, #7). */
     RATE_LIMIT,
+
+    /** BK01 (BlockedByCenter, #7): se trata como un código de límite, con otro mensaje. */
+    ACCOUNT_BLOCKED,
 
     /** 5921. */
     NO_DATA,
@@ -98,7 +101,12 @@ enum class ServerErrorKind {
     ;
 
     companion object {
-        /** Tabla resCode → tipo de error de ApiImplType1.py (_check_response_for_errors). */
+        private val RATE_LIMIT_FAMILY = Regex("^429-\\d{3}$")
+
+        /**
+         * Tabla resCode → tipo de error de ApiImplType1.py (_check_response_for_errors), con los códigos de límite y
+         * de bloqueo de EU_ERROR_CODE_TABLE.md (#7).
+         */
         internal fun fromResCode(code: String?): ServerErrorKind = when (code) {
             "7501" -> AUTH
             "4002" -> DEVICE_ID
@@ -106,9 +114,10 @@ enum class ServerErrorKind {
             "4005" -> UNSUPPORTED
             "4081", "9999" -> TIMEOUT
             "5031" -> SERVICE_UNAVAILABLE
-            "5091" -> RATE_LIMIT
+            "5091", "4292", "BK02", "BK03", "E200" -> RATE_LIMIT
+            "BK01" -> ACCOUNT_BLOCKED
             "5921" -> NO_DATA
-            else -> UNKNOWN
+            else -> if (code != null && RATE_LIMIT_FAMILY.matches(code)) RATE_LIMIT else UNKNOWN
         }
     }
 }

@@ -1,8 +1,10 @@
 // Derivado de hyundai_kia_connect_api (MIT), KiaUvoApiEU.py, cci_auth.py y ApiImplType1.py.
 package io.github.techtsantana.kiaconnect.data.net
 
+import io.github.techtsantana.kiaconnect.core.api.ApiError
 import io.github.techtsantana.kiaconnect.core.api.ApiResult
 import io.github.techtsantana.kiaconnect.core.api.KiaResponseParser
+import io.github.techtsantana.kiaconnect.core.api.ServerErrorKind
 import io.github.techtsantana.kiaconnect.core.auth.AuthApi
 import io.github.techtsantana.kiaconnect.core.auth.AuthCode
 import io.github.techtsantana.kiaconnect.core.auth.AuthError
@@ -48,6 +50,8 @@ import java.time.ZoneId
  *   pasado su patrón (lo hacen los parsers).
  * - Cookies solo en authorize, certs y signin, con un [InMemoryCookieJar] nuevo por llamada a [signIn].
  * - Ningún error lleva texto de la respuesta.
+ * - #7: un HTTP 429 en cualquier paso, el bloqueo del WAF y un código de límite o de bloqueo en el registro llaman a
+ *   `gate.reportRateLimited()` (el presupuesto queda cerrado hasta mañana).
  */
 class KiaAuthApi(
     private val client: OkHttpClient,
@@ -77,9 +81,21 @@ class KiaAuthApi(
             is Sent.Received -> sent
         }
         if (response.code in SERVER_ERRORS) return fail(AuthError.ServerUnavailable(AuthStep.REGISTER_DEVICE, response.code))
+        // S1 de #7: un 429 ya lo ha anotado send(); sin plan B en SessionManager.
+        if (response.code == HTTP_TOO_MANY_REQUESTS) return fail(AuthError.RateLimited)
         return when (val parsed = KiaResponseParser.parseDeviceRegistration(response.body, response.code)) {
             is ApiResult.Success -> AuthResult.Success(parsed.value)
-            is ApiResult.Failure -> fail(AuthError.Unexpected(AuthStep.REGISTER_DEVICE, response.code, null))
+            is ApiResult.Failure -> when ((parsed.error as? ApiError.Server)?.kind) {
+                ServerErrorKind.RATE_LIMIT -> {
+                    gate.reportRateLimited()
+                    fail(AuthError.RateLimited)
+                }
+                ServerErrorKind.ACCOUNT_BLOCKED -> {
+                    gate.reportRateLimited()
+                    fail(AuthError.Blocked)
+                }
+                else -> fail(AuthError.Unexpected(AuthStep.REGISTER_DEVICE, response.code, null))
+            }
         }
     }
 
@@ -126,6 +142,7 @@ class KiaAuthApi(
             BLOCKED_BODY_MARK in authorize.body.lowercase() ||
             BLOCKED_URL_MARK in authorize.url.toString()
         ) {
+            gate.reportRateLimited()
             return fail(AuthError.Blocked)
         }
 
@@ -261,7 +278,7 @@ class KiaAuthApi(
 
     private suspend fun send(httpClient: OkHttpClient, request: Request): Sent {
         if (!gate.tryAcquire()) return Sent.Failed(AuthError.BudgetExhausted)
-        return try {
+        val sent = try {
             httpClient.newCall(request).await().use { response ->
                 Sent.Received(response.code, response.headers, response.peekBody(MAX_BODY_BYTES).string(), request.url)
             }
@@ -269,6 +286,8 @@ class KiaAuthApi(
             // La excepción no se guarda: su mensaje puede llevar el host o detalles de la conexión.
             Sent.Failed(AuthError.Network)
         }
+        if (sent is Sent.Received && sent.code == HTTP_TOO_MANY_REQUESTS) gate.reportRateLimited()
+        return sent
     }
 
     private fun <T> cciOutcome(step: AuthStep, response: Sent.Received, parse: (String) -> T?): AuthResult<T> {
@@ -342,6 +361,7 @@ class KiaAuthApi(
     private companion object {
         const val HTTP_OK = 200
         const val HTTP_FOUND = 302
+        const val HTTP_TOO_MANY_REQUESTS = 429
         val SERVER_ERRORS = 500..599
         val REDIRECTS = setOf(301, 302, 303, 307, 308)
         const val MAX_REDIRECTS = 10

@@ -1,0 +1,24 @@
+{
+  "retCode": "S",
+  "resCode": "0000",
+  "resMsg": {
+    "tripPeriodType": 1,
+    "offset": 1,
+    "dayTripList": [
+      {
+        "tripDay": "20200105",
+        "dayTripCnt": 2,
+        "tripDrvTime": 60,
+        "tripIdleTime": 5,
+        "tripDist": 40,
+        "tripAvgSpeed": 40,
+        "tripMaxSpeed": 100,
+        "tripList": [
+          { "tripTime": "083000", "tripDrvTime": 30, "tripIdleTime": 2, "tripDist": 20, "tripAvgSpeed": 40, "tripMaxSpeed": 90 },
+          { "tripTime": "181500", "tripDrvTime": 30, "tripIdleTime": 3, "tripDist": 20, "tripAvgSpeed": 40, "tripMaxSpeed": 100 }
+        ]
+      }
+    ]
+  },
+  "msgId": "00000000-0000-0000-0000-000000000099"
+}

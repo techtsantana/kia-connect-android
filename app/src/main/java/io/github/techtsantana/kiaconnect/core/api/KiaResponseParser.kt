@@ -8,9 +8,12 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import java.time.LocalDate
+import java.time.YearMonth
 
 /**
- * Interpreta las respuestas de la API de Kia Connect Europa (lista de vehículos y estado CCS2).
+ * Interpreta las respuestas de la API de Kia Connect Europa (lista de vehículos, estado CCS2 y, desde #7, ubicación,
+ * viajes, estadísticas y el sobre del despertar).
  *
  * Nunca lanza y nunca devuelve el cuerpo: un error sale como [ApiResult.Failure] con un [ApiError]
  * que solo lleva códigos saneados. Las excepciones del parser JSON se descartan sin guardarlas,
@@ -53,10 +56,43 @@ object KiaResponseParser {
 
     private val DEVICE_ID = Regex("^[A-Za-z0-9-]{8,64}$")
 
+    /** `GET …/location/park` → `resMsg.gpsDetail` (si es un objeto no vacío) o `resMsg`. */
+    fun parseParkLocation(body: String, httpStatus: Int? = null): ApiResult<ParkLocation> =
+        parse(body, httpStatus) { resMsg -> TripStatsMapper.parkLocation(resMsg) }
+
+    /** `POST …/tripinfo` con `tripPeriodType` 0. Un `resMsg` sin viajes es un éxito vacío. */
+    fun parseMonthTrips(body: String, month: YearMonth, httpStatus: Int? = null): ApiResult<MonthTrips> =
+        parse(body, httpStatus) { resMsg -> TripStatsMapper.monthTrips(resMsg, month) }
+
+    /** `POST …/tripinfo` con `tripPeriodType` 1. Sin `dayTripList` es un éxito vacío. */
+    fun parseDayTrips(body: String, day: LocalDate, httpStatus: Int? = null): ApiResult<DayTrips> =
+        parse(body, httpStatus) { resMsg -> TripStatsMapper.dayTrips(resMsg, day) }
+
+    /** `POST …/drvhistory` con el `periodTarget` de [period]. */
+    fun parseDrivingHistory(body: String, period: DrivingPeriod, httpStatus: Int? = null): ApiResult<DrivingHistory> =
+        parse(body, httpStatus) { resMsg -> TripStatsMapper.drivingHistory(resMsg, period) }
+
+    /** Sobre de comando (despertar CCS2): éxito si el envoltorio no es de error; no exige `resMsg`. */
+    fun parseAck(body: String, httpStatus: Int? = null): ApiResult<Unit> =
+        parseEnvelope(body, httpStatus) { ApiResult.Success(Unit) }
+
     /**
      * Envoltorio común. [payload] recibe `resMsg` y devuelve null si falta lo que busca.
      */
-    private fun <T> parse(body: String, httpStatus: Int?, payload: (JsonObject) -> T?): ApiResult<T> {
+    private fun <T> parse(body: String, httpStatus: Int?, payload: (JsonObject) -> T?): ApiResult<T> =
+        parseEnvelope(body, httpStatus) { envelope ->
+            // 8. Payload.
+            val resMsg = envelope["resMsg"] as? JsonObject
+            val value = resMsg?.let(payload)
+            if (value == null) malformed(MalformedReason.MISSING_PAYLOAD, httpStatus) else ApiResult.Success(value)
+        }
+
+    /** Pasos 1-7 del envoltorio; si no es un error, [onEnvelope] decide el resultado (paso 8). */
+    private fun <T> parseEnvelope(
+        body: String,
+        httpStatus: Int?,
+        onEnvelope: (JsonObject) -> ApiResult<T>,
+    ): ApiResult<T> {
         // 1. JSON. La excepción ni se guarda ni se encadena.
         val root = try {
             json.parseToJsonElement(body)
@@ -65,13 +101,13 @@ object KiaResponseParser {
         }
         // 9. Red de seguridad: con los accesores seguros no debería saltar nunca.
         return try {
-            interpret(root, httpStatus, payload)
+            interpret(root, httpStatus, onEnvelope)
         } catch (e: Exception) {
             malformed(MalformedReason.UNEXPECTED_SHAPE, httpStatus)
         }
     }
 
-    private fun <T> interpret(root: JsonElement, httpStatus: Int?, payload: (JsonObject) -> T?): ApiResult<T> {
+    private fun <T> interpret(root: JsonElement, httpStatus: Int?, onEnvelope: (JsonObject) -> ApiResult<T>): ApiResult<T> {
         // 2. La raíz debe ser un objeto.
         val envelope = root as? JsonObject ?: return malformed(MalformedReason.NOT_AN_OBJECT, httpStatus)
         val retCode = JsonPaths.string(envelope["retCode"])
@@ -97,10 +133,7 @@ object KiaResponseParser {
         if (ENVELOPE_KEYS.none { it in envelope }) return malformed(MalformedReason.UNKNOWN_ENVELOPE, httpStatus)
         // 7. HTTP fuera de 2xx con un envoltorio que no es error.
         if (httpStatus != null && httpStatus !in 200..299) return ApiResult.Failure(ApiError.Http(httpStatus))
-        // 8. Payload.
-        val resMsg = envelope["resMsg"] as? JsonObject ?: return malformed(MalformedReason.MISSING_PAYLOAD, httpStatus)
-        val value = payload(resMsg) ?: return malformed(MalformedReason.MISSING_PAYLOAD, httpStatus)
-        return ApiResult.Success(value)
+        return onEnvelope(envelope)
     }
 
     /** Una entrada de la lista, o null si no es un objeto o no tiene un `vehicleId` de texto. */

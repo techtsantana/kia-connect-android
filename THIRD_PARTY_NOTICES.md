@@ -2,7 +2,7 @@
 
 ## hyundai_kia_connect_api
 
-Partes de `core/api/`, `core/auth/` y `data/net/` derivan de hyundai_kia_connect_api
+Partes de `core/api/`, `core/auth/`, `core/read/` y `data/net/` derivan de hyundai_kia_connect_api
 (https://github.com/Hyundai-Kia-Connect/hyundai_kia_connect_api). Cada fichero indica el commit de upstream del que
 deriva.
 
@@ -21,6 +21,9 @@ Ficheros derivados (rutas bajo `app/src/main/java/io/github/techtsantana/kiaconn
 | `core/auth/SignInRedirect.kt` | `hyundai_kia_connect_api/KiaUvoApiEU.py` | `e1b02afe850dac878ad9cf09fe060a801cb4a6f1` |
 | `core/auth/SessionManager.kt` | `hyundai_kia_connect_api/KiaUvoApiEU.py` y `hyundai_kia_connect_api/VehicleManager.py` | `e1b02afe850dac878ad9cf09fe060a801cb4a6f1` |
 | `data/net/KiaAuthApi.kt` | `hyundai_kia_connect_api/KiaUvoApiEU.py`, `hyundai_kia_connect_api/cci_auth.py` y `hyundai_kia_connect_api/ApiImplType1.py` | `e1b02afe850dac878ad9cf09fe060a801cb4a6f1` |
+| `core/api/TripStatsMapper.kt` | `hyundai_kia_connect_api/ApiImplType1.py` y `hyundai_kia_connect_api/KiaUvoApiEU.py` | `125bf82d93e5b7b8fd3f683acab15b11070a4ede` |
+| `core/read/VehicleReader.kt` | `hyundai_kia_connect_api/KiaUvoApiEU.py` y `hyundai_kia_connect_api/ApiImplType1.py` | `125bf82d93e5b7b8fd3f683acab15b11070a4ede` |
+| `data/net/KiaReadApi.kt` | `hyundai_kia_connect_api/KiaUvoApiEU.py` y `hyundai_kia_connect_api/ApiImplType1.py` | `125bf82d93e5b7b8fd3f683acab15b11070a4ede` |
 
 Los ficheros derivados no copian ningún valor de upstream que identifique a la app oficial (claves, piezas de firma,
 identificadores): esos valores llegan en el perfil de firma que importa el usuario.

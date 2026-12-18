@@ -42,8 +42,9 @@ sealed interface SessionState {
 class SessionManager(
     private val account: AccountSecrets,
     private val api: AuthApi,
-    private val clock: () -> Long = System::currentTimeMillis,
-    private val throttle: LoginThrottle = LoginThrottle(clock),
+    private val clock: () -> Long,
+    /** Obligatorio (#7): persistido en `request_limits`; nada de throttle en memoria en `src/main`. */
+    private val throttle: LoginThrottle,
 ) {
     private val mutex = Mutex()
     private val scopeJob = SupervisorJob()
@@ -75,6 +76,20 @@ class SessionManager(
     /** #7 la llama una sola vez tras un 401/AUTH con ese grant: fuerza una renovación (o devuelve el token ya renovado). */
     suspend fun onAccessRejected(rejected: AccessGrant): AuthResult<AccessGrant> =
         runExclusive { started -> grant(started, rejectedToken = rejected.ccsAccessToken) }
+
+    /**
+     * #7, ante un 4002 de ccapi con ese grant (bajo el Mutex y con la época, como [onAccessRejected]): si el
+     * DEVICE_ID guardado ya no es el de [rejected], devuelve el grant actual; si sigue siéndolo, vuelve a registrar el
+     * dispositivo (una petición), guarda el nuevo y lo devuelve con el token actual. Un registro fallido devuelve su
+     * error, sin plan B aleatorio (upstream tampoco lo tiene aquí); con RateLimited o Blocked el gate ya está cerrado.
+     */
+    suspend fun onDeviceRejected(rejected: AccessGrant): AuthResult<AccessGrant> = runExclusive { started ->
+        when (val current = grant(started, rejectedToken = null)) {
+            is AuthResult.Failure -> current
+            is AuthResult.Success ->
+                if (current.value.deviceId != rejected.deviceId) current else reRegister(started, current.value)
+        }
+    }
 
     /** Sube la época, cancela lo que esté en marcha, espera y borra todo (AccountSecrets.logout) bajo el Mutex. */
     suspend fun logout(): Boolean = withContext(NonCancellable) {
@@ -159,7 +174,8 @@ class SessionManager(
                 registered.value
             }
             is AuthResult.Failure -> when (registered.error) {
-                AuthError.Network, AuthError.BudgetExhausted -> return registered
+                // S1 de #7: con un código de límite o de bloqueo no hay plan B, el login se corta aquí.
+                AuthError.Network, AuthError.BudgetExhausted, AuthError.RateLimited, AuthError.Blocked -> return registered
                 else -> {
                     // Plan B, como upstream: el UUID aleatorio de AccountSecrets.deviceId() (getOrPut, escribe).
                     if (isStale(started)) return fail(AuthError.Cancelled)
@@ -190,7 +206,7 @@ class SessionManager(
         if (!account.saveLogin(username, usedPassword, rememberPassword)) return fail(AuthError.StorageUnavailable)
         if (!account.saveSessionTokens(TokenSetCodec.encode(tokens))) return fail(AuthError.StorageUnavailable)
         throttle.reset()
-        return AuthResult.Success(AccessGrant(tokens.ccsAccessToken, deviceId))
+        return AuthResult.Success(AccessGrant(tokens.ccsAccessToken, deviceId, profile))
     }
 
     /**
@@ -204,18 +220,37 @@ class SessionManager(
         val tokens = account.sessionTokens()?.let(TokenSetCodec::decode) ?: return fail(AuthError.StorageUnavailable)
         val deviceId = account.deviceId()?.takeIf { HeaderValues.DEVICE_ID.matches(it) }
             ?: return fail(AuthError.StorageUnavailable)
-
-        val forced = rejectedToken != null && rejectedToken == tokens.ccsAccessToken
-        if (!forced && tokens.isValidAt(clock())) return AuthResult.Success(AccessGrant(tokens.ccsAccessToken, deviceId))
-        return renew(started, tokens, deviceId)
-    }
-
-    /** Como mucho un ciclo por llamada: refresh + CCS; si no, como mucho un login con la contraseña recordada. */
-    private suspend fun renew(started: Long, tokens: TokenSet, deviceId: String): AuthResult<AccessGrant> {
+        // #7: el perfil viaja en el grant, también en el camino rápido (sin perfil, sin peticiones).
         val profile = when (val loaded = loadProfile()) {
             is AuthResult.Success -> loaded.value
             is AuthResult.Failure -> return loaded
         }
+
+        val forced = rejectedToken != null && rejectedToken == tokens.ccsAccessToken
+        if (!forced && tokens.isValidAt(clock())) {
+            return AuthResult.Success(AccessGrant(tokens.ccsAccessToken, deviceId, profile))
+        }
+        return renew(started, tokens, deviceId, profile)
+    }
+
+    /** Nuevo registro del dispositivo para [onDeviceRejected]: una petición, sin plan B. */
+    private suspend fun reRegister(started: Long, current: AccessGrant): AuthResult<AccessGrant> =
+        when (val registered = api.registerDevice(current.profile)) {
+            is AuthResult.Failure -> registered
+            is AuthResult.Success -> when {
+                isStale(started) -> fail(AuthError.Cancelled)
+                !account.saveDeviceId(registered.value) -> fail(AuthError.StorageUnavailable)
+                else -> AuthResult.Success(AccessGrant(current.ccsAccessToken, registered.value, current.profile))
+            }
+        }
+
+    /** Como mucho un ciclo por llamada: refresh + CCS; si no, como mucho un login con la contraseña recordada. */
+    private suspend fun renew(
+        started: Long,
+        tokens: TokenSet,
+        deviceId: String,
+        profile: SigningProfile,
+    ): AuthResult<AccessGrant> {
         val error = when (val refreshed = api.refreshCci(profile, deviceId, tokens.cci)) {
             is AuthResult.Success -> when (val ccs = api.exchangeCcs(profile, deviceId, refreshed.value)) {
                 is AuthResult.Success -> {
@@ -226,7 +261,7 @@ class SessionManager(
                         TokenSet.validUntil(clock(), ccs.value.expiresInSeconds),
                     )
                     if (!account.saveSessionTokens(TokenSetCodec.encode(renewed))) return fail(AuthError.StorageUnavailable)
-                    return AuthResult.Success(AccessGrant(renewed.ccsAccessToken, deviceId))
+                    return AuthResult.Success(AccessGrant(renewed.ccsAccessToken, deviceId, profile))
                 }
                 is AuthResult.Failure -> ccs.error
             }
@@ -256,6 +291,8 @@ class SessionManager(
         is AuthError.SigningProfileInvalid,
         AuthError.StorageUnavailable,
         AuthError.Cancelled,
+        AuthError.RateLimited,
+        AuthError.Blocked,
         -> false
         else -> true
     }

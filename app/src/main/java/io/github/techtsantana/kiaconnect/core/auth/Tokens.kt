@@ -65,8 +65,11 @@ class TokenSet(val cci: CciTokens, val ccsAccessToken: String, val ccsValidUntil
     }
 }
 
-/** Para #7: el token CCS y el deviceId con que se firmó. */
-class AccessGrant(val ccsAccessToken: String, val deviceId: String) {
+/**
+ * El token CCS, el deviceId con que se firmó y el perfil de firma (#7, Decisión 8): salen juntos de la misma lectura
+ * bajo el Mutex de [SessionManager], y el lector no toca el almacén.
+ */
+class AccessGrant(val ccsAccessToken: String, val deviceId: String, val profile: SigningProfile) {
     override fun toString(): String = "AccessGrant(<redactado>)"
 }
 

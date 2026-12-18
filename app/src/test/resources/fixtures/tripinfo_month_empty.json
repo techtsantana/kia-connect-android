@@ -1,0 +1,10 @@
+{
+  "retCode": "S",
+  "resCode": "0000",
+  "resMsg": {
+    "tripPeriodType": 0,
+    "monthTripDayCnt": 0,
+    "tripDayList": []
+  },
+  "msgId": "00000000-0000-0000-0000-000000000099"
+}

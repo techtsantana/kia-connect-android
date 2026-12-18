@@ -104,6 +104,18 @@ class ApiErrorTest {
             "5091" to ServerErrorKind.RATE_LIMIT,
             "5921" to ServerErrorKind.NO_DATA,
             "1234" to ServerErrorKind.UNKNOWN,
+            // #7 (CA17): códigos de límite y de bloqueo de EU_ERROR_CODE_TABLE.md.
+            "4292" to ServerErrorKind.RATE_LIMIT,
+            "BK02" to ServerErrorKind.RATE_LIMIT,
+            "BK03" to ServerErrorKind.RATE_LIMIT,
+            "E200" to ServerErrorKind.RATE_LIMIT,
+            "429-000" to ServerErrorKind.RATE_LIMIT,
+            "429-004" to ServerErrorKind.RATE_LIMIT,
+            "BK01" to ServerErrorKind.ACCOUNT_BLOCKED,
+            "429-04" to ServerErrorKind.UNKNOWN,
+            "429-0001" to ServerErrorKind.UNKNOWN,
+            "x429-000" to ServerErrorKind.UNKNOWN,
+            "bk02" to ServerErrorKind.UNKNOWN,
         )
         for ((code, kind) in expected) assertEquals(code, kind, ServerErrorKind.fromResCode(code))
         assertEquals(ServerErrorKind.UNKNOWN, ServerErrorKind.fromResCode(null))

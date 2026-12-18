@@ -1,0 +1,13 @@
+{
+  "retCode": "S",
+  "resCode": "0000",
+  "resMsg": {
+    "gpsDetail": {
+      "coord": { "lat": 0, "lon": 0, "alt": 0, "type": 0 },
+      "head": 0,
+      "speed": { "value": 0, "unit": 0 },
+      "time": "20200715103000"
+    }
+  },
+  "msgId": "00000000-0000-0000-0000-000000000099"
+}

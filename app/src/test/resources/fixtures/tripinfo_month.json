@@ -1,0 +1,18 @@
+{
+  "retCode": "S",
+  "resCode": "0000",
+  "resMsg": {
+    "tripPeriodType": 0,
+    "monthTripDayCnt": 2,
+    "tripDrvTime": 120,
+    "tripIdleTime": 10,
+    "tripDist": 85,
+    "tripAvgSpeed": 42.5,
+    "tripMaxSpeed": 120,
+    "tripDayList": [
+      { "tripDayInMonth": "20200105", "tripCntDay": 2 },
+      { "tripDayInMonth": "20200112", "tripCntDay": 1 }
+    ]
+  },
+  "msgId": "00000000-0000-0000-0000-000000000099"
+}

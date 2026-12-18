@@ -1,0 +1,32 @@
+{
+  "retCode": "S",
+  "resCode": "0000",
+  "resMsg": {
+    "drivingInfo": [
+      { "drivingPeriod": 0, "totalPwrCsp": 4500, "regenPwr": 700, "calculativeodo": 300 }
+    ],
+    "drivingInfoDetail": [
+      {
+        "drivingDate": "20200101",
+        "totalPwrCsp": 1500,
+        "motorPwrCsp": 1200,
+        "climatePwrCsp": 150,
+        "eDPwrCsp": 100,
+        "batteryMgPwrCsp": 50,
+        "regenPwr": 250,
+        "calculativeOdo": 100
+      },
+      {
+        "drivingDate": "20200102",
+        "totalPwrCsp": 3000,
+        "motorPwrCsp": 2500,
+        "climatePwrCsp": 300,
+        "eDPwrCsp": 150,
+        "batteryMgPwrCsp": 50,
+        "regenPwr": 450,
+        "calculativeOdo": 200
+      }
+    ]
+  },
+  "msgId": "00000000-0000-0000-0000-000000000099"
+}

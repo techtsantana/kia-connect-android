@@ -54,6 +54,19 @@ internal class KiaMockServers : Closeable {
             json(200, """{"accessToken": "token-de-prueba-ccs-${ccsCounter.incrementAndGet()}", "expiresTime": 3600}""")
         }
         on("cci", TOKEN_REFRESH) { json(200, Fixtures.read("cci_refresh_response_partial.json")) }
+        // Lecturas de ccapi (#7), para el vehículo sintético VEHICLE_ID.
+        on("ccapi", VEHICLES) { json(200, Fixtures.read("vehicles.json")) }
+        on("ccapi", vehiclePath("ccs2/carstatus/latest")) { json(200, Fixtures.read("carstatus_latest_hev.json")) }
+        on("ccapi", vehiclePath("ccs2/carstatus")) { json(200, Fixtures.read("ccs2_wake_ack.json")) }
+        on("ccapi", vehiclePath("location/park")) { json(200, Fixtures.read("location_park.json")) }
+        on("ccapi", vehiclePath("tripinfo")) { request ->
+            val day = request.body?.utf8().orEmpty().contains("\"tripPeriodType\":1")
+            json(200, Fixtures.read(if (day) "tripinfo_day.json" else "tripinfo_month.json"))
+        }
+        on("ccapi", vehiclePath("drvhistory")) { request ->
+            val allTime = request.body?.utf8().orEmpty().contains("\"periodTarget\":1")
+            json(200, Fixtures.read(if (allTime) "drvhistory_alltime.json" else "drvhistory_30d.json"))
+        }
 
         listOf("idp" to idp, "cci" to cci, "ccapi" to ccapi).forEach { (name, server) ->
             server.dispatcher = object : Dispatcher() {
@@ -95,6 +108,11 @@ internal class KiaMockServers : Closeable {
         const val TOKEN_EXCHANGE = "/auth/v1/token-exchange"
         const val TOKEN_REFRESH = "/auth/v2/token-refresh"
         const val CODE = "codigo-de-prueba"
+        const val VEHICLES = "/api/v1/spa/vehicles"
+        const val VEHICLE_ID = "00000000-0000-0000-0000-000000000001"
+
+        /** Ruta de lectura de [VEHICLE_ID]: `/api/v1/spa/vehicles/<id>/<suffix>`. */
+        fun vehiclePath(suffix: String): String = "$VEHICLES/$VEHICLE_ID/$suffix"
 
         fun json(code: Int, body: String): MockResponse =
             MockResponse.Builder().code(code).addHeader("Content-Type", "application/json").body(body).build()
