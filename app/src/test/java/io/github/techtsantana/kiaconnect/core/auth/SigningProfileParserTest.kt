@@ -120,8 +120,10 @@ class SigningProfileParserTest {
 
     @Test
     fun notJsonAndNotObject() {
-        assertEquals(ProfileParseResult.Invalid(ProfileInvalidReason.NOT_JSON, null), SigningProfileParser.parse("x"))
+        assertEquals(ProfileParseResult.Invalid(ProfileInvalidReason.NOT_JSON, null), SigningProfileParser.parse("{"))
         assertEquals(ProfileParseResult.Invalid(ProfileInvalidReason.NOT_AN_OBJECT, null), SigningProfileParser.parse("[]"))
+        // El lector de árbol de kotlinx acepta literales sin comillas: «x» es un primitivo, no un error de JSON.
+        assertEquals(ProfileParseResult.Invalid(ProfileInvalidReason.NOT_AN_OBJECT, null), SigningProfileParser.parse("x"))
     }
 
     @Test

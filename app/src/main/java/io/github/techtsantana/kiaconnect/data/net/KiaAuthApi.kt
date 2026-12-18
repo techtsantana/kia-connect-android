@@ -120,7 +120,8 @@ class KiaAuthApi(
             hops++
             url = next
         }
-        val authorize = last ?: return fail(AuthError.Unexpected(AuthStep.AUTHORIZE, null, null))
+        // El bucle solo sale tras asignar `last`: el compilador lo sabe y no hace falta comprobar null.
+        val authorize: Sent.Received = last
         if (blockedRedirect ||
             BLOCKED_BODY_MARK in authorize.body.lowercase() ||
             BLOCKED_URL_MARK in authorize.url.toString()
