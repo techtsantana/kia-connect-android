@@ -9,9 +9,10 @@ title = "kia-connect-android"
 useDefault = true
 
 [[rules]]
+# S10: admite una anotación de tipo opcional antes del = (`val x: String = …`, `NOMBRE: str = …`).
 id = "kia-signing-profile-field"
 description = "Valor de un campo secreto del perfil de firma"
-regex = '''(?i)["']?(fingerprint_?(?:secret|piece|suffix)|stamp_?key(?:_?base64)?)["']?\s*[:=]\s*["']([A-Za-z0-9+/=]{8,})["']'''
+regex = '''(?i)["']?(fingerprint_?(?:secret|piece|suffix)|stamp_?key(?:_?base64)?)["']?(?:\s*:\s*[A-Za-z_][\w.<>?]*)?\s*[:=]\s*["']([A-Za-z0-9+/=]{8,})["']'''
 secretGroup = 2
 keywords = ["fingerprint", "stampkey", "stamp_key"]
   [[rules.allowlists]]
@@ -50,7 +51,7 @@ secretGroup = 1
 # Revisión 2 (S5): campos de texto del perfil citados por su nombre.
 id = "kia-signing-profile-text-field"
 description = "Valor de un campo de identidad del perfil de firma"
-regex = '''(?i)["']?(cci_?package_?id|one_?app_?redirect_?uri|(?:cci|idp|ccapi)_?user_?agent|cci_?client_?name|push_?type)["']?\s*[:=]\s*["']([^"'\n]{2,200})["']'''
+regex = '''(?i)["']?(cci_?package_?id|one_?app_?redirect_?uri|(?:cci|idp|ccapi)_?user_?agent|cci_?client_?name|push_?type)["']?(?:\s*:\s*[A-Za-z_][\w.<>?]*)?\s*[:=]\s*["']([^"'\n]{2,200})["']'''
 secretGroup = 2
 keywords = ["packageid", "package_id", "redirecturi", "redirect_uri", "useragent", "user_agent", "clientname", "client_name", "pushtype", "push_type"]
   [[rules.allowlists]]

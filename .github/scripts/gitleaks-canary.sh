@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Canario de las reglas propias de gitleaks (#6, ADR-0002): comprueba que cada regla de <config> detecta una
 # muestra generada aquí con aleatoriedad del runner, que un triplete mixto (un elemento sintético y dos
-# aleatorios) también se detecta, y que un fichero solo con valores sintéticos no produce ningún hallazgo.
+# aleatorios) y las declaraciones con anotación de tipo también se detectan, y que un fichero solo con valores sintéticos no produce ningún hallazgo.
 #
 # Uso:    bash .github/scripts/gitleaks-canary.sh <config>
 # Salida: 0 si todo cuadra; 1 si falla alguna comprobación (una línea "FALLO …" por cada una);
@@ -55,6 +55,9 @@ printf 'val id = "%s"\n' "$(cat /proc/sys/kernel/random/uuid)" > "$tmp/uuid.kt"
 # El nombre del campo se parte aquí para que este script no case con la regla que prueba.
 printf '{\n  "%s": "com.%s.app"\n}\n' "cciPackage""Id" "$(letters 8)" > "$tmp/identidad.json"
 printf 'X = ("TESTpiece001", "%s", "%s")\n' "$(distinct 11)" "$(distinct 10)" > "$tmp/mixto.py"
+# S10: declaraciones con anotación de tipo (Kotlin y Python). Nombres partidos por el mismo motivo que arriba.
+printf 'val %s: String = "https://%s.example/cb"\n' "oneAppRedirect""Uri" "$(letters 8)" > "$tmp/tipado.kt"
+printf '%s: str = "%s"\n' "FINGERPRINT""_SECRET" "$(distinct 11)" > "$tmp/tipado.py"
 
 # Negativo: solo valores sintéticos; no debe dar ningún hallazgo.
 cat > "$tmp/negativo.kt" << 'EOF'
@@ -65,6 +68,9 @@ val cciPackageId = "test.package.eu"
 val oneAppRedirectUri = "https://test.invalid/redirect"
 val idpUserAgent = "TEST-agent/1"
 val pushType = "TEST"
+val cciPackageId: String = "test.package.eu"
+val oneAppRedirectUri: String = "https://test.invalid/redirect"
+FINGERPRINT_SECRET: str = "TESTsecret01"
 val u = "00000000-0000-0000-0000-000000000002"
 val l = listOf("username", "password", "deviceid")
 EOF
@@ -91,6 +97,14 @@ else
   echo "FALLO el triplete mixto (un elemento sintético) no se detecta"
   status=1
 fi
+for expected in "tipado.kt kia-signing-profile-text-field" "tipado.py kia-signing-profile-field"; do
+  if printf '%s\n' "$files_rules" | grep -qx "$expected"; then
+    echo "ok declaración con tipo: ${expected%% *}"
+  else
+    echo "FALLO declaración con tipo sin detectar: ${expected%% *}"
+    status=1
+  fi
+done
 if printf '%s\n' "$files_rules" | grep -q "^negativo.kt "; then
   echo "FALLO hallazgos en el fichero negativo:"
   printf '%s\n' "$files_rules" | grep "^negativo.kt " | awk '{ print "  " $2 }'
