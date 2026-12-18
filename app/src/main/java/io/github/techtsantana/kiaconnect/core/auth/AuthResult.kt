@@ -41,7 +41,7 @@ sealed class AuthError {
 
     data class SigningProfileInvalid(val reason: ProfileInvalidReason, val field: ProfileField?) : AuthError() {
         override val userMessage: String
-            get() = "El perfil de firma no es válido (${field ?: reason})."
+            get() = "El perfil de firma no es válido (${this.field ?: reason})."
     }
 
     /** code ∈ {9035, 9036, 9037}. */
