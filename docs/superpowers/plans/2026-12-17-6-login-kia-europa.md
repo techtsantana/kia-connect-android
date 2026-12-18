@@ -1471,3 +1471,43 @@ la opinión del auditor recogida en cada una.
 | **S9** Dato inexacto en Q-T2 | Corregido: los hosts solo los cita el plan v1 (`:86-87`); AGENTS.md, README y los ADR no citan ninguno | Q-T2 |
 
 **Ficheros**: sin altas ni bajas (los cambios caen en ficheros que ya estaban en la lista).
+
+---
+
+## Desviaciones
+
+Registradas el 2026-12-18 a partir del informe del implementer. Ninguna cambia un criterio de aceptación; en ningún
+caso se tocó un fichero fuera de la lista del plan. Manda el diff.
+
+1. **`core/auth/SignInRedirect.kt` importa `okhttp3.HttpUrl`.** El Contrato fija `classify(location: HttpUrl?)`, y choca
+   con la nota de Impacto «core/auth sin OkHttp». Se mantuvo el Contrato: es el único import de OkHttp en `core/auth`.
+2. **`onAccessRejected(grant)` con un grant que ya no es el vigente** se comporta como `accessGrant()`: devuelve el
+   token actual si sigue válido y lo renueva si caducó; no fuerza una renovación por un token que ya no se usa.
+3. **`SessionManager.logout()` corre en `withContext(NonCancellable)`**, no en el scope propio: sube la época, cancela y
+   espera a los hijos del scope, y borra bajo el `Mutex`. No se puede cancelar a medias y ninguna escritura en vuelo
+   sobrevive.
+4. **`cci_refresh_response_partial.json` incluye `idToken`**, además de `accessToken` y `refreshToken`; los campos que
+   faltan se conservan del `previous`, que es lo que prueba el test.
+5. **El perfil sintético usa agentes de usuario distintos por servicio** (prefijo `TEST`) para que los tests comprueben
+   qué cabecera va a cada host.
+6. **`InMemoryCookieJar`** toma el reloj del sistema, no el `clock` inyectado: `Cookie.parse` de OkHttp calcula
+   `Max-Age` con la hora real. Su test parte de `System.currentTimeMillis()`.
+7. **Valores cambiados para no disparar las reglas nuevas de gitleaks** (se cambió el valor, no la regla): los siete
+   campos del cuerpo de refresh en `KiaAuthApiTest` son una cadena separada por espacios, y en el canario el nombre
+   `cciPackageId` de la muestra positiva se parte en dos literales de shell.
+8. **Ajustes menores:** el comentario de `.gitleaks.toml` describe las exclusiones en línea sin escribir su nombre
+   literal, y el paso «Permisos del APK debug» lee también `uses-permission-sdk-23`.
+9. **`THIRD_PARTY_NOTICES.md`:** columna «Commit» (`125bf82…` en las 4 filas de #3, `e1b02afe…` en las 7 nuevas), texto
+   que cubre `core/api/`, `core/auth/` y `data/net/`, y una frase: los derivados no copian valores de la app oficial.
+10. **`AuthResult.kt`:** el mensaje de `SigningProfileInvalid` usa `this.field`, porque `field` a secas es una palabra
+    clave dentro de un getter. El texto no cambia.
+11. **S10 (pasada de seguridad `impl`):** `kia-signing-profile-field` y `kia-signing-profile-text-field` admiten una
+    anotación de tipo opcional antes del `=` (`val x: String = …`); el canario gana dos muestras con tipo y el negativo
+    tres declaraciones con tipo (commit `fe816c9`).
+12. **Documentación:** el plan y el documenter dejaron `docs/perfil-de-firma.md` además del ADR-0002 (paso 17).
+    S12 de la pasada `impl` queda como pendiente de #8 en `AGENTS.md`: «Cancelar» en la UI no deshace un login en
+    marcha.
+
+**Verificación del implementer:** CI en verde sobre `e0b1487` (run 50281901163; 213 tests, lint, APK release de
+prueba, gitleaks y canario) y sobre `fe816c9` (run 50283529310). Sin ninguna petición a Kia: el login real no está
+probado (prueba en #8).
