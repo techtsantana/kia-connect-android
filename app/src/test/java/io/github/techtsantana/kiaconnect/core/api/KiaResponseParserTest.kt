@@ -335,7 +335,7 @@ class KiaResponseParserTest {
             failureOf(KiaResponseParser.parseAck("""{"retCode":"F","resCode":"7501"}""", 401)),
         )
         assertEquals(ApiError.Http(500), failureOf(KiaResponseParser.parseAck(Fixtures.read("ccs2_wake_ack.json"), 500)))
-        assertEquals(ApiError.Malformed(MalformedReason.NOT_JSON, null), failureOf(KiaResponseParser.parseAck("no")))
+        assertEquals(ApiError.Malformed(MalformedReason.NOT_JSON, null), failureOf(KiaResponseParser.parseAck("no es json")))
         assertEquals(ApiError.Malformed(MalformedReason.UNKNOWN_ENVELOPE, null), failureOf(KiaResponseParser.parseAck("{}")))
     }
 }

@@ -15,7 +15,7 @@ class WiringRulesTest {
     fun budgetIsWired() {
         val root = javaRoot()
 
-        assertEquals(listOf(CORE_AUTH + "RequestGate.kt"), filesContaining(root, "RequestGate" + ".UNLIMITED"))
+        assertEquals(listOf(CORE_AUTH + "RequestGate.kt"), filesContaining(root, "UNLIMITED"))
         assertEquals(listOf(APP_CONTAINER), filesContaining(root, "LimitsStoreFactory" + ".create("))
         assertEquals(listOf(CORE_BUDGET + "ForceRefreshGuard.kt"), filesContaining(root, "PrepaidPermit" + "("))
 
