@@ -84,6 +84,33 @@ class TripStatsMapperTest {
         assertEquals(1, DrivingPeriod.ALL_TIME.periodTarget)
     }
 
+    /** S11: ningún toString imprime horas, distancias, velocidades ni consumos; los contenedores, solo tamaños. */
+    @Test
+    fun toStringHidesDrivingData() {
+        val monthTrips = successOf(KiaResponseParser.parseMonthTrips(Fixtures.read("tripinfo_month.json"), month))
+        val dayTrips = successOf(KiaResponseParser.parseDayTrips(Fixtures.read("tripinfo_day.json"), day))
+        val history = successOf(
+            KiaResponseParser.parseDrivingHistory(Fixtures.read("drvhistory_30d.json"), DrivingPeriod.LAST_30_DAYS),
+        )
+
+        assertEquals("MonthTrips(month=2020-01, days=2, raw=<omitido>)", monthTrips.toString())
+        assertEquals("DayTrips(day=2020-01-05, trips=2, raw=<omitido>)", dayTrips.toString())
+        assertEquals("DrivingHistory(period=LAST_30_DAYS, periods=1, daily=2, raw=<omitido>)", history.toString())
+        val parts: List<Any> = listOfNotNull(monthTrips.summary, dayTrips.summary) + monthTrips.days + dayTrips.trips +
+            history.periods + history.daily
+        assertEquals(9, parts.size)
+        for (part in parts) {
+            val text = part.toString()
+            assertEquals("${part::class.simpleName}(<redactado>)", text)
+        }
+        // Ningún número ni hora de las fixtures en los textos.
+        val texts = listOf(monthTrips, dayTrips, history).joinToString(" ") { it.toString() } +
+            parts.joinToString(" ") { it.toString() }
+        for (value in listOf("120.0", "42.5", "083000", "181500", "4500.0", "1500.0", "20200105")) {
+            assertTrue(value, !texts.contains(value))
+        }
+    }
+
     @Test
     fun weirdTypesNeverThrow() {
         val weirdLeaves: List<JsonElement> = listOf(
