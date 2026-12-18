@@ -287,6 +287,8 @@ class KiaResponseParserTest {
         assertNull(nested.latitude)
         // 10:30 en Europe/Berlin (verano) = 08:30 UTC.
         assertEquals(Instant.parse("2020-07-15T08:30:00Z"), nested.time)
+        // S10: raw es el objeto de ubicación (gpsDetail), no resMsg.
+        assertEquals(setOf("coord", "head", "speed", "time"), nested.raw.keys)
 
         val inline = successOf(
             KiaResponseParser.parseParkLocation("""{"retCode":"S","resMsg":{"coord":{"lat":1.25,"lon":2.5},"time":"x"}}"""),
@@ -300,6 +302,7 @@ class KiaResponseParserTest {
             KiaResponseParser.parseParkLocation("""{"retCode":"S","resMsg":{"gpsDetail":{},"coord":{"lat":1.25,"lon":2.5}}}"""),
         )
         assertEquals(1.25, emptyDetail.latitude!!, 0.0)
+        assertEquals(setOf("gpsDetail", "coord"), emptyDetail.raw.keys)
         // Solo una coordenada: las dos null.
         val half = successOf(KiaResponseParser.parseParkLocation("""{"retCode":"S","resMsg":{"coord":{"lat":1.25}}}"""))
         assertNull(half.latitude)

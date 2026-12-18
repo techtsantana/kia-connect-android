@@ -20,7 +20,10 @@ internal object TripStatsMapper {
     private const val COMPACT_DATE_TIME_LENGTH = 14
     private const val COMPACT_DATE_LENGTH = 8
 
-    /** `resMsg.gpsDetail` (si es un objeto no vacío) o `resMsg`. Lat/lon ausentes o 0/0 → las dos null. */
+    /**
+     * `resMsg.gpsDetail` (si es un objeto no vacío) o `resMsg`. Lat/lon ausentes o 0/0 → las dos null. `raw` es solo ese
+     * objeto de ubicación (S10 de #7), no el `resMsg` entero.
+     */
     fun parkLocation(resMsg: JsonObject): ParkLocation {
         val location = (resMsg["gpsDetail"] as? JsonObject)?.takeIf { it.isNotEmpty() } ?: resMsg
         val lat = JsonPaths.double(JsonPaths.path(location, "coord.lat"))
@@ -30,7 +33,7 @@ internal object TripStatsMapper {
             latitude = if (known) lat else null,
             longitude = if (known) lon else null,
             time = compactLocalTime(JsonPaths.string(location["time"])),
-            raw = resMsg,
+            raw = location,
         )
     }
 
