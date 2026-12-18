@@ -1,0 +1,20 @@
+{
+  "retCode": "S",
+  "resCode": "0000",
+  "resMsg": {
+    "drivingInfo": [
+      {
+        "drivingPeriod": 1,
+        "totalPwrCsp": 123456,
+        "motorPwrCsp": 100000,
+        "climatePwrCsp": 10000,
+        "eDPwrCsp": 5000,
+        "batteryMgPwrCsp": 456,
+        "regenPwr": 20000,
+        "calculativeOdo": 1000
+      }
+    ],
+    "drivingInfoDetail": []
+  },
+  "msgId": "00000000-0000-0000-0000-000000000099"
+}

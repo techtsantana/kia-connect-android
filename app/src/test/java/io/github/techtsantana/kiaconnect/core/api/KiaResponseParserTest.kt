@@ -11,6 +11,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 
 class KiaResponseParserTest {
 
@@ -270,5 +271,71 @@ class KiaResponseParserTest {
         )
 
         assertEquals(ApiError.Malformed(MalformedReason.MISSING_PAYLOAD, null), error)
+    }
+
+    // --- #7: ubicación y sobre del despertar (CA18, CA20) -----------------------------------------------------
+
+    @Test
+    fun parkLocationShapes() {
+        val flat = successOf(KiaResponseParser.parseParkLocation(Fixtures.read("location_park.json"), 200))
+        assertNull(flat.latitude)
+        assertNull(flat.longitude)
+        // 13:00 en Europe/Berlin (invierno) = 12:00 UTC.
+        assertEquals(Instant.parse("2020-01-01T12:00:00Z"), flat.time)
+
+        val nested = successOf(KiaResponseParser.parseParkLocation(Fixtures.read("location_park_gpsdetail.json")))
+        assertNull(nested.latitude)
+        // 10:30 en Europe/Berlin (verano) = 08:30 UTC.
+        assertEquals(Instant.parse("2020-07-15T08:30:00Z"), nested.time)
+
+        val inline = successOf(
+            KiaResponseParser.parseParkLocation("""{"retCode":"S","resMsg":{"coord":{"lat":1.25,"lon":2.5},"time":"x"}}"""),
+        )
+        assertEquals(1.25, inline.latitude!!, 0.0)
+        assertEquals(2.5, inline.longitude!!, 0.0)
+        assertNull(inline.time)
+
+        // gpsDetail vacío: se usa resMsg (como upstream).
+        val emptyDetail = successOf(
+            KiaResponseParser.parseParkLocation("""{"retCode":"S","resMsg":{"gpsDetail":{},"coord":{"lat":1.25,"lon":2.5}}}"""),
+        )
+        assertEquals(1.25, emptyDetail.latitude!!, 0.0)
+        // Solo una coordenada: las dos null.
+        val half = successOf(KiaResponseParser.parseParkLocation("""{"retCode":"S","resMsg":{"coord":{"lat":1.25}}}"""))
+        assertNull(half.latitude)
+        assertNull(half.longitude)
+        assertEquals(
+            ApiError.server(ServerErrorKind.RATE_LIMIT, "F", "BK02", null),
+            failureOf(KiaResponseParser.parseParkLocation(Fixtures.read("error_rate_limit_bk02.json"))),
+        )
+    }
+
+    @Test
+    fun parkLocationToStringRedacts() {
+        val body = """{"retCode":"S","resMsg":{"coord":{"lat":1.25,"lon":2.5},"time":"20200101130000"}}"""
+        val result = KiaResponseParser.parseParkLocation(body)
+
+        for (text in listOf(successOf(result).toString(), result.toString())) {
+            assertFalse(text.contains("1.25"))
+            assertFalse(text.contains("2.5"))
+            assertFalse(text.contains("coord"))
+            assertTrue(text.contains("<redactado>"))
+        }
+    }
+
+    @Test
+    fun ackEnvelope() {
+        assertEquals(Unit, successOf(KiaResponseParser.parseAck(Fixtures.read("ccs2_wake_ack.json"), 200)))
+        assertEquals(
+            ApiError.server(ServerErrorKind.UNKNOWN, "F", "1234", null),
+            failureOf(KiaResponseParser.parseAck("""{"retCode":"F","resCode":"1234","msgId":"x"}""")),
+        )
+        assertEquals(
+            ApiError.server(ServerErrorKind.AUTH, "F", "7501", 401),
+            failureOf(KiaResponseParser.parseAck("""{"retCode":"F","resCode":"7501"}""", 401)),
+        )
+        assertEquals(ApiError.Http(500), failureOf(KiaResponseParser.parseAck(Fixtures.read("ccs2_wake_ack.json"), 500)))
+        assertEquals(ApiError.Malformed(MalformedReason.NOT_JSON, null), failureOf(KiaResponseParser.parseAck("no")))
+        assertEquals(ApiError.Malformed(MalformedReason.UNKNOWN_ENVELOPE, null), failureOf(KiaResponseParser.parseAck("{}")))
     }
 }
