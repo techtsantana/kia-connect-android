@@ -14,6 +14,7 @@
     <string name="notice_password_forget_failed">No se ha podido olvidar la contraseña. Desbloquea el móvil y vuelve a intentarlo.</string>
     <string name="notice_logout_failed">No se ha podido cerrar la sesión. Desbloquea el móvil y vuelve a intentarlo.</string>
     <string name="notice_selection_not_saved">No se ha podido guardar el vehículo elegido: al volver a abrir la app habrá que elegirlo otra vez.</string>
+    <string name="notice_selection_not_forgotten">No se ha podido olvidar el vehículo guardado. Si cierras la app sin elegir otro, volverá a salir este.</string>
 
     <!-- No se puede leer el almacén -->
     <string name="unreadable_title">No se pueden leer los datos guardados</string>

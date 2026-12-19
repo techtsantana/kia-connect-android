@@ -1,8 +1,12 @@
 package io.github.techtsantana.kiaconnect.ui
 
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.techtsantana.kiaconnect.core.auth.ProfileStatus
 import io.github.techtsantana.kiaconnect.core.auth.SessionState
 import io.github.techtsantana.kiaconnect.core.read.SelectedVehicleCodec
+import io.github.techtsantana.kiaconnect.ui.home.VehicleDataViewModel
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,7 +17,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-/** CA2, CA3, CA21 y CA24: AppViewModel con FakeAppGateway. */
+/** CA2, CA3, CA21 y CA24 de #8, y CA20-CA23 de #9: AppViewModel con FakeAppGateway. */
 class AppViewModelTest {
 
     @get:Rule
@@ -142,8 +146,9 @@ class AppViewModelTest {
         assertNull(vm.notice.value)
     }
 
+    /** CA21 de #9 (QT9-1 = a): login, importación y las secciones RAW, LOCATION, TRIPS y STATS de Home. */
     @Test
-    fun secureWindowOnlyOnLoginAndImport() {
+    fun secureWindowByRouteAndSection() {
         val seen = mutableMapOf<String, Boolean>()
         fun record(vm: AppViewModel) {
             val screen = vm.screen.value
@@ -178,7 +183,111 @@ class AppViewModelTest {
 
         assertEquals(9, seen.size)
         assertEquals(5, seen.values.count { it })
+
+        val sections = AppViewModel(
+            FakeAppGateway().apply {
+                sessionState = SessionState.SignedIn
+                selected = SelectedVehicleCodec.minimal(FakeAppGateway.vehicle())
+            },
+        )
+        val secure = setOf(HomeSection.RAW, HomeSection.LOCATION, HomeSection.TRIPS, HomeSection.STATS)
+        for (section in HomeSection.entries) {
+            sections.openSection(section)
+            assertEquals(section, sections.screen.value.section)
+            assertEquals(section.name, section in secure, sections.screen.value.secureWindow)
+        }
+        sections.openSection(HomeSection.OVERVIEW)
+        assertFalse(sections.screen.value.secureWindow)
     }
+
+    /** CA20 de #9: cambiar de sección conserva el dueño de la ruta y su VehicleDataViewModel; fuera de Home, nada. */
+    @Test
+    fun sectionsKeepRouteOwner() {
+        gateway.sessionState = SessionState.SignedIn
+        gateway.selected = SelectedVehicleCodec.minimal(FakeAppGateway.vehicle())
+        val vm = AppViewModel(gateway)
+        val home = vm.screen.value
+        val route = home.route as AppRoute.Home
+        val data = dataIn(home.owner, route)
+        val probe = RouteScopesTest.probeIn(home.owner)
+
+        vm.openSection(HomeSection.STATUS)
+        vm.openSection(HomeSection.RAW)
+
+        val now = vm.screen.value
+        assertEquals(HomeSection.RAW, now.section)
+        assertSame(home.owner, now.owner)
+        assertEquals(home.owner.generation, now.owner.generation)
+        assertSame(data, dataIn(now.owner, route))
+        assertFalse(probe.cleared)
+        assertTrue(now.toString().contains("section=RAW"))
+
+        val list = AppViewModel(FakeAppGateway().apply { sessionState = SessionState.SignedIn })
+        val before = list.screen.value
+        assertEquals(AppRoute.SelectVehicle, before.route)
+        list.openSection(HomeSection.STATUS)
+        assertSame(before, list.screen.value)
+        assertEquals(HomeSection.OVERVIEW, list.screen.value.section)
+    }
+
+    /** CA20 de #9: al salir de Home y volver, la sección es OVERVIEW con un dueño nuevo. */
+    @Test
+    fun leavingHomeResetsSection() {
+        gateway.sessionState = SessionState.SignedIn
+        gateway.selected = SelectedVehicleCodec.minimal(FakeAppGateway.vehicle())
+        val vm = AppViewModel(gateway)
+        vm.openSection(HomeSection.LOCATION)
+        val visit = vm.screen.value
+        val probe = RouteScopesTest.probeIn(visit.owner)
+
+        vm.openProfileImport()
+        assertTrue(probe.cleared)
+        assertEquals(HomeSection.OVERVIEW, vm.screen.value.section)
+        assertTrue(vm.back())
+
+        val again = vm.screen.value
+        assertTrue(again.route is AppRoute.Home)
+        assertEquals(HomeSection.OVERVIEW, again.section)
+        assertFalse(again.secureWindow)
+        assertNotSame(visit.owner, again.owner)
+    }
+
+    /** CA22 de #9. */
+    @Test
+    fun backFromSectionGoesToOverview() {
+        gateway.sessionState = SessionState.SignedIn
+        gateway.selected = SelectedVehicleCodec.minimal(FakeAppGateway.vehicle())
+        val vm = AppViewModel(gateway)
+        val owner = vm.screen.value.owner
+        vm.openSection(HomeSection.TRIPS)
+
+        assertTrue(vm.back())
+        assertEquals(HomeSection.OVERVIEW, vm.screen.value.section)
+        assertFalse(vm.screen.value.secureWindow)
+        assertSame(owner, vm.screen.value.owner)
+        assertFalse(vm.back())
+    }
+
+    /** CA23 de #9 (M1 de #8): si no se puede olvidar la selección, se navega igual y se avisa. */
+    @Test
+    fun changeVehicleWarnsIfNotForgotten() {
+        gateway.sessionState = SessionState.SignedIn
+        gateway.selected = SelectedVehicleCodec.minimal(FakeAppGateway.vehicle())
+        gateway.forgetSelectedResult = false
+        val vm = AppViewModel(gateway)
+
+        vm.changeVehicle()
+
+        assertEquals(AppRoute.SelectVehicle, vm.screen.value.route)
+        assertEquals(AppNotice.SELECTION_NOT_FORGOTTEN, vm.notice.value)
+        assertEquals(0, gateway.count("vehicles"))
+    }
+
+    private fun dataIn(owner: RouteStoreOwner, route: AppRoute.Home): VehicleDataViewModel =
+        ViewModelProvider.create(
+            owner,
+            viewModelFactory { initializer { VehicleDataViewModel(gateway, route.vehicle) } },
+        )[VehicleDataViewModel::class]
 
     @Test
     fun changeVehicleForgetsSelection() {
@@ -191,6 +300,7 @@ class AppViewModelTest {
         assertEquals(1, gateway.count("forgetSelectedVehicle"))
         assertNull(gateway.selected)
         assertEquals(0, gateway.count("vehicles"))
+        assertNull(vm.notice.value)
     }
 
     @Test

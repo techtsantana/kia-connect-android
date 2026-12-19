@@ -123,4 +123,5 @@ private fun noticeText(notice: AppNotice): Int = when (notice) {
     AppNotice.PASSWORD_FORGET_FAILED -> R.string.notice_password_forget_failed
     AppNotice.LOGOUT_FAILED -> R.string.notice_logout_failed
     AppNotice.SELECTION_NOT_SAVED -> R.string.notice_selection_not_saved
+    AppNotice.SELECTION_NOT_FORGOTTEN -> R.string.notice_selection_not_forgotten
 }
