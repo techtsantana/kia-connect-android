@@ -372,12 +372,12 @@ class KiaAuthApiTest {
         assertEquals(1, reported.get())
 
         servers.on("idp", KiaMockServers.CERTS) { MockResponse.Builder().code(429).build() }
-        assertEquals(AuthResult.Failure(AuthError.Unexpected(AuthStep.CERTS, 429, null)), api.signIn(profile, USER, PASSWORD))
+        assertEquals(AuthResult.Failure(AuthError.RateLimited), api.signIn(profile, USER, PASSWORD))
         assertEquals(2, reported.get())
 
         servers.on("cci", KiaMockServers.TOKEN) { KiaMockServers.json(429, "{}") }
         assertEquals(
-            AuthResult.Failure(AuthError.Unexpected(AuthStep.CODE_EXCHANGE, 429, null)),
+            AuthResult.Failure(AuthError.RateLimited),
             api.exchangeCode(profile, DEVICE_ID, AuthCode(KiaMockServers.CODE)),
         )
         assertEquals(3, reported.get())
@@ -387,6 +387,30 @@ class KiaAuthApiTest {
         }
         assertEquals(AuthResult.Failure(AuthError.Blocked), api.signIn(profile, USER, PASSWORD))
         assertEquals(4, reported.get())
+    }
+
+    /** #8: un 429 en cualquier paso da RateLimited, se anota y no se envía la petición siguiente. */
+    @Test
+    fun http429IsRateLimitedInEveryStep() = runBlocking<Unit> {
+        val signInSteps = listOf(
+            KiaMockServers.AUTHORIZE to 1,
+            KiaMockServers.HOP to 2,
+            KiaMockServers.CERTS to 3,
+            KiaMockServers.SIGNIN to 4,
+        )
+        for ((path, sentRequests) in signInSteps) {
+            assertRateLimited(path, sentRequests, "idp", path) { api -> api.signIn(profile, USER, PASSWORD) }
+        }
+        assertRateLimited("register", 1, "ccapi", KiaMockServers.REGISTER) { api -> api.registerDevice(profile) }
+        assertRateLimited("code", 1, "cci", KiaMockServers.TOKEN) { api ->
+            api.exchangeCode(profile, DEVICE_ID, AuthCode(KiaMockServers.CODE))
+        }
+        assertRateLimited("ccs", 1, "cci", KiaMockServers.TOKEN_EXCHANGE) { api ->
+            api.exchangeCcs(profile, DEVICE_ID, cciTokens(exchangeable = ""))
+        }
+        assertRateLimited("refresh", 1, "cci", KiaMockServers.TOKEN_REFRESH) { api ->
+            api.refreshCci(profile, DEVICE_ID, cciTokens(exchangeable = ""))
+        }
     }
 
     @Test
@@ -430,6 +454,35 @@ class KiaAuthApiTest {
     }
 
     // --- Ayudantes ----------------------------------------------------------------------------------------
+
+    /** Servidores nuevos con un 429 en [server] [path]: [call] da RateLimited, una anotación y [sentRequests] peticiones. */
+    private suspend fun assertRateLimited(
+        label: String,
+        sentRequests: Int,
+        server: String,
+        path: String,
+        call: suspend (KiaAuthApi) -> AuthResult<*>,
+    ) {
+        val fresh = KiaMockServers()
+        try {
+            val count = AtomicInteger()
+            val ownGate = object : RequestGate {
+                override suspend fun tryAcquire(): Boolean = true
+
+                override suspend fun reportRateLimited() {
+                    count.incrementAndGet()
+                }
+            }
+            fresh.on(server, path) { MockResponse.Builder().code(429).build() }
+            val freshApi = KiaAuthApi(KiaHttpClientFactory.create(), fresh.endpoints, ownGate, clock = { NOW })
+
+            assertEquals(label, AuthResult.Failure(AuthError.RateLimited), call(freshApi))
+            assertEquals(label, 1, count.get())
+            assertEquals(label, sentRequests, fresh.total())
+        } finally {
+            fresh.close()
+        }
+    }
 
     private fun assertSignatureHeaders(received: KiaMockServers.Received, body: String) {
         val headers = received.request.headers

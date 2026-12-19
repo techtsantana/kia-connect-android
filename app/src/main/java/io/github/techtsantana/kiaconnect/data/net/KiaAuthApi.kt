@@ -51,7 +51,8 @@ import java.time.ZoneId
  * - Cookies solo en authorize, certs y signin, con un [InMemoryCookieJar] nuevo por llamada a [signIn].
  * - Ningún error lleva texto de la respuesta.
  * - #7: un HTTP 429 en cualquier paso, el bloqueo del WAF y un código de límite o de bloqueo en el registro llaman a
- *   `gate.reportRateLimited()` (el presupuesto queda cerrado hasta mañana).
+ *   `gate.reportRateLimited()` (el presupuesto queda cerrado hasta mañana). Desde #8 un 429 da siempre
+ *   `AuthError.RateLimited` y no se envía el paso siguiente.
  */
 class KiaAuthApi(
     private val client: OkHttpClient,
@@ -81,8 +82,6 @@ class KiaAuthApi(
             is Sent.Received -> sent
         }
         if (response.code in SERVER_ERRORS) return fail(AuthError.ServerUnavailable(AuthStep.REGISTER_DEVICE, response.code))
-        // S1 de #7: un 429 ya lo ha anotado send(); sin plan B en SessionManager.
-        if (response.code == HTTP_TOO_MANY_REQUESTS) return fail(AuthError.RateLimited)
         return when (val parsed = KiaResponseParser.parseDeviceRegistration(response.body, response.code)) {
             is ApiResult.Success -> AuthResult.Success(parsed.value)
             is ApiResult.Failure -> when ((parsed.error as? ApiError.Server)?.kind) {
@@ -286,7 +285,11 @@ class KiaAuthApi(
             // La excepción no se guarda: su mensaje puede llevar el host o detalles de la conexión.
             Sent.Failed(AuthError.Network)
         }
-        if (sent is Sent.Received && sent.code == HTTP_TOO_MANY_REQUESTS) gate.reportRateLimited()
+        // #8: un 429 corta cualquier paso (también un salto de authorize) con RateLimited, sin plan B en SessionManager.
+        if (sent is Sent.Received && sent.code == HTTP_TOO_MANY_REQUESTS) {
+            gate.reportRateLimited()
+            return Sent.Failed(AuthError.RateLimited)
+        }
         return sent
     }
 
