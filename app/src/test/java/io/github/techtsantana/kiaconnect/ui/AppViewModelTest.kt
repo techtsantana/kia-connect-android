@@ -1,0 +1,228 @@
+package io.github.techtsantana.kiaconnect.ui
+
+import io.github.techtsantana.kiaconnect.core.auth.ProfileStatus
+import io.github.techtsantana.kiaconnect.core.auth.SessionState
+import io.github.techtsantana.kiaconnect.core.read.SelectedVehicleCodec
+import kotlinx.coroutines.CompletableDeferred
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+/** CA2, CA3, CA21 y CA24: AppViewModel con FakeAppGateway. */
+class AppViewModelTest {
+
+    @get:Rule
+    val main = MainDispatcherRule()
+
+    private val gateway = FakeAppGateway()
+
+    @Test
+    fun routesWithoutNetwork() {
+        val selected = SelectedVehicleCodec.minimal(FakeAppGateway.vehicle())
+        val cases = listOf(
+            Triple(SessionState.Unreadable, ProfileStatus.VALID, null) to AppRoute.Unreadable,
+            Triple(SessionState.SignedOut, ProfileStatus.VALID, null) to AppRoute.Login(LoginReason.SIGN_IN),
+            Triple(SessionState.SignedOut, ProfileStatus.MISSING, null) to AppRoute.ImportProfile(ImportReason.FIRST_RUN),
+            Triple(SessionState.SignedOut, ProfileStatus.INVALID, null) to AppRoute.ImportProfile(ImportReason.INVALID),
+            Triple(SessionState.SignedOut, ProfileStatus.UNREADABLE, null) to AppRoute.Unreadable,
+            Triple(SessionState.SignedIn, ProfileStatus.VALID, selected) to AppRoute.Home(selected),
+            Triple(SessionState.SignedIn, ProfileStatus.VALID, null) to AppRoute.SelectVehicle,
+        )
+        for ((given, expected) in cases) {
+            val fake = FakeAppGateway().apply {
+                sessionState = given.first
+                profile = given.second
+                this.selected = given.third
+            }
+
+            val vm = AppViewModel(fake)
+            vm.refresh()
+
+            assertEquals(given.toString(), expected, vm.screen.value.route)
+            assertEquals(0, fake.count("vehicles"))
+            assertEquals(0, fake.count("login"))
+        }
+    }
+
+    @Test
+    fun unreadableOffersLogout() {
+        gateway.sessionState = SessionState.Unreadable
+        val vm = AppViewModel(gateway)
+        assertEquals(AppRoute.Unreadable, vm.screen.value.route)
+
+        vm.logout()
+
+        assertEquals(1, gateway.count("logout"))
+        assertEquals(AppRoute.ImportProfile(ImportReason.FIRST_RUN), vm.screen.value.route)
+        assertNull(vm.notice.value)
+        assertFalse(vm.busy.value)
+    }
+
+    @Test
+    fun logoutFailureStaysUnreadable() {
+        gateway.sessionState = SessionState.Unreadable
+        gateway.logoutResult = false
+        val vm = AppViewModel(gateway)
+
+        vm.logout()
+
+        assertEquals(1, gateway.count("logout"))
+        assertEquals(AppRoute.Unreadable, vm.screen.value.route)
+        assertEquals(AppNotice.LOGOUT_FAILED, vm.notice.value)
+    }
+
+    @Test
+    fun logoutClearsScreenStore() {
+        gateway.sessionState = SessionState.SignedIn
+        val vm = AppViewModel(gateway)
+        val before = vm.screen.value
+        assertEquals(AppRoute.SelectVehicle, before.route)
+        val probe = RouteScopesTest.probeIn(before.owner)
+
+        vm.logout()
+
+        assertTrue(probe.cleared)
+        assertNotSame(before.owner, vm.screen.value.owner)
+        assertEquals(AppRoute.ImportProfile(ImportReason.FIRST_RUN), vm.screen.value.route)
+    }
+
+    @Test
+    fun changeVehicleClearsScreenStore() {
+        gateway.sessionState = SessionState.SignedIn
+        gateway.selected = SelectedVehicleCodec.minimal(FakeAppGateway.vehicle())
+        val vm = AppViewModel(gateway)
+        val home = vm.screen.value
+        assertTrue(home.route is AppRoute.Home)
+        val probe = RouteScopesTest.probeIn(home.owner)
+
+        vm.changeVehicle()
+
+        assertTrue(probe.cleared)
+        assertEquals(AppRoute.SelectVehicle, vm.screen.value.route)
+        assertNotSame(home.owner, vm.screen.value.owner)
+    }
+
+    @Test
+    fun refreshSameRouteKeepsStore() {
+        gateway.sessionState = SessionState.SignedIn
+        val vm = AppViewModel(gateway)
+        val before = vm.screen.value
+        val probe = RouteScopesTest.probeIn(before.owner)
+
+        vm.refresh()
+        vm.onLoggedIn()
+
+        assertSame(before, vm.screen.value)
+        assertSame(probe, RouteScopesTest.probeIn(vm.screen.value.owner))
+        assertFalse(probe.cleared)
+    }
+
+    @Test
+    fun homeHoldsMinimalVehicle() {
+        gateway.sessionState = SessionState.SignedIn
+        val vm = AppViewModel(gateway)
+        val full = FakeAppGateway.vehicle()
+
+        vm.onVehicleChosen(full)
+
+        val route = vm.screen.value.route as AppRoute.Home
+        assertNull(route.vehicle.vin)
+        assertTrue(route.vehicle.raw.isEmpty())
+        assertEquals(full.vehicleId, route.vehicle.vehicleId)
+        assertNull(vm.notice.value)
+
+        vm.onVehicleChosen(full, saved = false)
+        assertEquals(AppNotice.SELECTION_NOT_SAVED, vm.notice.value)
+        vm.dismissNotice()
+        assertNull(vm.notice.value)
+    }
+
+    @Test
+    fun secureWindowOnlyOnLoginAndImport() {
+        val seen = mutableMapOf<String, Boolean>()
+        fun record(vm: AppViewModel) {
+            val screen = vm.screen.value
+            seen[screen.route.toString()] = screen.secureWindow
+            val expected = screen.route is AppRoute.Login || screen.route is AppRoute.ImportProfile
+            assertEquals(screen.route.toString(), expected, screen.secureWindow)
+        }
+
+        val gate = CompletableDeferred<Unit>()
+        val loading = FakeAppGateway().apply { sessionGate = gate }
+        val loadingVm = AppViewModel(loading)
+        assertEquals(AppRoute.Loading, loadingVm.screen.value.route)
+        record(loadingVm)
+        gate.complete(Unit)
+
+        for (profile in ProfileStatus.entries) {
+            record(AppViewModel(FakeAppGateway().apply { this.profile = profile }))
+        }
+        record(AppViewModel(FakeAppGateway().apply { sessionState = SessionState.Unreadable }))
+        record(AppViewModel(FakeAppGateway().apply { sessionState = SessionState.SignedIn }))
+        val home = AppViewModel(
+            FakeAppGateway().apply {
+                sessionState = SessionState.SignedIn
+                selected = SelectedVehicleCodec.minimal(FakeAppGateway.vehicle())
+            },
+        )
+        record(home)
+        home.openProfileImport()
+        record(home)
+        home.onNeedsLogin(LoginReason.NEEDS_PASSWORD)
+        record(home)
+
+        assertEquals(9, seen.size)
+        assertEquals(5, seen.values.count { it })
+    }
+
+    @Test
+    fun changeVehicleForgetsSelection() {
+        gateway.sessionState = SessionState.SignedIn
+        gateway.selected = SelectedVehicleCodec.minimal(FakeAppGateway.vehicle())
+        val vm = AppViewModel(gateway)
+
+        vm.changeVehicle()
+
+        assertEquals(1, gateway.count("forgetSelectedVehicle"))
+        assertNull(gateway.selected)
+        assertEquals(0, gateway.count("vehicles"))
+    }
+
+    @Test
+    fun forgetPasswordNotice() {
+        gateway.sessionState = SessionState.SignedIn
+        val vm = AppViewModel(gateway)
+
+        vm.forgetPassword()
+        assertEquals(AppNotice.PASSWORD_FORGOTTEN, vm.notice.value)
+
+        gateway.forgetPasswordResult = false
+        vm.forgetPassword()
+        assertEquals(AppNotice.PASSWORD_FORGET_FAILED, vm.notice.value)
+        assertEquals(2, gateway.count("forgetPassword"))
+    }
+
+    @Test
+    fun backFromUpdateImport() {
+        gateway.sessionState = SessionState.SignedIn
+        gateway.selected = SelectedVehicleCodec.minimal(FakeAppGateway.vehicle())
+        val vm = AppViewModel(gateway)
+        val home = vm.screen.value.route
+
+        vm.openProfileImport()
+        assertEquals(AppRoute.ImportProfile(ImportReason.UPDATE), vm.screen.value.route)
+        assertTrue(vm.back())
+        assertEquals(home, vm.screen.value.route)
+
+        assertFalse(vm.back())
+
+        val firstRun = AppViewModel(FakeAppGateway())
+        assertEquals(AppRoute.ImportProfile(ImportReason.FIRST_RUN), firstRun.screen.value.route)
+        assertFalse(firstRun.back())
+    }
+}
