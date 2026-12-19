@@ -515,6 +515,137 @@ class SessionManagerTest {
         assertTrue(api.calls.isEmpty())
     }
 
+    // --- #8: M5, caso límite de state(), profileStatus y vehículo elegido (CA5, CA6, CA16) --------------------
+
+    @Test
+    fun unreadableProfileIsStorageUnavailable() = runBlocking<Unit> {
+        withProfile()
+        keys.failing = true
+
+        assertEquals(
+            AuthResult.Failure(AuthError.StorageUnavailable),
+            session.login(USER, PASSWORD, rememberPassword = false),
+        )
+        assertTrue(api.calls.isEmpty())
+        assertTrue(SecureEntry.SIGNING_PROFILE in account.storedEntries()!!)
+    }
+
+    @Test
+    fun tokensWithoutDeviceIdAreUnreadable() = runBlocking<Unit> {
+        loggedIn()
+        assertTrue(store.remove(SecureEntry.DEVICE_ID))
+
+        assertEquals(SessionState.Unreadable, session.state())
+        assertEquals(AuthResult.Failure(AuthError.StorageUnavailable), session.accessGrant())
+        assertTrue(api.calls.isEmpty())
+    }
+
+    @Test
+    fun profileStatusCases() = runBlocking<Unit> {
+        assertEquals(ProfileStatus.MISSING, session.profileStatus())
+
+        assertTrue(account.saveSigningProfile("{}"))
+        assertEquals(ProfileStatus.INVALID, session.profileStatus())
+
+        withProfile()
+        assertEquals(ProfileStatus.VALID, session.profileStatus())
+
+        keys.failing = true
+        assertEquals(ProfileStatus.UNREADABLE, session.profileStatus())
+        assertTrue(api.calls.isEmpty())
+    }
+
+    @Test
+    fun selectedVehicleRoundTripAndLogout() = runBlocking<Unit> {
+        loggedIn()
+        assertEquals(null, session.selectedVehicle())
+
+        assertTrue(session.saveSelectedVehicle(SELECTION) is AuthResult.Success)
+        assertEquals(SELECTION, session.selectedVehicle())
+        assertTrue(api.calls.isEmpty())
+
+        assertTrue(session.forgetSelectedVehicle())
+        assertEquals(null, session.selectedVehicle())
+
+        assertTrue(session.saveSelectedVehicle(SELECTION) is AuthResult.Success)
+        assertTrue(session.logout())
+        assertEquals(null, session.selectedVehicle())
+        assertEquals(emptySet<SecureEntry>(), account.storedEntries())
+    }
+
+    @Test
+    fun selectionDuringLogoutIsNotKept() = runBlocking<Unit> {
+        loggedIn()
+        expire()
+        val gate = CompletableDeferred<Unit>()
+        api.refreshGate = gate
+        api.refreshNonCancellable = true
+
+        val running = async(Dispatchers.Default) { session.accessGrant() }
+        withTimeout(TIMEOUT) { api.refreshStarted.await() }
+        val logout = async(Dispatchers.Default) { session.logout() }
+        withTimeout(TIMEOUT) { while (api.refreshJob?.isCancelled != true) delay(5) }
+        val save = async(Dispatchers.Default) { session.saveSelectedVehicle(SELECTION) }
+        delay(50)
+        gate.complete(Unit)
+
+        assertEquals(AuthResult.Failure(AuthError.Cancelled), withTimeout(TIMEOUT) { save.await() })
+        withTimeout(TIMEOUT) { running.await() }
+        assertTrue(withTimeout(TIMEOUT) { logout.await() })
+        assertEquals(null, session.selectedVehicle())
+        assertEquals(emptySet<SecureEntry>(), account.storedEntries())
+    }
+
+    @Test
+    fun loginWithOtherUserForgetsSelectedVehicle() = runBlocking<Unit> {
+        loggedIn()
+        assertTrue(session.saveSelectedVehicle(SELECTION) is AuthResult.Success)
+
+        assertTrue(session.login(OTHER_USER, PASSWORD, rememberPassword = false) is AuthResult.Success)
+
+        assertEquals(null, session.selectedVehicle())
+        assertFalse(SecureEntry.SELECTED_VEHICLE in account.storedEntries()!!)
+        assertEquals(OTHER_USER, account.username())
+    }
+
+    @Test
+    fun loginWithSameUserKeepsSelection() = runBlocking<Unit> {
+        loggedIn()
+        assertTrue(session.saveSelectedVehicle(SELECTION) is AuthResult.Success)
+
+        assertTrue(session.login(USER, PASSWORD, rememberPassword = false) is AuthResult.Success)
+
+        assertEquals(SELECTION, session.selectedVehicle())
+    }
+
+    @Test
+    fun reloginSameUserKeepsSelection() = runBlocking<Unit> {
+        loggedIn(remember = true)
+        assertTrue(session.saveSelectedVehicle(SELECTION) is AuthResult.Success)
+        expire()
+        api.refreshResult = AuthResult.Failure(AuthError.Unexpected(AuthStep.REFRESH, 400, 9034))
+
+        successOf(session.accessGrant())
+
+        assertEquals(1, api.count("signIn"))
+        assertEquals(SELECTION, session.selectedVehicle())
+    }
+
+    @Test
+    fun failedLoginWithOtherUserKeepsSelection() = runBlocking<Unit> {
+        loggedIn()
+        assertTrue(session.saveSelectedVehicle(SELECTION) is AuthResult.Success)
+        api.signInResult = AuthResult.Failure(AuthError.InvalidCredentials(false))
+
+        assertEquals(
+            AuthResult.Failure(AuthError.InvalidCredentials(false)),
+            session.login(OTHER_USER, PASSWORD, rememberPassword = false),
+        )
+
+        assertEquals(SELECTION, session.selectedVehicle())
+        assertEquals(USER, account.username())
+    }
+
     // --- Ayudantes ----------------------------------------------------------------------------------------
 
     private suspend fun withProfile() {
@@ -539,6 +670,8 @@ class SessionManagerTest {
 
     private companion object {
         const val USER = "usuario-de-prueba"
+        const val OTHER_USER = "otro-usuario-de-prueba"
+        const val SELECTION = "ficha-de-prueba"
         const val PASSWORD = "contraseña-de-prueba"
         const val TIMEOUT = 5_000L
         const val NEW_DEVICE_ID = "00000000-0000-0000-0000-000000000011"
