@@ -76,9 +76,9 @@ class UiRulesTest {
         val text = read(javaRoot(), "$UI/profile/ProfileSources.kt")
         val start = text.indexOf("fun readUri(")
         assertTrue("Falta readUri", start >= 0)
-        val end = text.indexOf("\n}", start)
-        assertTrue("readUri sin cierre", end > start)
-        val body = text.substring(start, end + 2)
+        // Hasta la siguiente declaración del fichero (su KDoc), o el final: `} catch` también empieza en la columna 0.
+        val next = text.indexOf("\n/**", start)
+        val body = text.substring(start, if (next > start) next else text.length)
 
         val line = text.substring(text.lastIndexOf('\n', start) + 1, start)
         assertTrue("readUri es suspend", !line.contains("suspend"))
