@@ -42,8 +42,8 @@ object BoundedTextReader {
         } catch (e: CharacterCodingException) {
             return TextRead.NotText
         }
-        return TextRead.Ok(text.removePrefix(BOM))
+        return TextRead.Ok(if (text.firstOrNull()?.code == BOM) text.substring(1) else text)
     }
 
-    private const val BOM = "﻿"
+    private const val BOM = 0xFEFF
 }
