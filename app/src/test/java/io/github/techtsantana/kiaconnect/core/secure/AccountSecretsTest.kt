@@ -64,6 +64,7 @@ class AccountSecretsTest {
         assertTrue(account.saveSigningProfile(SAMPLE_PROFILE))
         assertNotNull(account.deviceId())
         assertTrue(account.saveSessionTokens(SAMPLE_2))
+        assertTrue(account.saveSelectedVehicle(SAMPLE_1))
         assertEquals(SecureEntry.entries.toSet(), account.storedEntries())
 
         assertTrue(account.logout())

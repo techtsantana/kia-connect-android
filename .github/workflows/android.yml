@@ -67,6 +67,29 @@ jobs:
             esac
           done
 
+      # Lista los componentes del manifiesto fusionado (#8, S4): las librerías pueden añadir actividades, servicios,
+      # receptores o proveedores que el manifiesto fuente no muestra. Imprime los nombres de clase (no son secretos);
+      # solo falla si no puede leer el manifiesto.
+      - name: Componentes del manifiesto del APK debug
+        env:
+          BUILD_TOOLS_VERSION: 37.0.0
+        run: |
+          set -euo pipefail
+          aapt2="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/aapt2"
+          [ -x "$aapt2" ] || { echo "::error::No se encuentra aapt2 de Build-tools $BUILD_TOOLS_VERSION"; exit 2; }
+          arbol="$("$aapt2" dump xmltree --file AndroidManifest.xml app/build/outputs/apk/debug/app-debug.apk)"
+          # El dueño de cada atributo "A:" es el último elemento "E:" visto (aapt2 escribe los atributos antes que los hijos).
+          mapfile -t componentes < <(printf '%s\n' "$arbol" | awk '
+            /^ *E: / { elemento = $2; next }
+            /^ *A: / && ($2 ~ /^http:\/\/schemas\.android\.com\/apk\/res\/android:name\(/ || $2 ~ /^android:name=/) {
+              if (elemento == "activity" || elemento == "activity-alias" || elemento == "service" || elemento == "receiver" || elemento == "provider") {
+                if (match($0, /="[^"]*"/)) { print elemento " " substr($0, RSTART + 2, RLENGTH - 3) }
+              }
+            }
+          ' | LC_ALL=C sort)
+          [ "${#componentes[@]}" -gt 0 ] || { echo "::error::No se ha podido leer ningún componente del manifiesto"; exit 1; }
+          printf 'Componente: %s\n' "${componentes[@]}"
+
       # Prueba el mismo camino que release-apk.yml sin secretos: APK release sin firmar, keystore de usar y tirar
       # creado aquí, firma con apksigner y comprobación. No se sube nada. Las pruebas en negativo no escriben en
       # el resumen del run (GITHUB_STEP_SUMMARY vacío).

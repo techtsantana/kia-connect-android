@@ -24,9 +24,15 @@ sealed interface SessionState {
     /** SESSION_TOKENS legible. */
     data object SignedIn : SessionState
 
-    /** Hay blob pero get() da null, o storedEntries() da null → ofrecer «Cerrar sesión». */
+    /**
+     * Hay blob pero get() da null, storedEntries() da null, o hay SESSION_TOKENS sin DEVICE_ID (#8) → ofrecer
+     * «Cerrar sesión».
+     */
     data object Unreadable : SessionState
 }
+
+/** Estado del perfil de firma guardado (#8), sin peticiones. */
+enum class ProfileStatus { MISSING, VALID, INVALID, UNREADABLE }
 
 /**
  * Sesión de Kia Connect Europa: login, renovación del token CCS y cierre de sesión.
@@ -55,8 +61,48 @@ class SessionManager(
     suspend fun state(): SessionState {
         val entries = account.storedEntries() ?: return SessionState.Unreadable
         if (SecureEntry.SESSION_TOKENS !in entries) return SessionState.SignedOut
+        // #8: con tokens y sin DEVICE_ID, accessGrant daría StorageUnavailable; la UI debe ofrecer «Cerrar sesión».
+        if (SecureEntry.DEVICE_ID !in entries) return SessionState.Unreadable
         val tokens = account.sessionTokens()?.let(TokenSetCodec::decode)
         return if (tokens == null) SessionState.Unreadable else SessionState.SignedIn
+    }
+
+    /**
+     * Sin Mutex, como [state]. storedEntries() null → UNREADABLE; sin SIGNING_PROFILE → MISSING; get() null →
+     * UNREADABLE; el parser da Invalid → INVALID; Valid → VALID. No hace peticiones.
+     */
+    suspend fun profileStatus(): ProfileStatus {
+        val entries = account.storedEntries() ?: return ProfileStatus.UNREADABLE
+        if (SecureEntry.SIGNING_PROFILE !in entries) return ProfileStatus.MISSING
+        val json = account.signingProfile() ?: return ProfileStatus.UNREADABLE
+        return when (SigningProfileParser.parse(json)) {
+            is ProfileParseResult.Valid -> ProfileStatus.VALID
+            is ProfileParseResult.Invalid -> ProfileStatus.INVALID
+        }
+    }
+
+    /** SELECTED_VEHICLE en claro (formato de SelectedVehicleCodec), o null si no está o no se puede leer. Sin Mutex. */
+    suspend fun selectedVehicle(): String? = account.selectedVehicle()
+
+    /** Guarda el vehículo elegido bajo el Mutex y con época. Logout en medio → Cancelled; put fallido → StorageUnavailable. */
+    suspend fun saveSelectedVehicle(encoded: String): AuthResult<Unit> = runExclusive { started ->
+        when {
+            isStale(started) -> fail(AuthError.Cancelled)
+            account.saveSelectedVehicle(encoded) -> AuthResult.Success(Unit)
+            else -> fail(AuthError.StorageUnavailable)
+        }
+    }
+
+    /** «Cambiar de vehículo», bajo el Mutex. true si la entrada ya no está. */
+    suspend fun forgetSelectedVehicle(): Boolean {
+        val result = runExclusive { started ->
+            when {
+                isStale(started) -> fail(AuthError.Cancelled)
+                account.forgetSelectedVehicle() -> AuthResult.Success(Unit)
+                else -> fail(AuthError.StorageUnavailable)
+            }
+        }
+        return result is AuthResult.Success
     }
 
     suspend fun login(
@@ -203,6 +249,9 @@ class SessionManager(
 
         if (isStale(started)) return fail(AuthError.Cancelled)
         val tokens = TokenSet(cci, ccs.accessToken, TokenSet.validUntil(clock(), ccs.expiresInSeconds))
+        // S3 de #8: otra cuenta (o un usuario guardado ilegible) no hereda el vehículo elegido. El re-login de renew()
+        // usa el mismo usuario y lo conserva.
+        if (account.username() != username && !account.forgetSelectedVehicle()) return fail(AuthError.StorageUnavailable)
         if (!account.saveLogin(username, usedPassword, rememberPassword)) return fail(AuthError.StorageUnavailable)
         if (!account.saveSessionTokens(TokenSetCodec.encode(tokens))) return fail(AuthError.StorageUnavailable)
         throttle.reset()
@@ -298,7 +347,12 @@ class SessionManager(
     }
 
     private suspend fun loadProfile(): AuthResult<SigningProfile> {
-        val json = account.signingProfile() ?: return fail(AuthError.SigningProfileMissing)
+        val json = account.signingProfile()
+        if (json == null) {
+            // M5 de #6: un perfil guardado que no se puede descifrar no es un perfil que falta.
+            val entries = account.storedEntries() ?: return fail(AuthError.StorageUnavailable)
+            return fail(if (SecureEntry.SIGNING_PROFILE in entries) AuthError.StorageUnavailable else AuthError.SigningProfileMissing)
+        }
         return when (val parsed = SigningProfileParser.parse(json)) {
             is ProfileParseResult.Valid -> AuthResult.Success(parsed.profile)
             is ProfileParseResult.Invalid -> fail(AuthError.SigningProfileInvalid(parsed.reason, parsed.field))

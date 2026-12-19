@@ -49,6 +49,14 @@ class AccountSecrets(private val store: SecureStore) {
 
     suspend fun signingProfile(): String? = store.get(SecureEntry.SIGNING_PROFILE)
 
+    /** Ficha del vehículo elegido (#8, formato de SelectedVehicleCodec), o null. */
+    suspend fun selectedVehicle(): String? = store.get(SecureEntry.SELECTED_VEHICLE)
+
+    suspend fun saveSelectedVehicle(encoded: String): Boolean = store.put(SecureEntry.SELECTED_VEHICLE, encoded)
+
+    /** true si la entrada ya no existe. */
+    suspend fun forgetSelectedVehicle(): Boolean = store.remove(SecureEntry.SELECTED_VEHICLE)
+
     /** «Cerrar sesión»: store.clear(). Borra todo, también el perfil de firma y el deviceId (Q2). */
     suspend fun logout(): Boolean = store.clear()
 }

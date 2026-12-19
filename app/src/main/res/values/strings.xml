@@ -1,5 +1,73 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Lector KC</string>
-    <string name="placeholder">Aún sin conectar. Esta versión no lee datos del coche.</string>
+
+    <!-- Comunes (#8). Sin URL ni hosts (UiRulesTest.noBrowser). -->
+    <string name="loading">Cargando</string>
+    <string name="logout">Cerrar sesión</string>
+    <string name="cancel">Cancelar</string>
+    <string name="retry">Reintentar</string>
+    <string name="back">Volver</string>
+    <string name="logout_confirm_title">¿Cerrar sesión?</string>
+    <string name="logout_confirm_body">Se borran de este móvil el usuario, la contraseña recordada, la sesión, el vehículo elegido y también el perfil de firma: tendrás que importarlo otra vez.</string>
+    <string name="notice_password_forgotten">Contraseña olvidada. La próxima vez que caduque la sesión tendrás que escribirla.</string>
+    <string name="notice_password_forget_failed">No se ha podido olvidar la contraseña. Desbloquea el móvil y vuelve a intentarlo.</string>
+    <string name="notice_logout_failed">No se ha podido cerrar la sesión. Desbloquea el móvil y vuelve a intentarlo.</string>
+    <string name="notice_selection_not_saved">No se ha podido guardar el vehículo elegido: al volver a abrir la app habrá que elegirlo otra vez.</string>
+
+    <!-- No se puede leer el almacén -->
+    <string name="unreadable_title">No se pueden leer los datos guardados</string>
+    <string name="unreadable_body">Los datos de la cuenta están cifrados con una clave del móvil que ahora no se puede usar. Desbloquea el móvil y pulsa «Reintentar». Si sigue pasando, «Cerrar sesión» borra esos datos y empiezas de cero.</string>
+
+    <!-- Importar el perfil de firma -->
+    <string name="import_title">Importar perfil de firma</string>
+    <string name="import_body_first_run">Para iniciar sesión, la app necesita tu perfil de firma (un fichero JSON). Se guarda cifrado en este móvil.</string>
+    <string name="import_body_invalid">El perfil de firma guardado no es válido. Importa uno nuevo.</string>
+    <string name="import_body_update">El perfil nuevo sustituye al guardado. No cambia la sesión.</string>
+    <string name="import_recommend_file">Recomendado: «Abrir fichero…». Después, borra el fichero del móvil y del ordenador.</string>
+    <string name="import_clipboard_warning">Si lo pegas, la app borra el portapapeles, pero el historial del portapapeles del teclado puede guardar una copia que la app no puede borrar.</string>
+    <string name="import_open_file">Abrir fichero…</string>
+    <string name="import_paste">Pegar del portapapeles</string>
+    <string name="import_importing">Importando el perfil…</string>
+    <string name="import_done">Perfil importado</string>
+    <string name="import_continue">Continuar</string>
+    <string name="import_clipboard_cleared">Portapapeles borrado.</string>
+    <string name="import_clipboard_clear_yourself">Esta versión de Android no deja borrar el portapapeles: bórralo tú (copia otro texto) y revisa el historial del teclado.</string>
+
+    <!-- Login -->
+    <string name="login_title">Iniciar sesión en Kia</string>
+    <string name="login_title_password">Vuelve a escribir la contraseña</string>
+    <string name="login_needs_password">La sesión ha caducado.</string>
+    <string name="login_username">Usuario (correo)</string>
+    <string name="login_password">Contraseña</string>
+    <string name="login_remember">Recordar contraseña</string>
+    <string name="login_remember_hint">Si la recuerdas, se guarda cifrada en este móvil y la app puede renovar la sesión sola.</string>
+    <string name="login_submit">Iniciar sesión</string>
+    <string name="login_submitting">Iniciando sesión… Puede tardar hasta un par de minutos.</string>
+    <string name="login_consent">Kia pide aceptar sus condiciones: entra una vez en su web o en su app oficial y vuelve a intentarlo.</string>
+    <string name="login_understood">Entendido</string>
+    <string name="login_truncate">Probar con los 20 primeros caracteres</string>
+    <string name="login_import_profile">Importar perfil de firma</string>
+    <string name="login_running_title">El inicio de sesión sigue en marcha</string>
+    <string name="login_running_body">Aunque salgas de esta pantalla, el inicio de sesión continúa y puede guardar la sesión. Solo «Cerrar sesión» lo deshace, y borra también el perfil de firma.</string>
+    <string name="login_keep_waiting">Seguir esperando</string>
+
+    <!-- Vehículos -->
+    <string name="vehicles_title">Elige tu vehículo</string>
+    <string name="vehicles_loading">Cargando la lista de vehículos…</string>
+    <string name="vehicles_empty">Esta cuenta no tiene vehículos.</string>
+    <string name="vehicles_no_name">Vehículo sin nombre</string>
+    <string name="vehicles_vin">VIN %1$s</string>
+    <string name="vehicles_login">Iniciar sesión</string>
+    <string name="engine_ice">Gasolina o diésel</string>
+    <string name="engine_hev">Híbrido</string>
+    <string name="engine_phev">Híbrido enchufable</string>
+    <string name="engine_ev">Eléctrico</string>
+    <string name="engine_unknown">Motor desconocido</string>
+
+    <!-- Inicio provisional -->
+    <string name="home_no_data">Todavía no se leen datos del coche.</string>
+    <string name="home_change_vehicle">Cambiar de vehículo</string>
+    <string name="home_update_profile">Actualizar perfil de firma</string>
+    <string name="home_forget_password">Olvidar contraseña</string>
 </resources>

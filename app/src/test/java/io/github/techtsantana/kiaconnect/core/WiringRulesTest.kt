@@ -6,7 +6,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * CA31-CA32 de #7: el presupuesto está cableado y no hay trabajo en segundo plano. Lee `src/main` con la propiedad de
+ * CA31-CA32 de #7: el presupuesto está cableado y no hay trabajo en segundo plano; CA9 de #8: la sesión no se expone. Lee `src/main` con la propiedad de
  * sistema `kia.mainDir`. Los mensajes dan rutas y patrones, nunca contenido.
  */
 class WiringRulesTest {
@@ -28,6 +28,27 @@ class WiringRulesTest {
             assertTrue("$api no recibe budget", "budget" in args)
         }
         assertTrue("SessionManager sin LoginThrottle", Regex("""LoginThrottle\(limitsStore""").containsMatchIn(container))
+    }
+
+    /** CA9 de #8 (S7 de #7): la sesión no sale de AppContainer y la UI no nombra el núcleo de la sesión ni el almacén. */
+    @Test
+    fun sessionIsNotExposed() {
+        val root = javaRoot()
+        val container = File(root, APP_CONTAINER).readText(Charsets.UTF_8)
+
+        assertTrue("AppContainer sin private val session", container.contains("private val session"))
+        assertTrue("AppContainer expone val session", !Regex("""(?m)^\s*val session\b""").containsMatchIn(container))
+        assertEquals(listOf(APP_CONTAINER), filesContaining(root, "session" + ".logout("))
+
+        val ui = File(root, PACKAGE + "ui")
+        assertTrue("No existe ui/", ui.isDirectory)
+        // Nunca tres nombres alfanuméricos seguidos: la regla kia-fingerprint-triplet de gitleaks los marcaría.
+        val forbidden = listOf("SessionManager", "AccountSecrets") + listOf("SecureStore", "AppContainer")
+        val hits = ui.walkTopDown().filter { it.isFile && it.extension in setOf("kt", "java") }.flatMap { file ->
+            val text = file.readText(Charsets.UTF_8)
+            forbidden.filter { text.contains(it) }.map { "${file.relativeTo(root).invariantSeparatorsPath}: $it" }
+        }.toList()
+        assertEquals(emptyList<String>(), hits)
     }
 
     @Test

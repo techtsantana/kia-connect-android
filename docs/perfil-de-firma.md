@@ -1,6 +1,6 @@
 # Perfil de firma de Kia
 
-Actualizado: 2026-12-18
+Actualizado: 2026-12-19
 
 El login en Kia Connect Europa ([ADR-0002](adr/0002-region-y-secretos-de-kia.md)) necesita valores que identifican a la
 app oficial de Kia: identificadores de cliente, piezas de la firma HMAC, la clave del Stamp y los agentes de usuario.
@@ -8,8 +8,19 @@ app oficial de Kia: identificadores de cliente, piezas de la firma HMAC, la clav
 cifrado (`SecureEntry.SIGNING_PROFILE`). Este documento describe solo la **forma**; no contiene ningún valor y los
 valores no deben pegarse en issues, PR ni documentos.
 
-Quién lo valida: `SigningProfileParser.parse` (`core/auth/SigningProfile.kt`). La pantalla de importación es de #8; hasta
-entonces la entrada es `SessionManager.importSigningProfile(json)`, que valida y guarda bajo el `Mutex` de la sesión.
+Quién lo valida: `SigningProfileParser.parse` (`core/auth/SigningProfile.kt`). La pantalla de importación (`ui/profile/`, #8) llama a
+`SessionManager.importSigningProfile(json)` a través de `AppGateway`; esa función valida y guarda bajo el `Mutex` de la
+sesión.
+
+## Cómo se importa en la app
+
+- **«Abrir fichero…» (vía recomendada)**: selector de documentos del sistema. Después, borra el fichero del móvil y del
+  ordenador. El fichero nunca debe estar en el repo, en un worktree ni en el scratchpad de una sesión de agentes.
+- **«Pegar del portapapeles»**: la app lee el portapapeles solo al pulsar el botón y lo borra después (con
+  `clearPrimaryClip()` en Android 9 o superior; en Android 8 la pantalla te pide que lo borres). **No borra el historial
+  del portapapeles del teclado**, que puede conservar el perfil: por eso se recomienda el fichero. No verificado en
+  dispositivo.
+- Un texto de más de 8192 caracteres se rechaza sin procesarlo, tanto desde el fichero como desde el portapapeles.
 
 ## Formato v1
 
