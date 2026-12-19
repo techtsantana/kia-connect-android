@@ -1,0 +1,136 @@
+package io.github.techtsantana.kiaconnect.ui
+
+import io.github.techtsantana.kiaconnect.core.api.EngineType
+import io.github.techtsantana.kiaconnect.core.api.Vehicle
+import io.github.techtsantana.kiaconnect.core.auth.AuthError
+import io.github.techtsantana.kiaconnect.core.auth.AuthResult
+import io.github.techtsantana.kiaconnect.core.auth.ProfileStatus
+import io.github.techtsantana.kiaconnect.core.auth.SessionState
+import io.github.techtsantana.kiaconnect.core.read.ReadResult
+import io.github.techtsantana.kiaconnect.core.read.SelectedVehicleCodec
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import java.util.Collections
+
+/**
+ * [AppGateway] programable para los tests de ViewModel (#8). Anota cada llamada en [calls]. Con [loginGate] o
+ * [vehiclesGate], la llamada espera a que el test los complete; [logout] completa [loginGate] con Cancelled, como hace
+ * la sesión real con un login en marcha. Solo existe bajo `src/test`.
+ */
+class FakeAppGateway : AppGateway {
+
+    val calls: MutableList<String> = Collections.synchronizedList(mutableListOf())
+
+    var sessionState: SessionState = SessionState.SignedOut
+    var profile: ProfileStatus = ProfileStatus.MISSING
+    var selected: Vehicle? = null
+
+    var importResult: AuthResult<Unit> = AuthResult.Success(Unit)
+    val imported: MutableList<String> = Collections.synchronizedList(mutableListOf())
+
+    var loginResult: AuthResult<Unit> = AuthResult.Success(Unit)
+    var loginGate: CompletableDeferred<AuthResult<Unit>>? = null
+    var lastRemember: Boolean? = null
+    var lastTruncate: Boolean? = null
+
+    var forgetPasswordResult: Boolean = true
+    var logoutResult: Boolean = true
+
+    var vehiclesResult: ReadResult<List<Vehicle>> = ReadResult.Success(emptyList())
+    var vehiclesGate: CompletableDeferred<ReadResult<List<Vehicle>>>? = null
+
+    var selectResult: Boolean = true
+    var forgetSelectedResult: Boolean = true
+
+    fun count(name: String): Int = synchronized(calls) { calls.count { it == name } }
+
+    /** Si no es null, sessionState() espera a que se complete (para ver la ruta Loading). */
+    var sessionGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun sessionState(): SessionState {
+        calls += "sessionState"
+        sessionGate?.await()
+        return sessionState
+    }
+
+    override suspend fun profileStatus(): ProfileStatus {
+        calls += "profileStatus"
+        return profile
+    }
+
+    override suspend fun importSigningProfile(json: String): AuthResult<Unit> {
+        calls += "importSigningProfile"
+        imported += json
+        return importResult
+    }
+
+    override suspend fun login(
+        username: String,
+        password: String,
+        rememberPassword: Boolean,
+        truncatePasswordTo20: Boolean,
+    ): AuthResult<Unit> {
+        calls += "login"
+        lastRemember = rememberPassword
+        lastTruncate = truncatePasswordTo20
+        return loginGate?.await() ?: loginResult
+    }
+
+    override suspend fun forgetPassword(): Boolean {
+        calls += "forgetPassword"
+        return forgetPasswordResult
+    }
+
+    override suspend fun logout(): Boolean {
+        calls += "logout"
+        loginGate?.complete(AuthResult.Failure(AuthError.Cancelled))
+        if (logoutResult) {
+            sessionState = SessionState.SignedOut
+            profile = ProfileStatus.MISSING
+            selected = null
+        }
+        return logoutResult
+    }
+
+    override suspend fun vehicles(): ReadResult<List<Vehicle>> {
+        calls += "vehicles"
+        return vehiclesGate?.await() ?: vehiclesResult
+    }
+
+    override suspend fun selectedVehicle(): Vehicle? {
+        calls += "selectedVehicle"
+        return selected
+    }
+
+    override suspend fun selectVehicle(vehicle: Vehicle): Boolean {
+        calls += "selectVehicle"
+        if (selectResult) selected = SelectedVehicleCodec.minimal(vehicle)
+        return selectResult
+    }
+
+    override suspend fun forgetSelectedVehicle(): Boolean {
+        calls += "forgetSelectedVehicle"
+        if (forgetSelectedResult) selected = null
+        return forgetSelectedResult
+    }
+
+    companion object {
+        const val VEHICLE_ID = "00000000-0000-0000-0000-000000000001"
+        const val VIN = "TESTVIN0000001234"
+
+        /** Vehículo sintético completo, con VIN y raw (como sale de la lista). */
+        fun vehicle(id: String = VEHICLE_ID, nickname: String? = "Coche de prueba"): Vehicle = Vehicle(
+            vehicleId = id,
+            nickname = nickname,
+            vehicleName = "Modelo de prueba",
+            vin = VIN,
+            typeCode = "HV",
+            engineType = EngineType.HEV,
+            year = "2024",
+            registrationDate = "20240101",
+            ccs2ProtocolSupport = 1,
+            raw = JsonObject(mapOf("vin" to JsonPrimitive(VIN))),
+        )
+    }
+}
