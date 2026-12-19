@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Lector KC</string>
-    <string name="placeholder">Aún sin conectar. Esta versión no lee datos del coche.</string>
 
     <!-- Comunes (#8). Sin URL ni hosts (UiRulesTest.noBrowser). -->
     <string name="loading">Cargando</string>
