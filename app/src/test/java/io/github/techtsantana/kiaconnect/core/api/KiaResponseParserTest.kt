@@ -326,6 +326,20 @@ class KiaResponseParserTest {
         }
     }
 
+    /** #8: la hora de aparcamiento tampoco sale en el toString. */
+    @Test
+    fun parkLocationToStringHidesTime() {
+        val time = Instant.parse("2020-01-01T12:00:00Z")
+        val located = ParkLocation(1.25, 2.5, time, JsonObject(emptyMap()))
+        val noTime = ParkLocation(null, null, null, JsonObject(emptyMap()))
+
+        val text = located.toString()
+        assertFalse(text.contains(time.toString()))
+        assertFalse(text.contains("2020"))
+        assertEquals("ParkLocation(position=<redactado>, time=<redactado>, raw=<omitido>)", text)
+        assertEquals("ParkLocation(position=null, time=null, raw=<omitido>)", noTime.toString())
+    }
+
     @Test
     fun ackEnvelope() {
         assertEquals(Unit, successOf(KiaResponseParser.parseAck(Fixtures.read("ccs2_wake_ack.json"), 200)))

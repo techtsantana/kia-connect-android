@@ -7,11 +7,12 @@ import java.time.YearMonth
 
 /**
  * Ubicación de aparcamiento (`location/park`). Coordenadas 0/0 o ausentes → null (como upstream). `toString` no
- * imprime la posición ni [raw].
+ * imprime la posición, la hora (#8) ni [raw].
  */
 data class ParkLocation(val latitude: Double?, val longitude: Double?, val time: Instant?, val raw: JsonObject) {
     override fun toString(): String =
-        "ParkLocation(position=${if (latitude == null) "null" else "<redactado>"}, time=$time, raw=<omitido>)"
+        "ParkLocation(position=${if (latitude == null) "null" else "<redactado>"}, " +
+            "time=${if (time == null) "null" else "<redactado>"}, raw=<omitido>)"
 }
 
 /*
