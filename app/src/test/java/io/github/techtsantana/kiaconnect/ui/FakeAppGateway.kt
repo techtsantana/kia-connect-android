@@ -1,22 +1,34 @@
 package io.github.techtsantana.kiaconnect.ui
 
+import io.github.techtsantana.kiaconnect.core.api.DayTrips
+import io.github.techtsantana.kiaconnect.core.api.DrivingHistory
+import io.github.techtsantana.kiaconnect.core.api.DrivingPeriod
 import io.github.techtsantana.kiaconnect.core.api.EngineType
+import io.github.techtsantana.kiaconnect.core.api.MonthTrips
+import io.github.techtsantana.kiaconnect.core.api.ParkLocation
 import io.github.techtsantana.kiaconnect.core.api.Vehicle
+import io.github.techtsantana.kiaconnect.core.api.VehicleStatus
 import io.github.techtsantana.kiaconnect.core.auth.AuthError
 import io.github.techtsantana.kiaconnect.core.auth.AuthResult
 import io.github.techtsantana.kiaconnect.core.auth.ProfileStatus
 import io.github.techtsantana.kiaconnect.core.auth.SessionState
+import io.github.techtsantana.kiaconnect.core.budget.BudgetStatus
+import io.github.techtsantana.kiaconnect.core.read.ReadError
 import io.github.techtsantana.kiaconnect.core.read.ReadResult
 import io.github.techtsantana.kiaconnect.core.read.SelectedVehicleCodec
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import java.time.LocalDate
+import java.time.YearMonth
 import java.util.Collections
 
 /**
- * [AppGateway] programable para los tests de ViewModel (#8). Anota cada llamada en [calls]. Con [loginGate] o
- * [vehiclesGate], la llamada espera a que el test los complete; [logout] completa [loginGate] con Cancelled, como hace
- * la sesión real con un login en marcha. Solo existe bajo `src/test`.
+ * [AppGateway] programable para los tests de ViewModel (#8). Anota cada llamada en [calls] con el nombre del método.
+ * Con [loginGate], [vehiclesGate], [statusGate] o [forceGate], la llamada espera a que el test los complete; [logout]
+ * completa [loginGate] con Cancelled, como hace la sesión real con un login en marcha. Las lecturas de #9 devuelven
+ * por defecto `ReadError.Network`, para que un test que no programa el resultado no vea datos. Solo existe bajo
+ * `src/test`.
  */
 class FakeAppGateway : AppGateway {
 
@@ -42,6 +54,23 @@ class FakeAppGateway : AppGateway {
 
     var selectResult: Boolean = true
     var forgetSelectedResult: Boolean = true
+
+    var statusResult: ReadResult<VehicleStatus> = ReadResult.Failure(ReadError.Network)
+    var statusGate: CompletableDeferred<ReadResult<VehicleStatus>>? = null
+    var forceResult: ReadResult<VehicleStatus> = ReadResult.Failure(ReadError.Network)
+    var forceGate: CompletableDeferred<ReadResult<VehicleStatus>>? = null
+    var locationResult: ReadResult<ParkLocation> = ReadResult.Failure(ReadError.Network)
+    var monthResult: ReadResult<MonthTrips> = ReadResult.Failure(ReadError.Network)
+    var dayResult: ReadResult<DayTrips> = ReadResult.Failure(ReadError.Network)
+    var historyResult: ReadResult<DrivingHistory> = ReadResult.Failure(ReadError.Network)
+    var budget: BudgetStatus? = null
+    var setLimitResult: Boolean = true
+
+    /** Argumentos de las lecturas con parámetro y de setDailyLimit, en orden. */
+    val months: MutableList<YearMonth> = Collections.synchronizedList(mutableListOf())
+    val days: MutableList<LocalDate> = Collections.synchronizedList(mutableListOf())
+    val periods: MutableList<DrivingPeriod> = Collections.synchronizedList(mutableListOf())
+    val limits: MutableList<Int> = Collections.synchronizedList(mutableListOf())
 
     fun count(name: String): Int = synchronized(calls) { calls.count { it == name } }
 
@@ -119,6 +148,50 @@ class FakeAppGateway : AppGateway {
         forgetSelectedGate?.await()
         if (forgetSelectedResult) selected = null
         return forgetSelectedResult
+    }
+
+    override suspend fun cachedStatus(vehicle: Vehicle): ReadResult<VehicleStatus> {
+        calls += "cachedStatus"
+        return statusGate?.await() ?: statusResult
+    }
+
+    override suspend fun forceRefresh(vehicle: Vehicle): ReadResult<VehicleStatus> {
+        calls += "forceRefresh"
+        return forceGate?.await() ?: forceResult
+    }
+
+    override suspend fun parkLocation(vehicle: Vehicle): ReadResult<ParkLocation> {
+        calls += "parkLocation"
+        return locationResult
+    }
+
+    override suspend fun monthTrips(vehicle: Vehicle, month: YearMonth): ReadResult<MonthTrips> {
+        calls += "monthTrips"
+        months += month
+        return monthResult
+    }
+
+    override suspend fun dayTrips(vehicle: Vehicle, day: LocalDate): ReadResult<DayTrips> {
+        calls += "dayTrips"
+        days += day
+        return dayResult
+    }
+
+    override suspend fun drivingHistory(vehicle: Vehicle, period: DrivingPeriod): ReadResult<DrivingHistory> {
+        calls += "drivingHistory"
+        periods += period
+        return historyResult
+    }
+
+    override suspend fun budgetStatus(): BudgetStatus? {
+        calls += "budgetStatus"
+        return budget
+    }
+
+    override suspend fun setDailyLimit(limit: Int): Boolean {
+        calls += "setDailyLimit"
+        limits += limit
+        return setLimitResult
     }
 
     companion object {
