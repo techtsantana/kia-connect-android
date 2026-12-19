@@ -82,8 +82,13 @@ class FakeAppGateway : AppGateway {
         return forgetPasswordResult
     }
 
+    /** Si no es null, logout() y forgetSelectedVehicle() esperan a que se completen (carreras de S-i1). */
+    var logoutGate: CompletableDeferred<Unit>? = null
+    var forgetSelectedGate: CompletableDeferred<Unit>? = null
+
     override suspend fun logout(): Boolean {
         calls += "logout"
+        logoutGate?.await()
         loginGate?.complete(AuthResult.Failure(AuthError.Cancelled))
         if (logoutResult) {
             sessionState = SessionState.SignedOut
@@ -111,6 +116,7 @@ class FakeAppGateway : AppGateway {
 
     override suspend fun forgetSelectedVehicle(): Boolean {
         calls += "forgetSelectedVehicle"
+        forgetSelectedGate?.await()
         if (forgetSelectedResult) selected = null
         return forgetSelectedResult
     }

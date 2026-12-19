@@ -163,7 +163,13 @@ class AppViewModel(private val gateway: AppGateway) : ViewModel() {
             gateway.selectedVehicle()?.let { AppRoute.Home(SelectedVehicleCodec.minimal(it)) } ?: AppRoute.SelectVehicle
     }
 
+    /**
+     * Cambia de ruta. Durante «Cerrar sesión» solo se admiten Loading y Unreadable (S-i1): una operación que termina en
+     * mitad del cierre (por ejemplo «Cambiar de vehículo») no puede abrir otra pantalla ni crear sus ViewModel. La ruta
+     * resuelta tras el cierre llega con `loggingOut` ya en false.
+     */
     private fun go(route: AppRoute) {
+        if (loggingOut && route != AppRoute.Loading && route != AppRoute.Unreadable) return
         if (_screen.value.route == route) return
         _screen.value = screenFor(route)
     }

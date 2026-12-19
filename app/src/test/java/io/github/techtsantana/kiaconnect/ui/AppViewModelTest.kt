@@ -225,4 +225,31 @@ class AppViewModelTest {
         assertEquals(AppRoute.ImportProfile(ImportReason.FIRST_RUN), firstRun.screen.value.route)
         assertFalse(firstRun.back())
     }
+
+    /** S-i1: «Cambiar de vehículo» que termina en mitad de «Cerrar sesión» no abre la lista ni crea su ViewModel. */
+    @Test
+    fun changeVehicleDuringLogoutDoesNotNavigate() {
+        gateway.sessionState = SessionState.SignedIn
+        gateway.selected = SelectedVehicleCodec.minimal(FakeAppGateway.vehicle())
+        val vm = AppViewModel(gateway)
+        val forgetGate = CompletableDeferred<Unit>()
+        val logoutGate = CompletableDeferred<Unit>()
+        gateway.forgetSelectedGate = forgetGate
+        gateway.logoutGate = logoutGate
+
+        vm.changeVehicle()
+        vm.logout()
+        val closing = vm.screen.value
+        assertEquals(AppRoute.Loading, closing.route)
+
+        forgetGate.complete(Unit)
+        assertSame(closing, vm.screen.value)
+        vm.onNeedsLogin(LoginReason.SIGN_IN)
+        vm.openProfileImport()
+        assertSame(closing, vm.screen.value)
+
+        logoutGate.complete(Unit)
+        assertEquals(AppRoute.ImportProfile(ImportReason.FIRST_RUN), vm.screen.value.route)
+        assertEquals(0, gateway.count("vehicles"))
+    }
 }
