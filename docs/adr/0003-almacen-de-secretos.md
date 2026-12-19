@@ -60,3 +60,8 @@ Código en `core/secure/` y `data/secure/` (ver `AGENTS.md`).
   año ni fecha de registro). Es compatible hacia atrás: una versión anterior ignora la clave desconocida y `clear()` la
   borra. Se escribe bajo el `Mutex` de `SessionManager`; se borra con «Cerrar sesión» y al entrar con otro usuario. Los
   datos del coche (estado, ubicación, viajes) siguen sin entrar. `entriesAreTheClosedSet` incluye la entrada nueva.
+- **Confirmado en dispositivo en Q-T1 (2026-12-19, #8):** `AndroidKeystoreKeyProvider`, `SecureStoreFactory` y
+  `DataStoreSecureStore` funcionan en un móvil real. Tras guardar la sesión y el vehículo elegido, cerrar la app desde
+  recientes y reabrirla, la app vuelve al coche **sin indicador de carga** (arrancar no hace peticiones por diseño): el almacén descifró lo
+  guardado. **Sigue sin verificar:** `setUnlockedDeviceRequired` con el móvil bloqueado, el efecto de reinstalar o de
+  restaurar en otro móvil, y el tamaño real del APK con DataStore.

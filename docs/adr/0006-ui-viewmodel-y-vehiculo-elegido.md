@@ -18,7 +18,7 @@ decidir cómo se separa la UI del núcleo, cuánto vive en memoria cada pantalla
 - **Un `ViewModelStore` por visita a cada ruta** (`ui/RouteScopes.kt`, Kotlin puro). Cambiar de ruta o cerrar sesión
   vacía el anterior (`onCleared`, `viewModelScope` cancelado). Girar el móvil conserva el dueño, así que no repite la
   petición. Los ViewModel de pantalla se crean con `viewModel(viewModelStoreOwner = screen.owner, …)`.
-- **`FLAG_SECURE` solo en `Login` e `ImportProfile`.** `Screen.secureWindow` se deriva de la ruta en `AppViewModel` (se
+- **`FLAG_SECURE` solo en `Login` e `ImportProfile`** (ampliado en #9, ver «Enmienda de #9»). `Screen.secureWindow` se deriva de la ruta en `AppViewModel` (se
   prueba en JVM) y un único `SecureWindowEffect` en `KiaConnectRoot` lo aplica con `SideEffect`.
 - **La contraseña, fuera del estado restaurable.** Usuario y contraseña viven en `remember { TextFieldState() }` del
   composable; el ViewModel los recibe en `submit()` y no los guarda. Se limpian al salir. Al girar se pierde lo escrito.
@@ -63,3 +63,12 @@ decidir cómo se separa la UI del núcleo, cuánto vive en memoria cada pantalla
   `IME_FLAG_NO_PERSONALIZED_LEARNING`. Límite conocido.
 - Revisar la decisión de no tener tests de UI si la UI de #9 crece, o si aparece un fallo de composición que solo se vea
   en dispositivo; lo decide el orquestador, que valora si abrir una issue.
+
+## Enmienda de #9 ([ADR-0007](0007-pantallas-de-datos.md))
+- **`FLAG_SECURE` se amplía** (QT9-1 = (a), decide Tomás; cambia la decisión QT8-2): además de `Login` e `ImportProfile`,
+  son seguras las secciones `RAW`, `LOCATION`, `TRIPS` y `STATS` de `Home` (`AppViewModel.SECURE_SECTIONS`). `OVERVIEW`,
+  `STATUS` y `SETTINGS` admiten capturas. Sigue decidiéndolo `AppViewModel` y aplicándolo el único `SecureWindowEffect`.
+- `AppContainer.budget` y `reader`, que esta decisión dejaba públicos para #9, pasan a `private`: la UI los alcanza solo
+  por `AppGateway` (`WiringRulesTest.coreIsNotExposed`).
+- `noBrowser` gana una excepción con nombre, `geo:` en `ui/home/MapsLauncher.kt` (ADR-0007).
+- Sigue sin haber tests de UI de Compose; lo no verificado en dispositivo de #9 está en ADR-0007.
