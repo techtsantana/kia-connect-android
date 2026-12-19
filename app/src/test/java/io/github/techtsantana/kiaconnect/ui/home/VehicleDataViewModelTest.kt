@@ -373,6 +373,26 @@ class VehicleDataViewModelTest {
         assertEquals(ForceState.Idle, vm.force.value)
     }
 
+    /** El mismo día solo se vuelve a pedir si su error ofrece reintentar. */
+    @Test
+    fun dayRetryOnlyWhenOffered() {
+        programAll()
+        gateway.dayResult = ReadResult.Failure(ReadError.Network)
+        val vm = newVm()
+        vm.onSectionOpened(HomeSection.TRIPS)
+        val day = LocalDate.of(2020, 1, 5)
+
+        vm.openDay(day)
+        vm.openDay(day)
+        assertEquals(2, gateway.count("dayTrips"))
+
+        gateway.dayResult = ReadResult.Failure(ReadError.RateLimited(1L))
+        vm.openDay(day)
+        vm.openDay(day)
+        assertEquals(3, gateway.count("dayTrips"))
+        assertEquals(DataAction.NONE, (vm.dayTrips.value as Load.Failed).action)
+    }
+
     /** CA16: tras cada lectura, con éxito o con error, se relee el contador una vez. */
     @Test
     fun budgetRefreshedAfterEachRead() {

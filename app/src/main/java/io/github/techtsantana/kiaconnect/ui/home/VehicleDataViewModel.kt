@@ -168,10 +168,14 @@ class VehicleDataViewModel(
         if (cached != null) _monthTrips.value = cached else loadMonth(month)
     }
 
-    /** Lo leído en la visita se reutiliza. Con una carga en marcha, nada. */
+    /**
+     * Lo leído en la visita se reutiliza. Con una carga en marcha, nada. El mismo día otra vez solo vuelve a pedirse si
+     * su error ofrece reintentar («Reintentar» de la pantalla).
+     */
     fun openDay(day: LocalDate) {
         if (_dayTrips.value == Load.Loading || _monthTrips.value == Load.Loading) return
-        if (day == _selectedDay.value && _dayTrips.value != Load.Idle) return
+        val current = _dayTrips.value
+        if (day == _selectedDay.value && current != Load.Idle && !(current is Load.Failed && canRefresh(current))) return
         _selectedDay.value = day
         val cached = dayCache[day]
         if (cached != null) _dayTrips.value = cached else loadDay(day)

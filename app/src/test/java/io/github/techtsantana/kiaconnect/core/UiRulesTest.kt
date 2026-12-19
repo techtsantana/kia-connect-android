@@ -6,8 +6,8 @@ import org.junit.Test
 import java.io.File
 
 /**
- * CA10 de #8: reglas sobre las fuentes de la UI que un test de ViewModel no ve. Lee `src/main` con la propiedad de
- * sistema `kia.mainDir`. Los mensajes dan rutas y patrones, nunca contenido.
+ * CA10 de #8 y CA24-CA25b de #9: reglas sobre las fuentes de la UI que un test de ViewModel no ve. Lee `src/main` con
+ * la propiedad de sistema `kia.mainDir`. Los mensajes dan rutas y patrones, nunca contenido.
  *
  * Nunca tres nombres alfanuméricos seguidos en una lista literal: la regla kia-fingerprint-triplet de gitleaks los
  * marcaría.
@@ -41,7 +41,7 @@ class UiRulesTest {
         assertEquals(listOf(ROOT), filesContaining(File(root, UI), VIEW_MODEL_CALL).map { "$UI/$it" })
     }
 
-    /** Decisión 3: nada de la UI en estado restaurable; en login y perfil, ni rememberSaveable. */
+    /** Decisión 3 de #8: nada de la UI en estado restaurable; en login, perfil y datos del coche (S4 de #9), ni rememberSaveable. */
     @Test
     fun noSavedSecrets() {
         val ui = File(javaRoot(), UI)
@@ -49,19 +49,21 @@ class UiRulesTest {
         for (pattern in listOf("rememberTextFieldState", "SavedStateHandle")) {
             assertEquals(pattern, emptyList<String>(), filesContaining(ui, pattern))
         }
-        for (dir in listOf("login", "profile")) {
+        for (dir in listOf("login", "profile", "home")) {
+            assertTrue("No existe ui/$dir", File(ui, dir).isDirectory)
             assertEquals("$dir: rememberSaveable", emptyList<String>(), filesContaining(File(ui, dir), "rememberSaveable"))
         }
     }
 
-    /** Los ViewModel, RouteScopes y BoundedTextReader se prueban en JVM: sin `android.*`. */
+    /** Los ViewModel, RouteScopes, BoundedTextReader y los formateadores de #9 se prueban en JVM: sin `android.*`. */
     @Test
     fun viewModelsArePure() {
         val ui = File(javaRoot(), UI)
-        val pure = sources(ui).filter {
-            it.name.endsWith("ViewModel.kt") || it.name == "RouteScopes.kt" || it.name == "BoundedTextReader.kt"
-        }
-        assertTrue("No hay ViewModels en ui/", pure.size >= 5)
+        val named = setOf("RouteScopes.kt", "BoundedTextReader.kt") + setOf("StatusFormat.kt", "TripsFormat.kt") +
+            setOf("BudgetFormat.kt", "ForcePreview.kt") + "GeoUri.kt"
+        val pure = sources(ui).filter { it.name.endsWith("ViewModel.kt") || it.name in named }
+        assertTrue("Faltan ViewModels o formateadores en ui/", pure.size >= 11)
+        assertTrue("Faltan formateadores en ui/", pure.map { it.name }.containsAll(named))
         val hits = pure.filter { Regex("""(?m)^import android\.""").containsMatchIn(it.readText(Charsets.UTF_8)) }
             .map { it.relativeTo(ui).invariantSeparatorsPath }
         assertEquals(emptyList<String>(), hits)
@@ -91,26 +93,29 @@ class UiRulesTest {
         assertEquals("catch en readUri", 2, body.split("catch (").size - 1)
     }
 
-    /** Decisión 6 y S5: ninguna vía de navegador ni de URL, en el código, en el manifiesto ni en `res/`. */
+    /**
+     * Decisión 6 y S5 de #8: ninguna vía de navegador ni de URL, en el código, en el manifiesto ni en `res/`. Única
+     * excepción, con nombre (decisión 7 y S5 de #9): la vista `geo:` de MapsLauncher.kt, con una lista blanca explícita
+     * de pares (fichero, patrón).
+     */
     @Test
     fun noBrowser() {
         val main = mainDir()
         val root = javaRoot()
-        val forbidden = listOf(
-            "LocalUriHandler",
-            "openUri",
-            "CustomTabs",
-            "WebView",
-            "LinkAnnotation",
-            "startActivity(",
-            "parseUri",
-            "coerceToText",
-            "ACTION_VIEW",
-            "takePersistableUriPermission",
-            "Intent.ACTION_",
-        )
+        // Nunca tres nombres alfanuméricos seguidos: la regla kia-fingerprint-triplet de gitleaks los marcaría.
+        val forbidden = listOf("LocalUriHandler", "openUri") + listOf("CustomTabs", "WebView") +
+            listOf("LinkAnnotation", "parseUri") + listOf("coerceToText", "takePersistableUriPermission") +
+            listOf("\"android.intent.action", "PendingIntent") + listOf("sendBroadcast", "startService")
         val hits = forbidden.flatMap { pattern -> filesContaining(root, pattern).map { "$it: $pattern" } }
         assertEquals(emptyList<String>(), hits)
+
+        // `startActivit` es un prefijo: cubre startActivity(, startActivities y startActivityForResult.
+        val allowed = listOf("startActivit", "ACTION_VIEW", "Intent.ACTION_", "Intent(", "Uri.parse(")
+            .associateWith { setOf(MAPS_LAUNCHER) }
+        val outside = allowed.flatMap { (pattern, files) ->
+            (filesContaining(root, pattern) - files).map { "$it: $pattern" }
+        }
+        assertEquals(emptyList<String>(), outside)
 
         val manifest = File(main, "AndroidManifest.xml").readText(Charsets.UTF_8)
         assertTrue("El manifiesto declara <queries>", !manifest.contains("<queries"))
@@ -124,6 +129,67 @@ class UiRulesTest {
         }.toList()
         assertEquals(emptyList<String>(), resHits)
     }
+
+    /**
+     * CA24 de #9 (S5, P2-3): MapsLauncher.kt solo abre una vista `geo:` que construye GeoUri, sin destinatario fijado,
+     * sin extras ni permisos de URI, y la captura no usa la excepción. Solo LocationScreen.kt lo llama, y con
+     * coordenadas: la firma no recibe un `String`.
+     */
+    @Test
+    fun mapsLauncherOnlyGeo() {
+        val root = javaRoot()
+        val text = read(root, MAPS_LAUNCHER)
+
+        assertTrue("$MAPS_LAUNCHER sin GeoUri.of(", text.contains("GeoUri.of("))
+        assertEquals("$MAPS_LAUNCHER: startActivity(", 1, count(text, "startActivity("))
+        assertEquals("$MAPS_LAUNCHER: Intent(", 1, count(text, "Intent("))
+        assertEquals("$MAPS_LAUNCHER: Intent.ACTION_", 1, count(text, "Intent.ACTION_"))
+        assertEquals("$MAPS_LAUNCHER: Intent.ACTION_VIEW", 1, count(text, "Intent.ACTION_VIEW"))
+        assertTrue("$MAPS_LAUNCHER: startActivity sin la vista", text.contains("Intent(Intent.ACTION_VIEW, Uri.parse("))
+        val banned = listOf("http", "www.", "ACTION_SEND") + listOf("createChooser", "putExtra") +
+            listOf("resolveActivity", "setPackage") + listOf("setComponent", "addFlags") + listOf("setFlags", "FLAG_GRANT")
+        for (pattern in banned) assertTrue("$MAPS_LAUNCHER contiene $pattern", !text.contains(pattern))
+
+        assertTrue("$MAPS_LAUNCHER sin catch", text.contains("catch (e: ActivityNotFoundException)"))
+        assertEquals("$MAPS_LAUNCHER: catch", 1, count(text, "catch ("))
+        for (leak in listOf("e.message", "e.toString", "printStackTrace", "throw e", "Log.")) {
+            assertTrue("$MAPS_LAUNCHER usa la excepción: $leak", !text.contains(leak))
+        }
+
+        assertEquals(listOf(LOCATION_SCREEN), filesContaining(root, "openInMaps(") - MAPS_LAUNCHER)
+        val start = text.indexOf("fun openInMaps(")
+        assertTrue("$MAPS_LAUNCHER no define openInMaps", start >= 0)
+        val signature = text.substring(start, text.indexOf(')', start) + 1)
+        assertTrue("openInMaps recibe un String", !signature.contains("String"))
+        assertEquals("$MAPS_LAUNCHER: fun", 1, count(text, "fun "))
+    }
+
+    /**
+     * CA25 de #9 (S3): el JSON de Kia sin redactar no llega a la UI. En `ui/`, la palabra `raw` (también en `run { raw }`,
+     * `with(x) { raw }` o `::raw`) solo aparece en VehicleDataViewModel.kt y en líneas que pasan por RawJsonRedactor;
+     * `RawEntry(` solo se construye allí; y `Json {` solo existe en `core/`.
+     */
+    @Test
+    fun rawOnlyThroughRedactor() {
+        val root = javaRoot()
+        val ui = File(root, UI)
+        val word = Regex("""\braw\b""")
+
+        val files = sources(ui).filter { word.containsMatchIn(it.readText(Charsets.UTF_8)) }
+            .map { it.relativeTo(root).invariantSeparatorsPath }
+        assertEquals(listOf(DATA_VIEW_MODEL), files)
+        val lines = read(root, DATA_VIEW_MODEL).lines().withIndex().filter { word.containsMatchIn(it.value) }
+        assertTrue("$DATA_VIEW_MODEL no usa RawJsonRedactor", lines.isNotEmpty())
+        for ((index, line) in lines) {
+            assertTrue("$DATA_VIEW_MODEL:${index + 1}: raw sin RawJsonRedactor", line.contains("RawJsonRedactor."))
+        }
+
+        assertEquals(listOf(DATA_VIEW_MODEL), filesContaining(ui, "RawEntry(").map { "$UI/$it" })
+        val json = filesContaining(root, "Json {").filterNot { it.startsWith(PACKAGE + "core/") }
+        assertEquals(emptyList<String>(), json)
+    }
+
+    private fun count(text: String, needle: String): Int = text.split(needle).size - 1
 
     /** El texto de cada llamada `[name]…)` con los paréntesis equilibrados. */
     private fun callsOf(text: String, name: String): List<String> {
@@ -178,6 +244,9 @@ class UiRulesTest {
         const val SECURE_EFFECT = "$UI/SecureWindowEffect.kt"
         const val EFFECT_CALL = "SecureWindowEffect("
         const val VIEW_MODEL_CALL = "viewModel("
+        const val MAPS_LAUNCHER = "$UI/home/MapsLauncher.kt"
+        const val LOCATION_SCREEN = "$UI/home/LocationScreen.kt"
+        const val DATA_VIEW_MODEL = "$UI/home/VehicleDataViewModel.kt"
 
         /** Declaraciones de espacio de nombres de Android (`xmlns:android="http://schemas.android.com/…"`). */
         val XMLNS = Regex("""xmlns:[A-Za-z0-9_]+="http://schemas\.android\.com/[^"]*"""")
