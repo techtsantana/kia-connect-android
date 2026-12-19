@@ -67,6 +67,30 @@ class UiRulesTest {
         assertEquals(emptyList<String>(), hits)
     }
 
+    /**
+     * S-i2: `readUri` (no `suspend`) captura `IOException` y `RuntimeException`, sin guardar, imprimir ni relanzar la
+     * excepción: un `ContentProvider` de terceros no puede cerrar la app con una traza que lleve la URI.
+     */
+    @Test
+    fun readUriCatchesProviderFailures() {
+        val text = read(javaRoot(), "$UI/profile/ProfileSources.kt")
+        val start = text.indexOf("fun readUri(")
+        assertTrue("Falta readUri", start >= 0)
+        val end = text.indexOf("\n}", start)
+        assertTrue("readUri sin cierre", end > start)
+        val body = text.substring(start, end + 2)
+
+        val line = text.substring(text.lastIndexOf('\n', start) + 1, start)
+        assertTrue("readUri es suspend", !line.contains("suspend"))
+        for (caught in listOf("catch (e: IOException)", "catch (e: RuntimeException)")) {
+            assertTrue("readUri sin $caught", body.contains(caught))
+        }
+        for (leak in listOf("e.message", "e.toString", "printStackTrace", "throw e", "Log.")) {
+            assertTrue("readUri usa la excepción: $leak", !body.contains(leak))
+        }
+        assertEquals("catch en readUri", 2, body.split("catch (").size - 1)
+    }
+
     /** Decisión 6 y S5: ninguna vía de navegador ni de URL, en el código, en el manifiesto ni en `res/`. */
     @Test
     fun noBrowser() {

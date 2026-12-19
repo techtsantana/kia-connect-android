@@ -13,13 +13,15 @@ private const val MAX_FILE_BYTES = 4 * SigningProfileParser.MAX_CHARS
 
 /**
  * Lee el fichero elegido con «Abrir fichero…» (SAF, sin permiso persistente). No es `suspend`: la pantalla la llama con
- * `Dispatchers.IO`. Solo captura `IOException` y `SecurityException`, sin guardarlas → null (UNREADABLE).
+ * `Dispatchers.IO`. Captura `IOException` y cualquier `RuntimeException` (SecurityException, o lo que lance un
+ * `ContentProvider` de terceros elegido en SAF; S-i2), sin guardarlas ni imprimirlas → null (UNREADABLE). Al no ser
+ * `suspend`, capturar `RuntimeException` aquí no se traga ninguna cancelación de corrutinas.
  */
 internal fun readUri(resolver: ContentResolver, uri: Uri): TextRead? = try {
     resolver.openInputStream(uri)?.use { BoundedTextReader.read(it, MAX_FILE_BYTES) }
 } catch (e: IOException) {
     null
-} catch (e: SecurityException) {
+} catch (e: RuntimeException) {
     null
 }
 
