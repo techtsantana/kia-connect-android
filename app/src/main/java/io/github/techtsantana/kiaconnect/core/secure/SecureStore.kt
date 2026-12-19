@@ -1,9 +1,9 @@
 package io.github.techtsantana.kiaconnect.core.secure
 
 /**
- * Entradas del almacén cifrado. Conjunto CERRADO: los datos del coche (estado, ubicación, viajes)
- * no entran nunca en la v1. `storageKey` es el nombre de la clave en DataStore y forma parte del AAD:
- * cambiarlo hace ilegible lo guardado.
+ * Entradas del almacén cifrado. Conjunto CERRADO: los datos del coche (estado, ubicación, viajes) no entran nunca en
+ * la v1; la ficha del vehículo elegido sí, sin VIN. `storageKey` es el nombre de la clave en DataStore y forma parte
+ * del AAD: cambiarlo hace ilegible lo guardado.
  */
 enum class SecureEntry(val storageKey: String) {
     USERNAME("username"),
@@ -12,6 +12,8 @@ enum class SecureEntry(val storageKey: String) {
     SESSION_TOKENS("session_tokens"),
     DEVICE_ID("device_id"),
     SIGNING_PROFILE("signing_profile"),
+    /** Ficha mínima del vehículo elegido (#8, SelectedVehicleCodec): sin VIN ni `raw`. No es estado del coche. */
+    SELECTED_VEHICLE("selected_vehicle"),
 }
 
 /** Almacén de secretos. Ningún método lanza; los fallos se devuelven como null o false. */
