@@ -1,8 +1,7 @@
 # kia-connect-android
 App Android (Kotlin) de solo lectura para ver todos los datos de un Kia a través de la API de Kia Connect (Europa)
 
-**Estado: esqueleto.** Hoy la app solo muestra una pantalla placeholder («Aún sin conectar»): no hace
-peticiones de red ni guarda datos todavía, y su único permiso es `INTERNET`. Ya existen, sin conectar a la interfaz, el login en Kia Connect Europa con renovación del token ([ADR-0002](docs/adr/0002-region-y-secretos-de-kia.md); necesita un [perfil de firma](docs/perfil-de-firma.md) que importa el usuario y **aún no se ha probado contra Kia**), el código que interpreta las respuestas de la API (lista de vehículos y estado CCS2), probado con fixtures sintéticas, la lectura de estado, ubicación, viajes y estadísticas con un presupuesto local de peticiones al día (100 por defecto, de 50 a 150; [ADR-0005](docs/adr/0005-presupuesto-de-peticiones.md); **aún no se ha probado contra Kia**), y el almacén cifrado para credenciales y tokens (AES-256-GCM, clave en Android Keystore; [ADR-0003](docs/adr/0003-almacen-de-secretos.md)), probado en JVM pero aún no en dispositivo. Proyecto personal, **sin afiliación con Kia**; usa una
+**Estado: primeras pantallas.** La app permite importar el [perfil de firma](docs/perfil-de-firma.md) (desde un fichero o el portapapeles), iniciar sesión, elegir el vehículo y ver una pantalla de inicio provisional que **todavía no muestra datos del coche** (llegan en #9). Nada de esto se ha probado aún contra Kia ni en un dispositivo; su único permiso es `INTERNET`. Arrancar la app no hace peticiones: solo las hacen el login y la lista de vehículos, cuando el usuario actúa ([ADR-0006](docs/adr/0006-ui-viewmodel-y-vehiculo-elegido.md)). Detrás están el login en Kia Connect Europa con renovación del token ([ADR-0002](docs/adr/0002-region-y-secretos-de-kia.md); **aún no se ha probado contra Kia**), el código que interpreta las respuestas de la API (lista de vehículos y estado CCS2), probado con fixtures sintéticas, la lectura de estado, ubicación, viajes y estadísticas con un presupuesto local de peticiones al día (100 por defecto, de 50 a 150; [ADR-0005](docs/adr/0005-presupuesto-de-peticiones.md); **aún no se ha probado contra Kia**), y el almacén cifrado para credenciales y tokens (AES-256-GCM, clave en Android Keystore; [ADR-0003](docs/adr/0003-almacen-de-secretos.md)), probado en JVM pero aún no en dispositivo. Proyecto personal, **sin afiliación con Kia**; usa una
 API no oficial.
 
 ## Compilar y probar
@@ -37,6 +36,13 @@ Para compilar en un equipo propio: JDK 17 y Android SDK con la plataforma `andro
 `targetSdk` 36, `minSdk` 26, es decir Android 8.0 o superior). Detalle de versiones, CI y reglas del
 proyecto en [`AGENTS.md`](AGENTS.md); por qué este stack, en
 [`docs/adr/0001-stack-y-build.md`](docs/adr/0001-stack-y-build.md).
+
+## Primera prueba con la cuenta real
+
+Pendiente (la hace el propietario tras el merge, con el APK release y nunca con el debug). El procedimiento, los
+mensajes de error y qué anotar están en la sección «Primera prueba con la cuenta real (Q-T1)» del
+[plan de #8](docs/superpowers/plans/2026-12-19-8-pantallas-login.md). El perfil de firma se importa con «Abrir fichero…»
+y el fichero no debe estar nunca en el repo.
 
 ## Licencia
 

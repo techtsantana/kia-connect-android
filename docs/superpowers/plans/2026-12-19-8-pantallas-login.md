@@ -2,8 +2,8 @@
 
 Repo: `techtsantana/kia-connect-android` (público). Checkout `~\kia-connect-android`, `main` en `78cbe06` (#6 y #7
 mergeadas). Issue #8: `enhancement`, `en-curso`, `prioridad:media`, «Parte de #1», sin comentarios. Rama propuesta:
-`feat/8-pantallas-login`. Autor: planner. Estado: **revisión 2, pendiente del OK de Tomás**.
-Al terminar, el documenter copia este plan a `docs/superpowers/plans/2026-12-18-8-pantallas-login.md` (como en #6 y #7).
+`feat/8-pantallas-login`. Autor: planner. Estado: **implementado** (revisión 2 del plan, con las desviaciones del final).
+Copia del documenter en `docs/superpowers/plans/2026-12-19-8-pantallas-login.md` (como en #6 y #7).
 
 > **Revisión 2 (2026-12-19).** Incorpora la pasada 🛡plan (`security-feat-8-pantallas-login-plan.md` del scratchpad,
 > CHANGES_REQUESTED: S1 importante, S2-S8 menores) y las decisiones de Tomás sobre QT8-1, QT8-2, QT8-3 y QT8-5.
@@ -1126,3 +1126,50 @@ ofrece esa opción. Ninguno se rechaza por criterio.
 
 **Ficheros**: entran `.github/workflows/android.yml` (paso de S4), `main/ui/RouteScopes.kt` y
 `test/ui/RouteScopesTest.kt`. No sale ninguno.
+
+---
+
+## Desviaciones
+
+Lo que el código hace distinto de este plan (fuente: informe del implementer y diff `78cbe06...feat/8-pantallas-login`).
+Lo anterior se conserva como se aprobó.
+
+1. **`AccountSecretsTest` entra en «Tests modificados»** (autorizado). `logoutClearsEverything` guarda también
+   `SELECTED_VEHICLE` antes de la aserción `storedEntries() == SecureEntry.entries.toSet()`; no se debilita.
+2. **KDoc de `AppGateway`** reescrito sin nombrar el núcleo de la sesión ni `AppContainer` (autorizado), porque
+   `sessionIsNotExposed` prohíbe esas palabras en `ui/`. El plan decía «Lo implementa AppContainer».
+3. **`WiringRulesTest`**: la lista de palabras prohibidas es `listOf(a, b) + listOf(c, d)`, para no disparar
+   `kia-fingerprint-triplet` de gitleaks. Efecto colateral: el borrado de `PlaceholderScreen.kt` quedó en el commit del
+   paso 8 (`e39e87a`), de modo que los commits intermedios 8 a 10 no compilan por separado; el SHA final sí.
+4. **`SecureWindowEffect` usa `SideEffect`**, no `LaunchedEffect(enabled)`: la marca se pone al aplicar la composición,
+   antes de dibujar el primer fotograma seguro. Solo toca la ventana si cambia el estado. Sigue siendo un único efecto.
+5. **Contrato de `AppViewModel` ampliado**: `onVehicleChosen(vehicle, saved: Boolean = true)` (para
+   `SELECTION_NOT_SAVED`) y `dismissNotice()` (para el *snackbar*).
+6. **Mensajes de `SourceProblem`** como constantes de `ProfileImportViewModel` (`MESSAGE_*`), no de `strings.xml`: el
+   ViewModel no usa recursos de Android.
+7. **`SelectedVehicleCodec` más estricto**: quita caracteres de control de los nombres (la ficha no pasa de 1024
+   caracteres) y guarda como `null` un `typeCode` o `ccs2` fuera de forma. Así `minimal(v) == decode(encode(v))`.
+8. **`ProfileImportScreen`**: con `Done` muestra «Perfil importado» y «Continuar», en lugar de navegar en el acto, para
+   que se lea el aviso del portapapeles.
+9. **Ayudantes compartidos** (`ScreenColumn`, `ScreenTitle`, `StatusText`, `BusyIndicator`, `LogoutConfirmDialog`)
+   `internal` en `ui/UnreadableScreen.kt`, porque la lista de ficheros es cerrada.
+10. **`KiaConnectRoot`**: `Scaffold` con *snackbar*; `key(screen.owner.generation)` para que cada visita sea una
+    composición nueva; `BackHandler` activo solo en `ImportProfile(UPDATE)`.
+11. **`VehiclesViewModel`**: los `ReadError` fuera de la tabla (`ForceDenied`, `Unsupported`, `InvalidVehicle`) dan
+    `NONE`; la acción `LOGIN` lleva a `Login(NEEDS_PASSWORD)`.
+12. **Tests y ayudantes extra**: `SelectedVehicleCodecTest.rejectsBadOptionalFields`,
+    `SessionManagerTest.loginWithSameUserKeepsSelection`, `FakeAppGateway.sessionGate`, `logoutGate` y
+    `forgetSelectedGate`.
+13. **Corrección del BOM**: `BoundedTextReader` compara el BOM por código (`0xFEFF`) porque un BOM literal en la fuente
+    daba un error de lint `ByteOrderMark`.
+14. **Pasos agrupados**: los pasos 2 a 4 se verificaron juntos en un run; las cadenas nuevas entraron con el paso 11.
+15. **Correcciones de la pasada `impl` del `security-auditor`** (ambas menores):
+    - S-i1: mientras `loggingOut`, `AppViewModel.go()` solo admite `Loading` y `Unreadable`
+      (`AppViewModelTest.changeVehicleDuringLogoutDoesNotNavigate`).
+    - S-i2: `readUri` captura `IOException` y `RuntimeException` (el plan decía `SecurityException`), sin guardar la
+      excepción; como no se puede probar en JVM, la vigila `UiRulesTest.readUriCatchesProviderFailures`.
+16. **Evidencia**: run verde sobre el SHA del código, https://github.com/techtsantana/kia-connect-android/actions/runs/50479310206
+    (373 tests, 0 fallos; lint 0 errores). Lista de componentes del manifiesto igual antes y después de las
+    dependencias (CA23). `docs/perfil-de-firma.md` y el ADR-0003 se actualizaron como pedía el paso 17.
+17. **Sin verificar** (falta dispositivo o Q-T1): CA18, CA19 y CA20; ver «Interfaz (`ui/`)» en `AGENTS.md`.
+
