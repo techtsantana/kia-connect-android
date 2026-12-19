@@ -1,7 +1,7 @@
 # kia-connect-android
 App Android (Kotlin) de solo lectura para ver todos los datos de un Kia a través de la API de Kia Connect (Europa)
 
-**Estado: primeras pantallas.** La app permite importar el [perfil de firma](docs/perfil-de-firma.md) (desde un fichero o el portapapeles), iniciar sesión, elegir el vehículo y ver una pantalla de inicio provisional que **todavía no muestra datos del coche** (llegan en #9). Nada de esto se ha probado aún contra Kia ni en un dispositivo; su único permiso es `INTERNET`. Arrancar la app no hace peticiones: solo las hacen el login y la lista de vehículos, cuando el usuario actúa ([ADR-0006](docs/adr/0006-ui-viewmodel-y-vehiculo-elegido.md)). Detrás están el login en Kia Connect Europa con renovación del token ([ADR-0002](docs/adr/0002-region-y-secretos-de-kia.md); **aún no se ha probado contra Kia**), el código que interpreta las respuestas de la API (lista de vehículos y estado CCS2), probado con fixtures sintéticas, la lectura de estado, ubicación, viajes y estadísticas con un presupuesto local de peticiones al día (100 por defecto, de 50 a 150; [ADR-0005](docs/adr/0005-presupuesto-de-peticiones.md); **aún no se ha probado contra Kia**), y el almacén cifrado para credenciales y tokens (AES-256-GCM, clave en Android Keystore; [ADR-0003](docs/adr/0003-almacen-de-secretos.md)), probado en JVM pero aún no en dispositivo. Proyecto personal, **sin afiliación con Kia**; usa una
+**Estado: pantallas de datos, sin probar contra Kia.** La app permite importar el [perfil de firma](docs/perfil-de-firma.md) (desde un fichero o el portapapeles), iniciar sesión, elegir el vehículo y, con él elegido, ver el estado, la ubicación (con «Abrir en mapas»), los viajes, las estadísticas, una vista en crudo siempre redactada, «Forzar lectura» y el tope diario de peticiones. Su único permiso es `INTERNET`. Arrancar la app no hace peticiones: solo las hacen el login, la lista de vehículos y cada sección de datos cuando el usuario la abre ([ADR-0006](docs/adr/0006-ui-viewmodel-y-vehiculo-elegido.md), [ADR-0007](docs/adr/0007-pantallas-de-datos.md)). La ubicación, los viajes, las estadísticas y la vista en crudo están protegidas contra capturas de pantalla (pendiente de comprobar en el dispositivo en Q-T9). **Probado en un móvil real (Q-T1, 2026-12-19):** importar el perfil, el login, la lista de vehículos y reabrir la app sin carga. **Sin probar:** ninguna lectura de datos contra Kia ni las pantallas de datos en dispositivo (Q-T9). Detrás están el login en Kia Connect Europa con renovación del token ([ADR-0002](docs/adr/0002-region-y-secretos-de-kia.md); login confirmado en Q-T1, renovación sin probar), el código que interpreta las respuestas de la API (lista de vehículos y estado CCS2), probado con fixtures sintéticas, la lectura de estado, ubicación, viajes y estadísticas con un presupuesto local de peticiones al día (100 por defecto, de 50 a 150; [ADR-0005](docs/adr/0005-presupuesto-de-peticiones.md); las lecturas siguen sin probar contra Kia hasta Q-T9), y el almacén cifrado para credenciales y tokens (AES-256-GCM, clave en Android Keystore; [ADR-0003](docs/adr/0003-almacen-de-secretos.md)), confirmado en dispositivo en Q-T1. Proyecto personal, **sin afiliación con Kia**; usa una
 API no oficial.
 
 ## Compilar y probar
@@ -37,12 +37,14 @@ Para compilar en un equipo propio: JDK 17 y Android SDK con la plataforma `andro
 proyecto en [`AGENTS.md`](AGENTS.md); por qué este stack, en
 [`docs/adr/0001-stack-y-build.md`](docs/adr/0001-stack-y-build.md).
 
-## Primera prueba con la cuenta real
+## Pruebas con la cuenta real
 
-Pendiente (la hace el propietario tras el merge, con el APK release y nunca con el debug). El procedimiento, los
-mensajes de error y qué anotar están en la sección «Primera prueba con la cuenta real (Q-T1)» del
-[plan de #8](docs/superpowers/plans/2026-12-19-8-pantallas-login.md). El perfil de firma se importa con «Abrir fichero…»
-y el fichero no debe estar nunca en el repo.
+- **Q-T1 (login y lista de vehículos): hecha el 2026-12-19 y superada**, con el APK release de `main`. Procedimiento en el
+  [plan de #8](docs/superpowers/plans/2026-12-19-8-pantallas-login.md). El perfil de firma se importa con «Abrir fichero…»
+  y el fichero no debe estar nunca en el repo.
+- **Q-T9 (primera lectura de datos): pendiente.** La hace el propietario tras el merge de #9, con el APK release (nunca el
+  debug) instalado encima del anterior, sin desinstalar. Procedimiento, coste por paso y mensajes de error en la sección
+  «Prueba real de #9 (Q-T9)» del [plan de #9](docs/superpowers/plans/2026-12-19-9-pantallas-datos.md).
 
 ## Licencia
 

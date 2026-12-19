@@ -6,7 +6,8 @@ import org.junit.Test
 import java.io.File
 
 /**
- * CA31-CA32 de #7: el presupuesto está cableado y no hay trabajo en segundo plano; CA9 de #8: la sesión no se expone. Lee `src/main` con la propiedad de
+ * CA31-CA32 de #7: el presupuesto está cableado y no hay trabajo en segundo plano; CA9 de #8: la sesión no se expone;
+ * CA4 de #9: tampoco el presupuesto ni el lector. Lee `src/main` con la propiedad de
  * sistema `kia.mainDir`. Los mensajes dan rutas y patrones, nunca contenido.
  */
 class WiringRulesTest {
@@ -49,6 +50,31 @@ class WiringRulesTest {
             forbidden.filter { text.contains(it) }.map { "${file.relativeTo(root).invariantSeparatorsPath}: $it" }
         }.toList()
         assertEquals(emptyList<String>(), hits)
+    }
+
+    /**
+     * CA4 y CA25b de #9 (S8): el presupuesto y el lector no salen de AppContainer. Toda declaración `val`/`var` de
+     * `budget` o `reader` lleva `private` delante, en la misma línea; ni `fun budget`/`fun reader` ni un `get()` que los
+     * devuelva. La UI los usa solo por AppGateway.
+     */
+    @Test
+    fun coreIsNotExposed() {
+        val container = File(javaRoot(), APP_CONTAINER).readText(Charsets.UTF_8)
+
+        for (name in listOf("budget", "reader")) {
+            val declarations = Regex("""(?m)^(.*)\b(val|var)\s+$name\b""").findAll(container).toList()
+            assertEquals("$APP_CONTAINER: declaraciones de $name", 1, declarations.size)
+            for (declaration in declarations) {
+                val before = declaration.groupValues[1]
+                assertTrue("$APP_CONTAINER: $name sin private", Regex("""\bprivate\s+$""").containsMatchIn(before))
+                assertTrue("$APP_CONTAINER: $name con otra visibilidad", !Regex("""\b(public|internal|protected)\b""").containsMatchIn(before))
+            }
+            assertTrue("$APP_CONTAINER: fun $name", !Regex("""\bfun\s+(`)?$name\b""").containsMatchIn(container))
+            assertTrue(
+                "$APP_CONTAINER: get() que devuelve $name",
+                !Regex("""\bget\(\)\s*(=\s*|\{\s*return\s+)$name\b""").containsMatchIn(container),
+            )
+        }
     }
 
     @Test

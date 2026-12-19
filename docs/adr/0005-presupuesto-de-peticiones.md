@@ -75,3 +75,7 @@ contra Kia es la de #8, así que todo lo que sigue se probó con MockWebServer. 
   es por instalación, no por cuenta (H4). `LimitsStoreFactory` y el fichero real no se probaron en dispositivo.
 - Revisar si Kia publica su cuota, o si el uso real muestra que 100 se queda corto o que bloquear por un `BK03` o un
   429 aislado cierra el día de más.
+- **Q-T1 (2026-12-19, #8):** el login y la lista de vehículos pasaron por el mismo presupuesto en un móvil real y
+  funcionaron, y la reapertura de la app volvió al coche sin carga (arrancar no hace peticiones por diseño). **Sigue sin verificar** la cuota real de Kia, su hora de
+  reinicio, el fichero `request_limits` en dispositivo y todas las hipótesis de lectura (H1-H9): la primera lectura de
+  datos es Q-T9 (#9, [ADR-0007](0007-pantallas-de-datos.md)).

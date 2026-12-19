@@ -14,10 +14,11 @@
     <string name="notice_password_forget_failed">No se ha podido olvidar la contraseña. Desbloquea el móvil y vuelve a intentarlo.</string>
     <string name="notice_logout_failed">No se ha podido cerrar la sesión. Desbloquea el móvil y vuelve a intentarlo.</string>
     <string name="notice_selection_not_saved">No se ha podido guardar el vehículo elegido: al volver a abrir la app habrá que elegirlo otra vez.</string>
+    <string name="notice_selection_not_forgotten">No se ha podido olvidar el vehículo guardado. Si cierras la app sin elegir otro, volverá a salir este.</string>
 
     <!-- No se puede leer el almacén -->
     <string name="unreadable_title">No se pueden leer los datos guardados</string>
-    <string name="unreadable_body">Los datos de la cuenta están cifrados con una clave del móvil que ahora no se puede usar. Desbloquea el móvil y pulsa «Reintentar». Si sigue pasando, «Cerrar sesión» borra esos datos y empiezas de cero.</string>
+    <string name="unreadable_body">No se pueden leer los datos de la cuenta guardados en este móvil. Pasa si el móvil está bloqueado o acaba de reiniciarse, y también si esos datos se han dañado. Desbloquea el móvil y pulsa «Reintentar». Si sigue pasando, «Cerrar sesión» los borra y empiezas de cero: tendrás que importar el perfil de firma e iniciar sesión otra vez.</string>
 
     <!-- Importar el perfil de firma -->
     <string name="import_title">Importar perfil de firma</string>
@@ -65,9 +66,86 @@
     <string name="engine_ev">Eléctrico</string>
     <string name="engine_unknown">Motor desconocido</string>
 
-    <!-- Inicio provisional -->
-    <string name="home_no_data">Todavía no se leen datos del coche.</string>
+    <!-- Resumen del coche (#9). Ninguna sección pide nada hasta que se abre. -->
     <string name="home_change_vehicle">Cambiar de vehículo</string>
     <string name="home_update_profile">Actualizar perfil de firma</string>
     <string name="home_forget_password">Olvidar contraseña</string>
+    <string name="home_status">Estado</string>
+    <string name="home_location">Ubicación</string>
+    <string name="home_trips">Viajes</string>
+    <string name="home_stats">Estadísticas</string>
+    <string name="home_raw">Datos en crudo</string>
+    <string name="home_settings">Ajustes</string>
+    <string name="home_account">Cuenta</string>
+    <string name="home_back_overview">Volver al resumen</string>
+    <string name="home_refresh">Actualizar</string>
+    <string name="home_login">Iniciar sesión</string>
+    <string name="home_budget_loading">Leyendo el contador de peticiones…</string>
+    <string name="home_fetched">Leído por la app: %1$s</string>
+
+    <!-- Estado -->
+    <string name="status_title">Estado del coche</string>
+    <string name="status_loading">Leyendo el estado guardado en el servidor de Kia…</string>
+    <string name="status_no_data">Kia no devuelve el estado de este coche.</string>
+    <string name="status_data_time">Dato del coche: %1$s</string>
+    <string name="status_force">Forzar lectura</string>
+    <string name="status_force_unsupported">Este coche no admite la lectura forzada.</string>
+
+    <!-- Lectura forzada -->
+    <string name="force_title">¿Forzar una lectura?</string>
+    <string name="force_cost">Despierta el coche, gasta batería de 12 V y 2 peticiones, y tarda unos 30 segundos.</string>
+    <string name="force_battery">Batería de 12 V: %1$s</string>
+    <string name="force_quota">Lecturas forzadas hoy: %1$d de 2</string>
+    <string name="force_next">Siguiente lectura forzada permitida: %1$s</string>
+    <string name="force_remaining">Quedan %1$d peticiones hoy</string>
+    <string name="force_budget_unknown">No se puede leer el contador de peticiones.</string>
+    <string name="force_confirm">Forzar</string>
+    <string name="force_running">Despertando el coche… unos 30 segundos. No salgas de la app.</string>
+    <string name="force_failed_title">No se ha podido forzar la lectura</string>
+    <string name="force_close">Cerrar</string>
+
+    <!-- Ubicación -->
+    <string name="location_title">Ubicación de aparcamiento</string>
+    <string name="location_loading">Leyendo la ubicación…</string>
+    <string name="location_none">Sin posición</string>
+    <string name="location_latitude">Latitud: %1$s</string>
+    <string name="location_longitude">Longitud: %1$s</string>
+    <string name="location_time">Hora de aparcamiento: %1$s</string>
+    <string name="location_open">Abrir en mapas</string>
+    <string name="location_warning">Se envía la posición a la app de mapas que elijas (y esa app puede enviarla a su servicio).</string>
+    <string name="location_no_maps">No se encuentra ninguna app de mapas.</string>
+
+    <!-- Viajes -->
+    <string name="trips_title">Viajes</string>
+    <string name="trips_loading">Leyendo los viajes…</string>
+    <string name="trips_no_data">Kia no devuelve viajes para este coche o este periodo.</string>
+    <string name="trips_prev">Mes anterior</string>
+    <string name="trips_next">Mes siguiente</string>
+    <string name="trips_none">Sin viajes este mes.</string>
+    <string name="trips_days">Días con viajes</string>
+    <string name="trips_day_count">%1$s: %2$s viajes</string>
+    <string name="trips_day_title">Viajes del %1$s</string>
+    <string name="trips_day_unknown">Día sin fecha reconocible: %1$s</string>
+    <string name="trips_day_empty">Sin viajes este día.</string>
+
+    <!-- Estadísticas -->
+    <string name="stats_title">Estadísticas</string>
+    <string name="stats_loading">Leyendo las estadísticas…</string>
+    <string name="stats_no_data">Kia no devuelve estadísticas para este coche o este periodo.</string>
+    <string name="stats_last_30">Últimos 30 días</string>
+    <string name="stats_all_time">Desde siempre</string>
+    <string name="stats_none">Sin estadísticas en este periodo.</string>
+
+    <!-- Datos en crudo -->
+    <string name="raw_title">Datos en crudo</string>
+    <string name="raw_header">Datos sensibles redactados (VIN, posición, identificadores)</string>
+    <string name="raw_empty">Todavía no hay datos leídos en esta visita. Abre «Estado», «Ubicación», «Viajes» o «Estadísticas».</string>
+    <string name="raw_block">%1$s · leído a las %2$s</string>
+
+    <!-- Ajustes -->
+    <string name="settings_title">Ajustes</string>
+    <string name="settings_used">Usadas hoy: %1$d de %2$d</string>
+    <string name="settings_forced">Lecturas forzadas hoy: %1$d de 2</string>
+    <string name="settings_limit">Tope diario: %1$d peticiones</string>
+    <string name="settings_limit_help">La app deja de llamar a Kia al llegar al tope; Kia no publica su límite.</string>
 </resources>

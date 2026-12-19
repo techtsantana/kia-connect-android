@@ -1,0 +1,63 @@
+# ADR-0007 — Pantallas de datos: secciones de `Home`, peticiones por gesto, vista en crudo redactada y excepción `geo:`
+
+- **Estado:** Aceptada
+- **Fecha:** 2026-12-19
+- **Tarea:** #9 (parte de #1). El PR lleva `Refs #9`; Tomás cierra la issue tras la prueba real (Q-T9).
+- **Decide:** Tomás (`FLAG_SECURE` por sección, vista en crudo sin interruptor, cierre de la issue)
+
+## Contexto
+Primera lectura de datos del coche (estado, ubicación, viajes, estadísticas, lectura forzada). Son datos personales
+(posición, hábitos de conducción, VIN) en un repo público, sin tests de UI de Compose ni emulador (ADR-0006), y cada
+petición cuenta contra el presupuesto de [ADR-0005](0005-presupuesto-de-peticiones.md).
+
+## Decisión
+- **Secciones dentro de la ruta `Home`**, no rutas nuevas: `HomeSection` (`OVERVIEW`, `STATUS`, `LOCATION`, `TRIPS`,
+  `STATS`, `RAW`, `SETTINGS`) viaja en `Screen.section`. Un solo `VehicleDataViewModel` por visita a `Home` (dueño de
+  `RouteScopes`): lo leído sigue ahí al cambiar de sección y muere al salir de `Home`.
+- **Peticiones solo por gesto**: arrancar o llegar a `Home` no pide nada. Abrir una sección por primera vez en la visita
+  hace **una** petición (Estado, Ubicación, mes en curso de Viajes, 30 días de Estadísticas); volver no la repite
+  (para eso, «Actualizar»); un día, otro mes o «Desde siempre» se piden al tocarlos. «Datos en crudo» y «Ajustes» no piden
+  nada a Kia. Un error no se reintenta solo.
+- **Lectura forzada** solo con el estado ya leído en la visita y CCS2. El diálogo (`ForceRefreshDialog`, comprobación
+  previa pura `ForcePreview`) muestra el coste, el cupo de forzadas y la 12 V con su antigüedad; `VehicleReader` sigue
+  decidiendo de verdad. Cierra el pendiente de #7.
+- **Vista en crudo siempre redactada, sin interruptor «Mostrar sin redactar»** (QT9-2). `core/RawJsonRedactor` (Kotlin
+  puro) redacta subárboles de ubicación y dirección, valores por palabra de la clave y por forma del valor (también
+  dentro de un texto). Solo el texto ya redactado llega al estado de la UI (`VehicleDataViewModel.rawEntries`); lo
+  vigila `UiRulesTest.rawOnlyThroughRedactor`. No es seleccionable y no hay botón de copiar.
+- **`FLAG_SECURE` en `RAW`, `LOCATION`, `TRIPS` y `STATS`** (QT9-1 = (a)): amplía QT8-2 de ADR-0006. `OVERVIEW`,
+  `STATUS` y `SETTINGS` admiten capturas.
+- **Excepción `geo:`**: «Abrir en mapas» (`ui/home/MapsLauncher.kt`, el único fichero con `startActivity(`, `Intent(` y
+  `Uri.parse(`) abre `geo:<lat>,<lon>?q=<lat>,<lon>` construido por `GeoUri.of` con números, sin etiqueta, destinatario,
+  extras ni selector forzado, y sin `<queries>`. Si no hay app de mapas, se avisa. Lo fija `UiRulesTest.mapsLauncherOnlyGeo`.
+- **La UI deja de ver `reader` y `budget`**: `AppGateway` gana ocho métodos (`cachedStatus`, `forceRefresh`,
+  `parkLocation`, `monthTrips`, `dayTrips`, `drivingHistory`, `budgetStatus`, `setDailyLimit`) y ambos pasan a `private`
+  en `AppContainer` (`WiringRulesTest.coreIsNotExposed`).
+- Sin dependencias, permisos ni almacenamiento nuevos: los datos del coche siguen solo en memoria.
+
+## Opciones consideradas
+| Opción | A favor | En contra |
+|---|---|---|
+| **Secciones en `Home` + un ViewModel de datos por visita** | `FLAG_SECURE` por sección se decide en `AppViewModel` y se prueba en JVM; la vista en crudo ve lo leído sin repetir | Más estado en un ViewModel |
+| Una ruta por sección | Simple | `RouteScopes` vaciaría el store en cada cambio y la vista en crudo se quedaría sin datos — descartada |
+| Pestañas con el estado en el composable | Poco código | `FLAG_SECURE` no se decidiría en `AppViewModel` ni se probaría en JVM — descartada |
+| Navigation Compose | Estándar | Descartada en ADR-0006 |
+| Vista en crudo con interruptor «Mostrar sin redactar» | Útil para depurar | Un VIN o coordenadas a un toque, en un repo y unos informes públicos — descartada por Tomás |
+| Mapa embebido o coordenadas solo en texto | Sin intent implícito | Dependencia y terceros, o sin botón útil — descartadas; se elige `geo:` |
+| **`geo:` con excepción con nombre a `noBrowser`** | Respeta la app de mapas del usuario, sin geocodificación propia | La posición sale hacia esa app por gesto del usuario; la pantalla lo avisa |
+
+## Consecuencias
+- Los datos del coche viven lo que dura la visita a `Home`; cambiar de vehículo o cerrar sesión los borra.
+- La regla `noBrowser` tiene una excepción única, revisada y con lista blanca (`MapsLauncher.kt`).
+- Dos `catch` revisados fuera de la lista de `AGENTS.md`: `RuntimeException` en `RawJsonRedactor.toRedactedText` y
+  `ActivityNotFoundException` en `MapsLauncher`; ninguno guarda ni imprime la excepción.
+- **Límites conocidos del redactor** (pasada `impl` de seguridad, menores y abiertos): las claves del JSON no se redactan;
+  un par de coordenadas con espacio o con menos de 4 decimales pasa; `EMAIL_SHAPE` sin límite de longitud; la redacción
+  corre en el hilo principal. Lo cubren `FLAG_SECURE`, que no se pueda copiar y Q-T9.
+- Reglas sobre fuentes menores abiertas: `rawOnlyThroughRedactor` se salta con una desestructuración, y
+  `coreIsNotExposed` no ve un alias público con otro nombre.
+- **No verificado en dispositivo:** `FLAG_SECURE` en las cuatro secciones (también al cambiar de sección en la misma
+  Activity y la miniatura de recientes), `geo:` con una app real, el `Slider` del tope, TalkBack y letra al 200 %.
+  **No verificado contra Kia:** toda lectura (formatos de viajes y estadísticas, unidades, `tripinfo`/`drvhistory` en
+  ICE/HEV; H1-H3 de #7). Procedimiento: Q-T9 en el [plan de #9](../superpowers/plans/2026-12-19-9-pantallas-datos.md).
+- Revisar si el uso real pide más caché en memoria, o si hay que copiar la vista en crudo (hoy fuera de alcance).
