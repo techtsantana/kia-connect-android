@@ -1,0 +1,363 @@
+package io.github.techtsantana.kiaconnect.ui.home
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.techtsantana.kiaconnect.core.RawJsonRedactor
+import io.github.techtsantana.kiaconnect.core.api.ApiError
+import io.github.techtsantana.kiaconnect.core.api.DayTrips
+import io.github.techtsantana.kiaconnect.core.api.DrivingHistory
+import io.github.techtsantana.kiaconnect.core.api.DrivingPeriod
+import io.github.techtsantana.kiaconnect.core.api.MonthTrips
+import io.github.techtsantana.kiaconnect.core.api.ParkLocation
+import io.github.techtsantana.kiaconnect.core.api.ServerErrorKind
+import io.github.techtsantana.kiaconnect.core.api.Vehicle
+import io.github.techtsantana.kiaconnect.core.api.VehicleStatus
+import io.github.techtsantana.kiaconnect.core.auth.AuthError
+import io.github.techtsantana.kiaconnect.core.budget.BudgetStatus
+import io.github.techtsantana.kiaconnect.core.read.ReadError
+import io.github.techtsantana.kiaconnect.core.read.ReadResult
+import io.github.techtsantana.kiaconnect.ui.AppGateway
+import io.github.techtsantana.kiaconnect.ui.HomeSection
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
+
+/** Qué ofrece una pantalla de datos tras un error (#9). */
+enum class DataAction { RETRY, LOGIN, IMPORT_PROFILE, LOGOUT, NONE }
+
+/** De dónde sale el estado mostrado: la caché del servidor de Kia o una lectura forzada. */
+enum class StatusSource { SERVER_CACHE, FORCED }
+
+/** Estado de una lectura de la visita. */
+sealed interface Load<out T> {
+    data object Idle : Load<Nothing>
+
+    data object Loading : Load<Nothing>
+
+    /** [fetchedAtMillis]: cuándo lo leyó la app. `toString` sin datos del coche. */
+    class Loaded<T>(val value: T, val fetchedAtMillis: Long) : Load<T> {
+        override fun toString(): String = "Loaded(<redactado>)"
+    }
+
+    /** `ApiError.Server` con `kind` NO_DATA o UNSUPPORTED: Kia no tiene ese dato para este coche o periodo. */
+    data object NoData : Load<Nothing>
+
+    /** [message]: el `userMessage` del error, sin datos de la respuesta. */
+    data class Failed(val message: String, val action: DataAction) : Load<Nothing>
+}
+
+/** El estado mostrado y su fuente. `toString` sin datos. */
+class StatusView(val status: VehicleStatus, val source: StatusSource) {
+    override fun toString(): String = "StatusView(source=$source)"
+}
+
+sealed interface ForceState {
+    data object Idle : ForceState
+
+    data class Confirming(val preview: ForcePreview) : ForceState
+
+    data object Running : ForceState
+
+    data class Failed(val message: String) : ForceState
+}
+
+/** Un bloque de la vista en crudo. [text] ya está redactado (RawJsonRedactor); `toString` no lo incluye. */
+data class RawEntry(val title: String, val fetchedAtMillis: Long, val text: String) {
+    override fun toString(): String = "RawEntry(title=$title)"
+}
+
+/**
+ * Datos del coche elegido durante UNA visita a `Home` (#9). Vive en el dueño de la ruta (`RouteScopes`): cambiar de
+ * sección lo conserva y salir de `Home` lo borra, con todo lo leído. Nada se guarda en disco.
+ *
+ * - Crearlo no hace ninguna petición. Abrir una sección de datos por primera vez en la visita hace su petición (una);
+ *   volver a ella no repite nada. Repetir es «Actualizar» ([refreshStatus]…), y solo si el error lo ofrece.
+ * - Un mes, un día o un periodo ya leídos en la visita no se vuelven a pedir.
+ * - Tras cada lectura se relee el contador (local, sin petición).
+ * - La vista en crudo solo recibe texto ya redactado: el JSON de Kia sin redactar no sale de esta clase
+ *   (UiRulesTest.rawOnlyThroughRedactor).
+ */
+class VehicleDataViewModel(
+    private val gateway: AppGateway,
+    /** La ficha mínima de `AppRoute.Home`: sin VIN. */
+    val vehicle: Vehicle,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val calendarZone: ZoneId = ZoneId.of("Europe/Madrid"),
+) : ViewModel() {
+
+    private val _status = MutableStateFlow<Load<StatusView>>(Load.Idle)
+    private val _location = MutableStateFlow<Load<ParkLocation>>(Load.Idle)
+    private val _month = MutableStateFlow(currentMonth())
+    private val _monthTrips = MutableStateFlow<Load<MonthTrips>>(Load.Idle)
+    private val _selectedDay = MutableStateFlow<LocalDate?>(null)
+    private val _dayTrips = MutableStateFlow<Load<DayTrips>>(Load.Idle)
+    private val _historyPeriod = MutableStateFlow(DrivingPeriod.LAST_30_DAYS)
+    private val _history = MutableStateFlow<Load<DrivingHistory>>(Load.Idle)
+    private val _budget = MutableStateFlow<BudgetStatus?>(null)
+    private val _budgetReadable = MutableStateFlow(true)
+    private val _force = MutableStateFlow<ForceState>(ForceState.Idle)
+    private val _rawEntries = MutableStateFlow<List<RawEntry>>(emptyList())
+    private val _notice = MutableStateFlow<String?>(null)
+
+    // Lo ya leído en la visita (comportamiento 5): mueren con el ViewModel.
+    private val monthCache = HashMap<YearMonth, Load<MonthTrips>>()
+    private val dayCache = HashMap<LocalDate, Load<DayTrips>>()
+    private val historyCache = HashMap<DrivingPeriod, Load<DrivingHistory>>()
+
+    val status: StateFlow<Load<StatusView>> = _status.asStateFlow()
+    val location: StateFlow<Load<ParkLocation>> = _location.asStateFlow()
+    val month: StateFlow<YearMonth> = _month.asStateFlow()
+    val monthTrips: StateFlow<Load<MonthTrips>> = _monthTrips.asStateFlow()
+    val selectedDay: StateFlow<LocalDate?> = _selectedDay.asStateFlow()
+    val dayTrips: StateFlow<Load<DayTrips>> = _dayTrips.asStateFlow()
+    val historyPeriod: StateFlow<DrivingPeriod> = _historyPeriod.asStateFlow()
+    val history: StateFlow<Load<DrivingHistory>> = _history.asStateFlow()
+
+    /** null = sin leer todavía o ilegible (ver [budgetReadable]). */
+    val budget: StateFlow<BudgetStatus?> = _budget.asStateFlow()
+    val budgetReadable: StateFlow<Boolean> = _budgetReadable.asStateFlow()
+    val force: StateFlow<ForceState> = _force.asStateFlow()
+
+    /** Bloques de la vista en crudo, ya redactados. */
+    val rawEntries: StateFlow<List<RawEntry>> = _rawEntries.asStateFlow()
+
+    /** Aviso de una línea (p. ej. «No se ha podido guardar el tope»). */
+    val notice: StateFlow<String?> = _notice.asStateFlow()
+
+    /** STATUS, LOCATION, TRIPS y STATS cargan si están en Idle; RAW rehace sus bloques; OVERVIEW y SETTINGS releen el contador. */
+    fun onSectionOpened(section: HomeSection) {
+        when (section) {
+            HomeSection.STATUS -> if (_status.value == Load.Idle) loadStatus()
+            HomeSection.LOCATION -> if (_location.value == Load.Idle) loadLocation()
+            HomeSection.TRIPS -> if (_monthTrips.value == Load.Idle) loadMonth(_month.value)
+            HomeSection.STATS -> if (_history.value == Load.Idle) loadHistory(_historyPeriod.value)
+            HomeSection.RAW -> rebuildRaw()
+            HomeSection.OVERVIEW, HomeSection.SETTINGS -> viewModelScope.launch { readBudget() }
+        }
+    }
+
+    fun refreshStatus() {
+        if (canRefresh(_status.value)) loadStatus()
+    }
+
+    fun refreshLocation() {
+        if (canRefresh(_location.value)) loadLocation()
+    }
+
+    fun refreshMonth() {
+        if (canRefresh(_monthTrips.value)) loadMonth(_month.value)
+    }
+
+    fun refreshHistory() {
+        if (canRefresh(_history.value)) loadHistory(_historyPeriod.value)
+    }
+
+    /** Hasta el mes en curso (`Europe/Madrid`); lo leído en la visita se reutiliza. Con una carga en marcha, nada. */
+    fun showMonth(month: YearMonth) {
+        if (month.isAfter(currentMonth()) || _monthTrips.value == Load.Loading || _dayTrips.value == Load.Loading) return
+        if (month == _month.value && _monthTrips.value != Load.Idle) return
+        _month.value = month
+        _selectedDay.value = null
+        _dayTrips.value = Load.Idle
+        val cached = monthCache[month]
+        if (cached != null) _monthTrips.value = cached else loadMonth(month)
+    }
+
+    /**
+     * Lo leído en la visita se reutiliza. Con una carga en marcha, nada. El mismo día otra vez solo vuelve a pedirse si
+     * su error ofrece reintentar («Reintentar» de la pantalla).
+     */
+    fun openDay(day: LocalDate) {
+        if (_dayTrips.value == Load.Loading || _monthTrips.value == Load.Loading) return
+        val current = _dayTrips.value
+        if (day == _selectedDay.value && current != Load.Idle && !(current is Load.Failed && canRefresh(current))) return
+        _selectedDay.value = day
+        val cached = dayCache[day]
+        if (cached != null) _dayTrips.value = cached else loadDay(day)
+    }
+
+    /** Lo leído en la visita se reutiliza. Con una carga en marcha, nada. */
+    fun showHistory(period: DrivingPeriod) {
+        if (_history.value == Load.Loading) return
+        if (period == _historyPeriod.value && _history.value != Load.Idle) return
+        _historyPeriod.value = period
+        val cached = historyCache[period]
+        if (cached != null) _history.value = cached else loadHistory(period)
+    }
+
+    /** Solo con el estado ya leído en esta visita (pendiente de #7): calcula la comprobación previa y pide confirmar. */
+    fun requestForceRefresh() {
+        val loaded = _status.value as? Load.Loaded<StatusView> ?: return
+        val current = _force.value
+        if (current != ForceState.Idle && current !is ForceState.Failed) return
+        _force.value = ForceState.Confirming(ForcePreview.of(vehicle, loaded.value.status, _budget.value, clock()))
+    }
+
+    /**
+     * Solo desde Confirming y sin motivo de rechazo. Pasa a Running ANTES de lanzar la corrutina (S6): un segundo toque
+     * ve Running y no hace nada.
+     */
+    fun confirmForceRefresh() {
+        val confirming = _force.value as? ForceState.Confirming ?: return
+        if (!confirming.preview.canForce) return
+        _force.value = ForceState.Running
+        viewModelScope.launch {
+            when (val result = gateway.forceRefresh(vehicle)) {
+                is ReadResult.Success -> {
+                    _status.value = Load.Loaded(StatusView(result.value, StatusSource.FORCED), clock())
+                    _force.value = ForceState.Idle
+                }
+                is ReadResult.Failure -> _force.value = if (result.error == ReadError.Cancelled) {
+                    ForceState.Idle
+                } else {
+                    ForceState.Failed(result.error.userMessage)
+                }
+            }
+            readBudget()
+        }
+    }
+
+    /** Cierra el diálogo; con la lectura forzada en marcha no hace nada (el resultado llega igual). */
+    fun dismissForce() {
+        if (_force.value != ForceState.Running) _force.value = ForceState.Idle
+    }
+
+    fun setDailyLimit(limit: Int) {
+        viewModelScope.launch {
+            if (!gateway.setDailyLimit(limit)) _notice.value = LIMIT_NOT_SAVED
+            readBudget()
+        }
+    }
+
+    fun dismissNotice() {
+        _notice.value = null
+    }
+
+    // --- Cargas ----------------------------------------------------------------------------------------------
+
+    private fun loadStatus() =
+        load(_status, call = { gateway.cachedStatus(vehicle) }, wrap = { StatusView(it, StatusSource.SERVER_CACHE) })
+
+    private fun loadLocation() = load(_location, call = { gateway.parkLocation(vehicle) }, wrap = { it })
+
+    private fun loadMonth(month: YearMonth) = load(
+        _monthTrips,
+        call = { gateway.monthTrips(vehicle, month) },
+        wrap = { it },
+        onDone = { monthCache[month] = it },
+    )
+
+    private fun loadDay(day: LocalDate) = load(
+        _dayTrips,
+        call = { gateway.dayTrips(vehicle, day) },
+        wrap = { it },
+        onDone = { dayCache[day] = it },
+    )
+
+    private fun loadHistory(period: DrivingPeriod) = load(
+        _history,
+        call = { gateway.drivingHistory(vehicle, period) },
+        wrap = { it },
+        onDone = { historyCache[period] = it },
+    )
+
+    /**
+     * Pone Loading, hace UNA llamada al gateway y, al terminar, relee el contador. Con Loading ya puesto, nada.
+     * Cancelled devuelve el estado anterior; Loaded y NoData quedan en la caché de la visita ([onDone]).
+     */
+    private fun <R, T> load(
+        target: MutableStateFlow<Load<T>>,
+        call: suspend () -> ReadResult<R>,
+        wrap: (R) -> T,
+        onDone: (Load<T>) -> Unit = {},
+    ) {
+        val previous = target.value
+        if (previous == Load.Loading) return
+        target.value = Load.Loading
+        viewModelScope.launch {
+            val outcome: Load<T>? = when (val result = call()) {
+                is ReadResult.Success -> Load.Loaded(wrap(result.value), clock())
+                is ReadResult.Failure -> failureOf(result.error)
+            }
+            if (outcome == null) {
+                target.value = previous
+            } else {
+                target.value = outcome
+                if (outcome is Load.Loaded || outcome == Load.NoData) onDone(outcome)
+            }
+            readBudget()
+        }
+    }
+
+    private suspend fun readBudget() {
+        val status = gateway.budgetStatus()
+        _budget.value = status
+        _budgetReadable.value = status != null
+    }
+
+    /** Solo los bloques leídos en la visita, ya redactados. Único sitio de `ui/` que toca el JSON de Kia. */
+    private fun rebuildRaw() {
+        val entries = mutableListOf<RawEntry>()
+        (_status.value as? Load.Loaded<StatusView>)?.let { entries += RawEntry(TITLE_STATUS, it.fetchedAtMillis, RawJsonRedactor.toRedactedText(it.value.status.raw)) }
+        (_location.value as? Load.Loaded<ParkLocation>)?.let { entries += RawEntry(TITLE_LOCATION, it.fetchedAtMillis, RawJsonRedactor.toRedactedText(it.value.raw)) }
+        (_monthTrips.value as? Load.Loaded<MonthTrips>)?.let { entries += RawEntry("$TITLE_MONTH ${it.value.month}", it.fetchedAtMillis, RawJsonRedactor.toRedactedText(it.value.raw)) }
+        (_dayTrips.value as? Load.Loaded<DayTrips>)?.let { entries += RawEntry("$TITLE_DAY ${it.value.day}", it.fetchedAtMillis, RawJsonRedactor.toRedactedText(it.value.raw)) }
+        (_history.value as? Load.Loaded<DrivingHistory>)?.let { entries += RawEntry(historyTitle(it.value.period), it.fetchedAtMillis, RawJsonRedactor.toRedactedText(it.value.raw)) }
+        _rawEntries.value = entries
+    }
+
+    private fun currentMonth(): YearMonth = YearMonth.from(Instant.ofEpochMilli(clock()).atZone(calendarZone))
+
+    private companion object {
+        const val LIMIT_NOT_SAVED = "No se ha podido guardar el tope"
+        const val TITLE_STATUS = "Estado"
+        const val TITLE_LOCATION = "Ubicación"
+        const val TITLE_MONTH = "Viajes del mes"
+        const val TITLE_DAY = "Viajes del día"
+
+        fun historyTitle(period: DrivingPeriod): String = when (period) {
+            DrivingPeriod.LAST_30_DAYS -> "Estadísticas (últimos 30 días)"
+            DrivingPeriod.ALL_TIME -> "Estadísticas (desde siempre)"
+        }
+
+        /** «Actualizar» y «Reintentar»: no con una carga en marcha, ni tras un error que no ofrece reintentar. */
+        fun canRefresh(state: Load<*>): Boolean = when (state) {
+            Load.Loading -> false
+            is Load.Failed -> state.action == DataAction.RETRY
+            else -> true
+        }
+
+        /** null = Cancelled (se vuelve al estado anterior). */
+        fun <T> failureOf(error: ReadError): Load<T>? {
+            if (error == ReadError.Cancelled) return null
+            val api = (error as? ReadError.Api)?.error as? ApiError.Server
+            if (api != null && (api.kind == ServerErrorKind.NO_DATA || api.kind == ServerErrorKind.UNSUPPORTED)) {
+                return Load.NoData
+            }
+            return Load.Failed(error.userMessage, actionFor(error))
+        }
+
+        /** La tabla de VehiclesViewModel (#8), más ForceDenied, Unsupported e InvalidVehicle → NONE. */
+        fun actionFor(error: ReadError): DataAction = when (error) {
+            is ReadError.Auth -> when (error.error) {
+                AuthError.NeedsPassword, AuthError.NotSignedIn -> DataAction.LOGIN
+                AuthError.SigningProfileMissing,
+                is AuthError.SigningProfileInvalid,
+                is AuthError.SigningProfileOutdated,
+                -> DataAction.IMPORT_PROFILE
+                AuthError.StorageUnavailable -> DataAction.LOGOUT
+                else -> DataAction.RETRY
+            }
+            ReadError.StorageUnavailable -> DataAction.LOGOUT
+            is ReadError.BudgetExhausted, is ReadError.RateLimited, is ReadError.AccountBlocked -> DataAction.NONE
+            ReadError.Network, is ReadError.ServerUnavailable, is ReadError.Api -> DataAction.RETRY
+            is ReadError.ForceDenied, ReadError.Unsupported, ReadError.InvalidVehicle -> DataAction.NONE
+            else -> DataAction.NONE
+        }
+    }
+}

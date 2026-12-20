@@ -24,7 +24,7 @@ sealed interface AppRoute {
 
     data object SelectVehicle : AppRoute
 
-    /** Siempre la versión mínima (SelectedVehicleCodec.minimal): sin VIN ni raw. */
+    /** Siempre la versión mínima (SelectedVehicleCodec.minimal): sin VIN ni el JSON de la lista. */
     data class Home(val vehicle: Vehicle) : AppRoute
 }
 
@@ -32,12 +32,33 @@ enum class ImportReason { FIRST_RUN, INVALID, UPDATE }
 
 enum class LoginReason { SIGN_IN, NEEDS_PASSWORD }
 
-/** Lo que pinta KiaConnectRoot: la ruta, el dueño de los ViewModel de esa visita y si la ventana va sin capturas. */
-class Screen(val route: AppRoute, val owner: RouteStoreOwner, val secureWindow: Boolean) {
-    override fun toString(): String = "Screen(route=$route, generation=${owner.generation}, secureWindow=$secureWindow)"
+/**
+ * Secciones de la ruta `Home` (#9). No son parte de [AppRoute]: cambiar de sección no cambia de ruta, así que el dueño
+ * de la visita (y su `VehicleDataViewModel`, con lo ya leído) se conserva.
+ */
+enum class HomeSection { OVERVIEW, STATUS, LOCATION, TRIPS, STATS, RAW, SETTINGS }
+
+/**
+ * Lo que pinta KiaConnectRoot: la ruta, el dueño de los ViewModel de esa visita, si la ventana va sin capturas y, en
+ * `Home`, la sección.
+ */
+class Screen(
+    val route: AppRoute,
+    val owner: RouteStoreOwner,
+    val secureWindow: Boolean,
+    val section: HomeSection = HomeSection.OVERVIEW,
+) {
+    override fun toString(): String =
+        "Screen(route=$route, generation=${owner.generation}, secureWindow=$secureWindow, section=$section)"
 }
 
-enum class AppNotice { PASSWORD_FORGOTTEN, PASSWORD_FORGET_FAILED, LOGOUT_FAILED, SELECTION_NOT_SAVED }
+enum class AppNotice {
+    PASSWORD_FORGOTTEN,
+    PASSWORD_FORGET_FAILED,
+    LOGOUT_FAILED,
+    SELECTION_NOT_SAVED,
+    SELECTION_NOT_FORGOTTEN,
+}
 
 /**
  * Elige la pantalla (#8). Vive en el store de la Activity: sobrevive al giro del móvil, y con él el dueño de la ruta
@@ -90,18 +111,28 @@ class AppViewModel(private val gateway: AppGateway) : ViewModel() {
         go(AppRoute.Login(reason))
     }
 
-    /** La ruta solo guarda la versión mínima: el VIN y el raw de la lista no llegan aquí (S1). */
+    /** La ruta solo guarda la versión mínima: el VIN y el JSON de la lista no llegan aquí (S1). */
     fun onVehicleChosen(vehicle: Vehicle, saved: Boolean = true) {
         if (!saved) _notice.value = AppNotice.SELECTION_NOT_SAVED
         go(AppRoute.Home(SelectedVehicleCodec.minimal(vehicle)))
     }
 
-    /** «Cambiar de vehículo»: olvida la selección guardada y vuelve a la lista (que se pedirá de nuevo). */
+    /**
+     * «Cambiar de vehículo»: olvida la selección guardada y vuelve a la lista (que se pedirá de nuevo). Si no se puede
+     * olvidar, navega igual y avisa (M1 de #8).
+     */
     fun changeVehicle() {
         viewModelScope.launch {
-            gateway.forgetSelectedVehicle()
+            if (!gateway.forgetSelectedVehicle()) _notice.value = AppNotice.SELECTION_NOT_FORGOTTEN
             go(AppRoute.SelectVehicle)
         }
+    }
+
+    /** Abre una sección de `Home` (#9): mismo dueño, `secureWindow` recalculado. Con otra ruta, nada. */
+    fun openSection(section: HomeSection) {
+        val current = _screen.value
+        if (current.route !is AppRoute.Home || current.section == section) return
+        _screen.value = Screen(current.route, current.owner, isSecure(current.route, section), section)
     }
 
     fun forgetPassword() {
@@ -137,9 +168,16 @@ class AppViewModel(private val gateway: AppGateway) : ViewModel() {
         }
     }
 
-    /** Atrás: desde «Actualizar perfil» vuelve a la ruta que toque; en el resto, false (sale la Activity). */
+    /**
+     * Atrás: desde una sección de `Home` vuelve a «Resumen»; desde «Actualizar perfil», a la ruta que toque; en el
+     * resto, false (sale la Activity).
+     */
     fun back(): Boolean {
         val route = _screen.value.route
+        if (route is AppRoute.Home && _screen.value.section != HomeSection.OVERVIEW) {
+            openSection(HomeSection.OVERVIEW)
+            return true
+        }
         if (route is AppRoute.ImportProfile && route.reason == ImportReason.UPDATE) {
             refresh()
             return true
@@ -174,11 +212,20 @@ class AppViewModel(private val gateway: AppGateway) : ViewModel() {
         _screen.value = screenFor(route)
     }
 
+    /** Una ruta nueva empieza siempre en «Resumen». */
     private fun screenFor(route: AppRoute): Screen =
-        Screen(route, routeScopes.ownerFor(route), secureWindow = isSecure(route))
+        Screen(route, routeScopes.ownerFor(route), secureWindow = isSecure(route, HomeSection.OVERVIEW))
 
     private companion object {
-        /** QT8-2: ventana protegida solo en login e importación del perfil (S6: se decide aquí y se aplica en un solo efecto). */
-        fun isSecure(route: AppRoute): Boolean = route is AppRoute.Login || route is AppRoute.ImportProfile
+        /** QT9-1 = (a), amplía QT8-2: secciones de `Home` con la posición o hábitos de conducción. */
+        val SECURE_SECTIONS = setOf(HomeSection.RAW, HomeSection.LOCATION, HomeSection.TRIPS, HomeSection.STATS)
+
+        /**
+         * Ventana protegida en login, importación del perfil y las secciones de [SECURE_SECTIONS] (S6 de #8: se
+         * decide aquí y se aplica en un solo efecto).
+         */
+        fun isSecure(route: AppRoute, section: HomeSection): Boolean =
+            route is AppRoute.Login || route is AppRoute.ImportProfile ||
+                (route is AppRoute.Home && section in SECURE_SECTIONS)
     }
 }

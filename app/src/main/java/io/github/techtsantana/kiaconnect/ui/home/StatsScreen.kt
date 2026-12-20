@@ -1,0 +1,70 @@
+package io.github.techtsantana.kiaconnect.ui.home
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.techtsantana.kiaconnect.R
+import io.github.techtsantana.kiaconnect.core.api.DrivingPeriod
+import io.github.techtsantana.kiaconnect.ui.ScreenColumn
+import io.github.techtsantana.kiaconnect.ui.ScreenTitle
+import io.github.techtsantana.kiaconnect.ui.StatusText
+import java.time.ZoneId
+
+/**
+ * «Estadísticas» (#9): «Últimos 30 días» (se pide al abrir) y «Desde siempre» (al tocarlo), cada periodo una vez por
+ * visita. Sin capturas (QT9-1 = a).
+ */
+@Composable
+internal fun StatsScreen(
+    data: VehicleDataViewModel,
+    callbacks: DataCallbacks,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val period by data.historyPeriod.collectAsStateWithLifecycle()
+    val history by data.history.collectAsStateWithLifecycle()
+    val zone = remember { ZoneId.systemDefault() }
+    val loading = history == Load.Loading
+
+    ScreenColumn(modifier) {
+        BackToOverview(onBack)
+        ScreenTitle(stringResource(R.string.stats_title))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = period == DrivingPeriod.LAST_30_DAYS,
+                onClick = { data.showHistory(DrivingPeriod.LAST_30_DAYS) },
+                enabled = !loading,
+                label = { Text(stringResource(R.string.stats_last_30)) },
+                modifier = Modifier.heightIn(min = 48.dp),
+            )
+            FilterChip(
+                selected = period == DrivingPeriod.ALL_TIME,
+                onClick = { data.showHistory(DrivingPeriod.ALL_TIME) },
+                enabled = !loading,
+                label = { Text(stringResource(R.string.stats_all_time)) },
+                modifier = Modifier.heightIn(min = 48.dp),
+            )
+        }
+        when (val state = history) {
+            Load.Idle, Load.Loading -> LoadingRow(stringResource(R.string.stats_loading))
+            Load.NoData -> StatusText(stringResource(R.string.stats_no_data))
+            is Load.Failed -> LoadFailure(state, data::refreshHistory, callbacks)
+            is Load.Loaded -> {
+                val blocks = TripsFormat.history(state.value)
+                if (blocks.isEmpty()) StatusText(stringResource(R.string.stats_none))
+                blocks.forEach { InfoBlockView(it) }
+                Text(stringResource(R.string.home_fetched, clockTime(state.fetchedAtMillis, zone)))
+                OutlinedWideButton(R.string.home_refresh, onClick = data::refreshHistory)
+            }
+        }
+    }
+}

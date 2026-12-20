@@ -22,6 +22,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.techtsantana.kiaconnect.R
+import io.github.techtsantana.kiaconnect.ui.home.VehicleDataViewModel
 import io.github.techtsantana.kiaconnect.ui.home.VehicleHomeScreen
 import io.github.techtsantana.kiaconnect.ui.login.LoginScreen
 import io.github.techtsantana.kiaconnect.ui.login.LoginViewModel
@@ -33,7 +34,8 @@ import io.github.techtsantana.kiaconnect.ui.vehicles.VehiclesViewModel
 /**
  * Raíz de la UI (#8). `AppViewModel` vive en el store de la Activity (la única creación sin dueño explícito); cada
  * ViewModel de pantalla se crea en el dueño de la visita a su ruta (`Screen.owner`, S1), que se vacía al salir de ella.
- * La ventana sin capturas se decide en `AppViewModel` y se aplica aquí, en un solo efecto (S6).
+ * La ventana sin capturas se decide en `AppViewModel` (por ruta y, en `Home`, por sección) y se aplica aquí, en un solo
+ * efecto (S6). Cambiar de sección de `Home` no cambia de ruta: el `VehicleDataViewModel` de la visita se conserva (#9).
  */
 @Composable
 fun KiaConnectRoot(gateway: AppGateway) {
@@ -47,7 +49,9 @@ fun KiaConnectRoot(gateway: AppGateway) {
     SecureWindowEffect(enabled = screen.secureWindow)
 
     val route = screen.route
-    BackHandler(enabled = route is AppRoute.ImportProfile && route.reason == ImportReason.UPDATE) { app.back() }
+    val backHandled = (route is AppRoute.ImportProfile && route.reason == ImportReason.UPDATE) ||
+        (route is AppRoute.Home && screen.section != HomeSection.OVERVIEW)
+    BackHandler(enabled = backHandled) { app.back() }
 
     LaunchedEffect(noticeMessage) {
         val message = noticeMessage ?: return@LaunchedEffect
@@ -103,15 +107,23 @@ fun KiaConnectRoot(gateway: AppGateway) {
                         modifier = content,
                     )
                 }
-                is AppRoute.Home -> VehicleHomeScreen(
-                    vehicle = route.vehicle,
-                    busy = busy,
-                    onChangeVehicle = app::changeVehicle,
-                    onUpdateProfile = app::openProfileImport,
-                    onForgetPassword = app::forgetPassword,
-                    onLogout = app::logout,
-                    modifier = content,
-                )
+                is AppRoute.Home -> {
+                    val vm: VehicleDataViewModel = viewModel(viewModelStoreOwner = screen.owner, factory = viewModelFactory { initializer { VehicleDataViewModel(gateway, route.vehicle) } })
+                    LaunchedEffect(screen.section) { vm.onSectionOpened(screen.section) }
+                    VehicleHomeScreen(
+                        vehicle = route.vehicle,
+                        section = screen.section,
+                        data = vm,
+                        busy = busy,
+                        onOpenSection = app::openSection,
+                        onChangeVehicle = app::changeVehicle,
+                        onUpdateProfile = app::openProfileImport,
+                        onForgetPassword = app::forgetPassword,
+                        onLogin = { app.onNeedsLogin(LoginReason.NEEDS_PASSWORD) },
+                        onLogout = app::logout,
+                        modifier = content,
+                    )
+                }
             }
         }
     }
@@ -123,4 +135,5 @@ private fun noticeText(notice: AppNotice): Int = when (notice) {
     AppNotice.PASSWORD_FORGET_FAILED -> R.string.notice_password_forget_failed
     AppNotice.LOGOUT_FAILED -> R.string.notice_logout_failed
     AppNotice.SELECTION_NOT_SAVED -> R.string.notice_selection_not_saved
+    AppNotice.SELECTION_NOT_FORGOTTEN -> R.string.notice_selection_not_forgotten
 }

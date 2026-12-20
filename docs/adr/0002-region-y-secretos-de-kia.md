@@ -49,8 +49,17 @@ presupuesto de peticiones de #7 ya en marcha.
   aparecen con su nombre. `cciClientVersion`, `cciClientOsCode`, `cciClientOsVersion`, `cciDeviceModel` y
   `cciNotificationProvider` son demasiado cortos o genéricos para una regla sin falsos positivos: dependen de la
   revisión de código.
-- **No verificado:** el flujo solo está probado contra MockWebServer y vectores sintéticos. Hasta la primera prueba
-  real (#8) siguen sin confirmarse, entre otras, la ausencia de captcha, la duración del refresh token CCI y que las
-  redirecciones de *authorize* se queden en el host del IDP (H1, H4-H6 del plan).
+- **No verificado (antes de Q-T1):** el flujo solo estaba probado contra MockWebServer y vectores sintéticos. Q-T1
+  (2026-12-19, abajo) confirmó el camino feliz; siguen sin confirmarse la duración del refresh token CCI y la renovación
+  real (H4-H6 del plan).
 - Revisar la decisión si Kia retira la región 1, si la puerta de firma deja de aceptar el perfil sin ruta *legacy*, o
   si el refresh token dura tan poco que la app pida la contraseña a menudo.
+- **Confirmado en Q-T1 (2026-12-19, #8, APK release de `main`, un solo intento, «Recordar contraseña» desmarcado):**
+  - El login de la región 1 funcionó a la primera: registro del dispositivo, *authorize*, *signin*, canje del código a
+    CCI y canje CCI a CCS, sin repetir ningún paso y sin mensaje de error.
+  - El **perfil v1 con un solo juego de identidad CCI fue aceptado** en todo el flujo. La librería de referencia usa dos
+    juegos (uno para las peticiones firmadas y otro en algunas cabeceras); el perfil lleva solo el de la firma y Kia lo
+    aceptó.
+  - Se recibió la lista de vehículos y se pudo elegir coche.
+  - **Sigue sin verificar:** la duración del refresh token CCI, la renovación con `refreshCci`, el re-login con
+    contraseña recordada y el comportamiento tras un 4002; ninguna lectura de datos (llega con Q-T9, #9).

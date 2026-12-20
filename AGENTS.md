@@ -3,7 +3,7 @@
 Actualizado: 2026-12-19
 
 App Android nativa (Kotlin + Jetpack Compose) de **solo lectura** para ver datos de un Kia vía la API no
-oficial de Kia Connect Europa. Repo público. Estado: esqueleto (#2), parseo de respuestas (#3), almacén cifrado de secretos (#4), build release no depurable firmada en CI (#5) y login con renovación de token (#6), lectura con presupuesto diario de peticiones (#7) y pantallas de importar el perfil de firma, login y elegir vehículo (#8): un único permiso (`INTERNET`). La UI solo habla con `AppGateway`; tras elegir coche hay una pantalla de inicio provisional que no lee datos (los datos son de #9). Ni el login ni las lecturas ni las pantallas se han probado contra Kia ni en dispositivo (solo MockWebServer, vectores sintéticos y tests JVM): la primera prueba real es Q-T1 (ver «Primera prueba real»). Decisión de stack y build: [`docs/adr/0001-stack-y-build.md`](docs/adr/0001-stack-y-build.md).
+oficial de Kia Connect Europa. Repo público. Estado: esqueleto (#2), parseo de respuestas (#3), almacén cifrado de secretos (#4), build release no depurable firmada en CI (#5) y login con renovación de token (#6), lectura con presupuesto diario de peticiones (#7) y pantallas de importar el perfil de firma, login y elegir vehículo (#8) y pantallas de datos del coche (#9): un único permiso (`INTERNET`). La UI solo habla con `AppGateway`; tras elegir coche, `Home` ofrece siete secciones (resumen, estado con lectura forzada, ubicación, viajes, estadísticas, vista en crudo redactada y ajustes). **Q-T1 (2026-12-19, #8) confirmó en un móvil real** el login de la región 1, la lista de vehículos y el descifrado al reabrir; **ninguna lectura de datos se ha probado contra Kia** ni la UI de #9 en dispositivo (solo MockWebServer, vectores sintéticos y tests JVM): la primera prueba de lectura es Q-T9 (ver «Pruebas reales (Q-T1 hecha, Q-T9 pendiente)»). Decisión de stack y build: [`docs/adr/0001-stack-y-build.md`](docs/adr/0001-stack-y-build.md).
 
 ## Estructura y capas
 
@@ -21,7 +21,8 @@ Módulo único `:app`, paquete `io.github.techtsantana.kiaconnect` (`app/src/mai
 | `data/budget/` | `DataStoreLimitsStore` (sin `android.*`, se prueba en JVM) y `LimitsStoreFactory` | `android.*` solo en la fábrica, que solo llama `AppContainer` |
 | `data/net/` | `KiaAuthApi` (implementa `AuthApi`), `KiaReadApi` (implementa `ReadApi`), `KiaEuEndpoints`, `KiaHttpClientFactory`, `InMemoryCookieJar`, `CallAwait` | OkHttp, sin `android.*`; se prueba en JVM con MockWebServer |
 | `core/read/SelectedVehicleCodec.kt` | Ficha mínima del vehículo elegido (#8): `encode`, `decode`, `minimal`; sin VIN ni `raw` | Kotlin puro |
-| `AppContainer.kt` / `KiaConnectApp.kt` | Instancia única de `SecureStore` y de `RequestBudget` por proceso y cableado; implementa `AppGateway`; `session` es `private`; expone `budget` y `reader` (para #9) | `SecureStoreFactory.create` solo se llama aquí (`SingleSecureStoreTest`) |
+| `core/RawJsonRedactor.kt` | Redactor del JSON en crudo (#9): `redact(JsonElement)` y `toRedactedText`; subárboles de ubicación, claves por palabra y valores por forma | Kotlin puro. Ver «Interfaz (`ui/`)» |
+| `AppContainer.kt` / `KiaConnectApp.kt` | Instancia única de `SecureStore` y de `RequestBudget` por proceso y cableado; implementa `AppGateway`; `session`, `budget` y `reader` son `private` | `SecureStoreFactory.create` solo se llama aquí (`SingleSecureStoreTest`) |
 | `ui/` | Compose y ViewModel (#8). `AppGateway` (frontera), `AppViewModel` (`AppRoute`, `Screen`), `RouteScopes`, `KiaConnectRoot`, `SecureWindowEffect`, `UnreadableScreen`; subpaquetes `login/`, `profile/` (`BoundedTextReader`, `ProfileSources`), `vehicles/`, `home/` y `theme/Theme.kt`. Ver «Interfaz (`ui/`)» | La UI solo conoce `AppGateway`; los `*ViewModel`, `RouteScopes` y `BoundedTextReader` no importan `android.*` |
 | `MainActivity.kt` | Punto de entrada: `KiaConnectRoot(container)` | |
 
@@ -71,7 +72,7 @@ Decisión y consecuencias: [`docs/adr/0003-almacen-de-secretos.md`](docs/adr/000
   `entriesAreTheClosedSet`.
 - Código `suspend` (`DataStoreSecureStore`, `AccountSecrets`): solo se captura `IOException` y la excepción privada
   de aborto de `getOrPut`; nunca `catch (Exception|Throwable)` ni `runCatching` (tragarían la `CancellationException`).
-  `catch (Exception)` solo en `AesGcmCipher` y `AndroidKeystoreKeyProvider`. Ningún `catch` guarda ni imprime la excepción.
+  `catch (Exception)` solo en `AesGcmCipher` y `AndroidKeystoreKeyProvider`; fuera del código `suspend`, otros dos `catch` revisados (#9): `RuntimeException` en `RawJsonRedactor.toRedactedText` y `ActivityNotFoundException` en `MapsLauncher`. Ningún `catch` guarda ni imprime la excepción.
 - `AndroidKeystoreKeyProvider` genera la clave solo si el alias no existe; con alias presente y fallo, propaga y no
   regenera. Ninguna clave de software ni `SoftwareKeyProvider`/`InMemoryPreferencesDataStore` en `src/main` (son de test).
 - `AccountSecrets`: la contraseña solo se guarda con «recordar» (`saveLogin(..., rememberPassword)`);
@@ -141,9 +142,10 @@ Decisión y consecuencias: [ADR-0005](docs/adr/0005-presupuesto-de-peticiones.md
 - **No verificado**: contra Kia real (cuota, hora de reinicio, formatos de viajes, `tripinfo`/`drvhistory` en ICE/HEV, que
   un 401 sobre el despertar no despierte el coche, H7), ni `LimitsStoreFactory` en dispositivo.
 
-**Pendiente para #9:** pedir `cachedStatus` antes de ofrecer «Forzar lectura» (sin él, `BATTERY_UNKNOWN`) y mostrar en el
-diálogo la antigüedad del dato de 12 V (con más de 24 h, `BATTERY_STALE`); mostrar «quedan N peticiones hoy»
-(`budget.status()`), el bloqueo hasta mañana y el tope en Ajustes (`setDailyLimit`, 50..150).
+**Pendiente de #7 para #9, cerrado en #9:** «Forzar lectura» solo sale con el estado ya leído en la visita (si no,
+`BATTERY_UNKNOWN`) y su diálogo muestra la antigüedad del dato de 12 V; «quedan N peticiones hoy», el bloqueo hasta mañana
+y el tope de 50 a 150 (`setDailyLimit`) están en «Resumen» y «Ajustes». Todo por `AppGateway` (`budgetStatus`,
+`setDailyLimit`).
 
 **Pendientes heredados de #8, cerrados en #8:**
 - S7 de #7: `AppContainer.session` es `private`; la UI usa `AppGateway.logout()` (`AppContainer.logout()`: lector primero,
@@ -152,7 +154,7 @@ diálogo la antigüedad del dato de 12 V (con más de 24 h, `BATTERY_STALE`); mo
 - «Cerrar sesión» ante `Unreadable` y ante un perfil guardado ilegible (M5); en un login en marcha solo se ofrece
   «Cerrar sesión», no «Cancelar» (S12).
 - Importar el perfil y olvidar la contraseña solo vía `SessionManager`, a través de `AppGateway`.
-- `FLAG_SECURE` en login e importación; ningún `Location` ni redirección se abre en un navegador (`UiRulesTest.noBrowser`).
+- `FLAG_SECURE` en login e importación (ampliado en #9, ver «Interfaz (`ui/`)»); ningún `Location` ni redirección se abre en un navegador (`UiRulesTest.noBrowser`).
 - `ParkLocation.toString` ya no imprime la hora.
 
 ### Interfaz (`ui/`)
@@ -169,8 +171,9 @@ Decisión y alternativas: [ADR-0006](docs/adr/0006-ui-viewmodel-y-vehiculo-elegi
 - **Estado y secretos**: usuario y contraseña viven en `remember { TextFieldState() }`, nunca en `rememberSaveable`,
   `rememberTextFieldState` ni `SavedStateHandle`; los ViewModel los reciben como argumentos y sus estados no los llevan.
   El `toString` de los estados no incluye texto del perfil.
-- **`FLAG_SECURE`**: `Screen.secureWindow` es `true` solo en `Login` e `ImportProfile`; lo aplica un único
-  `SecureWindowEffect` en `KiaConnectRoot`. El resto de pantallas admite capturas.
+- **`FLAG_SECURE`**: `Screen.secureWindow` es `true` en `Login`, `ImportProfile` y, dentro de `Home`, en las secciones de
+  `AppViewModel.SECURE_SECTIONS` (`RAW`, `LOCATION`, `TRIPS` y `STATS`; #9, QT9-1 = (a), amplía QT8-2); lo aplica un único
+  `SecureWindowEffect` en `KiaConnectRoot`. El resto (`OVERVIEW`, `STATUS`, `SETTINGS`, la lista de vehículos) admite capturas.
 - **Importar el perfil**: «Abrir fichero…» (SAF `OpenDocument`, sin permiso persistente; `BoundedTextReader`: UTF-8
   estricto, `4 × MAX_CHARS` bytes) y «Pegar del portapapeles» (solo se lee en el `onClick`, con `.text`, nunca
   `coerceToText`; más de `MAX_CHARS` da `TOO_LARGE` sin `toString()`). El portapapeles se borra siempre que se ha leído
@@ -192,30 +195,66 @@ Decisión y alternativas: [ADR-0006](docs/adr/0006-ui-viewmodel-y-vehiculo-elegi
     `WiringRulesTest` la parte con `listOf(a, b) + listOf(c, d)`.
 - **Sin tests de UI de Compose** (ADR-0006, QT8-4): la UI se prueba en JVM por sus ViewModel (`FakeAppGateway`,
   `MainDispatcherRule` con `Dispatchers.setMain`) y las reglas anteriores; lo demás es prueba manual (CA18, CA19, Q-T1).
-- **No verificado en dispositivo**: `FLAG_SECURE` real y la miniatura de recientes, el borrado del portapapeles
-  (API 28+ y aviso en 26-27), el selector SAF, el autocompletado, TalkBack y letra al 200 %, y `viewModel(viewModelStoreOwner = …)`
-  con un dueño sin factoría por defecto (H8-6).
+- **Verificado en dispositivo en Q-T1 (#8):** importar el perfil con «Abrir fichero…», el login, la lista de vehículos, elegir
+  coche y reabrir sin indicador de carga. **No verificado en dispositivo**: `FLAG_SECURE` real y la miniatura de recientes, el
+  borrado del portapapeles (API 28+ y aviso en 26-27), el selector SAF en otros móviles, el autocompletado, TalkBack y letra al
+  200 %, y `viewModel(viewModelStoreOwner = …)` con un dueño sin factoría por defecto (H8-6).
 
-**Pendiente para #9:**
-- Proteger con `FLAG_SECURE` la vista en crudo, la ubicación y los viajes (propuesta del `security-auditor`; hoy solo
-  están protegidos login e importación). Hoy Home y la lista de vehículos admiten capturas (muestran el nombre y `***` más
-  cuatro del VIN).
-- `Home` es provisional: ningún dato del coche se lee. #9 debe tomar el vehículo de `AppRoute.Home` (ficha mínima, sin VIN ni
-  `raw`): si necesita el VIN, tendrá que listar de nuevo.
-- Si #9 añade `geo:`, tendrá que relajar `noBrowser` con una excepción explícita y revisada.
+#### Pantallas de datos (#9)
+
+Decisión y alternativas: [ADR-0007](docs/adr/0007-pantallas-de-datos.md). Plan, desviaciones y procedimiento Q-T9:
+`docs/superpowers/plans/2026-12-19-9-pantallas-datos.md`.
+
+- **Secciones** dentro de la ruta `Home` (no son rutas): `HomeSection` = `OVERVIEW`, `STATUS`, `LOCATION`, `TRIPS`, `STATS`,
+  `RAW`, `SETTINGS`, en `Screen.section`. Un `VehicleDataViewModel` por visita a `Home` (dueño de `RouteScopes`): lo leído
+  sigue al cambiar de sección y muere al salir de `Home`. Pantallas en `ui/home/`; formateadores puros (`StatusFormat`,
+  `TripsFormat`, `BudgetFormat`, `ForcePreview`, `GeoUri`) con literales en español.
+- **Peticiones solo por gesto**: llegar a `Home` no pide nada. La primera apertura de «Estado», «Ubicación», «Viajes» (mes en
+  curso) y «Estadísticas» (30 días) hace **una** petición; volver no la repite («Actualizar» sí); un día, otro mes o
+  «Desde siempre» se piden al tocarlos. «Datos en crudo» y «Ajustes» no piden nada a Kia. Un error no se reintenta solo.
+- **Lectura forzada**: solo con el estado ya leído y CCS2; `ForceRefreshDialog` muestra coste, cupo y la 12 V con su
+  antigüedad. `VehicleReader` decide de verdad. Tras doble toque solo se lanza una (`confirmForceRefresh()`).
+- **Vista en crudo**: siempre redactada, **sin interruptor «Mostrar sin redactar»** (QT9-2). El único camino del JSON a la UI
+  es `RawJsonRedactor`, en `VehicleDataViewModel.rawEntries`; no es seleccionable y no hay copiar. Residual conocido: las
+  claves del JSON no se redactan, y un par de coordenadas con espacio o con menos de 4 decimales pasa.
+- **«Abrir en mapas»**: `ui/home/MapsLauncher.kt` es el único fichero que abre algo fuera de la app: una vista
+  `geo:<lat>,<lon>?q=<lat>,<lon>` que construye `GeoUri.of` con números (sin etiqueta, extras ni selector forzado, sin
+  `<queries>`). Si no hay app de mapas, se avisa. Es la excepción única, revisada, a `noBrowser`.
+- **Reglas sobre fuentes nuevas** (`UiRulesTest`, `WiringRulesTest`): `noBrowser` con lista blanca para `MapsLauncher.kt`,
+  `mapsLauncherOnlyGeo` (exactamente un `startActivity(`, un `Intent(ACTION_VIEW, Uri.parse(`, un `catch` de
+  `ActivityNotFoundException` sin usar la excepción, firma de `openInMaps` sin `String` y `LocationScreen.kt` único
+  llamador), `rawOnlyThroughRedactor` (`\braw\b` en `ui/` solo en `VehicleDataViewModel.kt` y en líneas con
+  `RawJsonRedactor.`; `RawEntry(` solo allí; `Json {` solo en `core/`), `noSavedSecrets` y `viewModelsArePure` ampliadas a
+  `home/`, y `WiringRulesTest.coreIsNotExposed` (`budget` y `reader` solo `private`, sin `fun` ni `get()` que los devuelva).
+  Huecos conocidos (menores): `rawOnlyThroughRedactor` se salta con una desestructuración de un modelo con `raw`, y
+  `coreIsNotExposed` no ve un alias público con otro nombre.
+- **Cerrados de #8 en #9**: aviso `SELECTION_NOT_FORGOTTEN` si «Cambiar de vehículo» no consigue borrar la selección (M1), y el
+  texto de `unreadable_body` ya no atribuye todo al bloqueo del móvil (M3).
+- **No verificado en dispositivo** (sin emulador ni tests de UI de Compose): `FLAG_SECURE` en `LOCATION`, `TRIPS`, `STATS` y
+  `RAW`, también al cambiar de sección en la misma Activity y la miniatura de recientes; `geo:` con una app de mapas real y el
+  aviso sin ninguna; el `Slider` del tope; el desplazamiento de la vista en crudo; TalkBack y letra al 200 %; Atrás entre
+  secciones. **No verificado contra Kia**: toda lectura (formatos de viajes y estadísticas, unidades, `tripinfo`/`drvhistory`
+  en ICE/HEV, cuota y hora de reinicio): lo comprueba Q-T9.
+- `home/` recibe el vehículo mínimo de `AppRoute.Home` (sin VIN ni `raw`); ninguna sección necesita el VIN.
 
 **Pendiente para #10:** pantalla «Licencias», README de usuario y v0.1.0 (y `versionCode` real).
 
-**Pendiente tras Q-T1:** anotar el resultado en #8 (Tomás cierra la issue; el PR lleva `Refs #8`) y actualizar ADR-0002,
-ADR-0003 y ADR-0005 con lo confirmado en dispositivo.
+**Q-T1, hecha (2026-12-19):** #8 cerrada por Tomás; lo confirmado en dispositivo está en ADR-0002, ADR-0003 y ADR-0005.
+**Pendiente tras Q-T9:** anotar el resultado en #9 (Tomás la cierra; el PR lleva `Refs #9`) y pasar lo confirmado contra Kia
+(formatos, cuota, hora de reinicio) a ADR-0005 y a este fichero; lo hace el documenter de #10.
 
-### Primera prueba real (Q-T1)
+### Pruebas reales (Q-T1 hecha, Q-T9 pendiente)
 
-Procedimiento paso a paso, tabla de errores y qué anotar: sección «Primera prueba con la cuenta real (Q-T1)» del plan
-`docs/superpowers/plans/2026-12-19-8-pantallas-login.md`. Es de Tomás, con el APK release de `main` (nunca el debug) y
-después del merge. Reglas que no deben perderse: perfil de firma solo por «Abrir fichero…» y el fichero nunca en el repo,
-un worktree ni el scratchpad; un solo intento de login; no borrar datos de la app ni reinstalar para «resetear» (pone a cero
-el contador de ADR-0005).
+- **Q-T1 (#8), hecha el 2026-12-19 y superada**: login de la región 1 a la primera, lista de vehículos y reapertura sin carga.
+  Procedimiento en la sección «Primera prueba con la cuenta real (Q-T1)» del plan
+  `docs/superpowers/plans/2026-12-19-8-pantallas-login.md`. Perfil de firma solo por «Abrir fichero…», y el fichero nunca en el
+  repo, un worktree ni el scratchpad.
+- **Q-T9 (#9), pendiente**: primera lectura de datos contra Kia, 5 peticiones previstas (7 con la forzada) más las de una
+  posible renovación. Procedimiento paso a paso, coste por lectura, tabla de errores y qué anotar: sección «Prueba real de #9
+  (Q-T9)» de `docs/superpowers/plans/2026-12-19-9-pantallas-datos.md`. Es de Tomás, con el APK release de `main` (nunca el
+  debug), instalado **encima** del anterior y tras el merge.
+- Reglas comunes que no deben perderse: no borrar datos de la app ni reinstalar para «resetear» (pone a cero el contador de
+  ADR-0005); un paso cada vez y parar ante un código de límite; nada de datos, capturas ni coordenadas en la issue.
 
 ### Reglas de gitleaks (`.gitleaks.toml`)
 
@@ -252,8 +291,13 @@ triplete (`kia-fingerprint-triplet`) **no dependen del nombre del campo**.
   `LoginViewModelTest`; `ui/profile/`: `ProfileImportViewModelTest`, `BoundedTextReaderTest`; `ui/vehicles/`:
   `VehiclesViewModelTest`. `core/read/`: `SelectedVehicleCodecTest`. `core/`: `UiRulesTest` y ampliación de `WiringRulesTest`.
   Ampliados: `SessionManagerTest`, `KiaAuthApiTest`, `KiaResponseParserTest`, `DataStoreSecureStoreTest`
-  (`entriesAreTheClosedSet`) y `AccountSecretsTest`. Último run verde (373 tests, 0 fallos):
+  (`entriesAreTheClosedSet`) y `AccountSecretsTest`. Último run verde de #8 (373 tests, 0 fallos):
   https://github.com/techtsantana/kia-connect-android/actions/runs/50479310206
+- #9: `core/RawJsonRedactorTest`; `ui/home/`: `StatusFormatTest`, `TripsFormatTest`, `BudgetFormatTest`, `ForcePreviewTest`,
+  `GeoUriTest` y `VehicleDataViewModelTest`. Ampliados: `FakeAppGateway`, `AppViewModelTest` (`FLAG_SECURE` por sección, M1),
+  `UiRulesTest` y `WiringRulesTest`. Último run verde (418 tests, 0 fallos; lint sin errores; permisos y componentes del
+  manifiesto sin cambios) sobre el código de `7e1df43`:
+  https://github.com/techtsantana/kia-connect-android/actions/runs/50529017837
 
 ## Verificación
 
@@ -354,7 +398,7 @@ Decisión y consecuencias: [`docs/adr/0004-firma-del-apk-release.md`](docs/adr/0
   `code` OAuth ni cuerpos de respuesta. Todo pasa por `core/Redactor` (`vin`, `coordinates`, `secret`, `id`,
   `email`). Sin interceptor de log HTTP en v1.
 - **Pantallas** (#8, ver «Interfaz (`ui/`)»): la contraseña y el texto del perfil no entran en estado restaurable ni en
-  estados de ViewModel; `FLAG_SECURE` solo en login e importación; el portapapeles se borra tras leerlo; el vehículo
+  estados de ViewModel; `FLAG_SECURE` en login, importación y las secciones de ubicación, viajes, estadísticas y vista en crudo (#9); la vista en crudo siempre redactada; el portapapeles se borra tras leerlo; el vehículo
   elegido se guarda cifrado y sin VIN; ningún enlace ni navegador.
 - **Almacenamiento** (implementado en #4, ver «Almacén de secretos»): secretos cifrados con AES-256-GCM, clave en
   `AndroidKeyStore`, ciphertext en DataStore. No `EncryptedSharedPreferences`. Sin `android.util.Log`, `println` ni
@@ -382,10 +426,7 @@ Decisión y consecuencias: [`docs/adr/0004-firma-del-apk-release.md`](docs/adr/0
 Las reglas de este apartado resumen la sección C del plan de la v1 (#1). Con código y tests JVM hoy:
 `Redactor`, `allowBackup` y reglas de backup (`BackupRulesTest`), en `core/api/` los errores sin cuerpo y las
 fixtures sintéticas (#3), el almacén cifrado, la política de contraseña «solo si recordar» y la ausencia de logs
-en `src/main` (#4), la red segura, la validación del perfil, los vectores de firma y Stamp, y los errores sin datos (#6), y el presupuesto, el cupo de forzadas y los `toString` sin datos de conducción (#7), y la lógica de las pantallas, la ficha del vehículo y las reglas sobre fuentes de la UI (#8). **No verificado en dispositivo**: `AndroidKeystoreKeyProvider` y `SecureStoreFactory` (no hay
-emulador ni tests instrumentados en CI; la primera prueba real es la manual Q-T1 de #8 con el APK de #5), ni el
-comportamiento de `setUnlockedDeviceRequired` con el móvil bloqueado. **No verificado contra Kia**: todo el login (#6) y todas las lecturas (#7);
-se ignora si hay captcha, cuánto dura el refresh token CCI y si las redirecciones de *authorize* se quedan en el IDP.
+en `src/main` (#4), la red segura, la validación del perfil, los vectores de firma y Stamp, y los errores sin datos (#6), y el presupuesto, el cupo de forzadas y los `toString` sin datos de conducción (#7), y la lógica de las pantallas, la ficha del vehículo y las reglas sobre fuentes de la UI (#8), y el redactor del JSON en crudo, las secciones de datos y las reglas de `geo:` (#9). **Confirmado en dispositivo en Q-T1 (#8)**: `AndroidKeystoreKeyProvider` y `SecureStoreFactory` (reapertura sin carga) y el login de la región 1. **No verificado en dispositivo**: el comportamiento de `setUnlockedDeviceRequired` con el móvil bloqueado y todo lo de #9 (no hay emulador ni tests instrumentados en CI; la prueba manual es Q-T9). **No verificado contra Kia**: todas las lecturas (#7, #9), la cuota y la hora de reinicio; se ignora cuánto dura el refresh token CCI.
 
 ## Marcha atrás
 
@@ -394,5 +435,5 @@ Señal de problema: el workflow `APK Android` en rojo en `main`, o un APK que no
 
 ## Todavía no existe
 
-Pantallas de datos (estado, ubicación, viajes, vista en crudo), diálogo de lectura forzada y Ajustes del tope («quedan N peticiones hoy»; #9), pantalla «Licencias», README de usuario y v0.1.0 (#10), lectura forzada de vehículos sin CCS2 y `GET …/location` (fuera de alcance de #7), caché en disco de los datos del coche, trabajo en segundo plano, prueba real contra Kia (Q-T1) y en dispositivo, tests de UI de Compose (ADR-0006) e instrumentados, *certificate pinning*, Releases de GitHub y `versionCode` real (#10), R8 en release, Dependabot,
+Copiar la vista en crudo, mapa embebido, pantalla «Licencias», README de usuario y v0.1.0 (#10), lectura forzada de vehículos sin CCS2 y `GET …/location` (fuera de alcance de #7), caché en disco de los datos del coche, trabajo en segundo plano, prueba real de lecturas contra Kia (Q-T9) y de las pantallas de #9 en dispositivo, tests de UI de Compose (ADR-0006) e instrumentados, *certificate pinning*, Releases de GitHub y `versionCode` real (#10), R8 en release, Dependabot,
 `gradle/verification-metadata.xml` (incluida la dependencia kotlinx-serialization), secret scanning/push protection de GitHub (configuración del repo).
