@@ -1,9 +1,9 @@
 # AGENTS.md — kia-connect-android
 
-Actualizado: 2026-12-19
+Actualizado: 2026-12-20
 
 App Android nativa (Kotlin + Jetpack Compose) de **solo lectura** para ver datos de un Kia vía la API no
-oficial de Kia Connect Europa. Repo público. Estado: esqueleto (#2), parseo de respuestas (#3), almacén cifrado de secretos (#4), build release no depurable firmada en CI (#5) y login con renovación de token (#6), lectura con presupuesto diario de peticiones (#7) y pantallas de importar el perfil de firma, login y elegir vehículo (#8) y pantallas de datos del coche (#9): un único permiso (`INTERNET`). La UI solo habla con `AppGateway`; tras elegir coche, `Home` ofrece siete secciones (resumen, estado con lectura forzada, ubicación, viajes, estadísticas, vista en crudo redactada y ajustes). **Q-T1 (2026-12-19, #8) confirmó en un móvil real** el login de la región 1, la lista de vehículos y el descifrado al reabrir; **ninguna lectura de datos se ha probado contra Kia** ni la UI de #9 en dispositivo (solo MockWebServer, vectores sintéticos y tests JVM): la primera prueba de lectura es Q-T9 (ver «Pruebas reales (Q-T1 hecha, Q-T9 pendiente)»). Decisión de stack y build: [`docs/adr/0001-stack-y-build.md`](docs/adr/0001-stack-y-build.md).
+oficial de Kia Connect Europa. Repo público. Estado: esqueleto (#2), parseo de respuestas (#3), almacén cifrado de secretos (#4), build release no depurable firmada en CI (#5) y login con renovación de token (#6), lectura con presupuesto diario de peticiones (#7) y pantallas de importar el perfil de firma, login y elegir vehículo (#8) pantallas de datos del coche (#9) y cobertura del estado según el coche (#20): un único permiso (`INTERNET`). La UI solo habla con `AppGateway`; tras elegir coche, `Home` ofrece siete secciones (resumen, estado con lectura forzada, ubicación, viajes, estadísticas, vista en crudo redactada y ajustes). **Q-T1 (2026-12-19, #8) confirmó en un móvil real** el login de la región 1, la lista de vehículos y el descifrado al reabrir; **ninguna lectura de datos se ha probado contra Kia** ni la UI de #9 en dispositivo (solo MockWebServer, vectores sintéticos y tests JVM): la primera prueba de lectura es Q-T9 (ver «Pruebas reales (Q-T1 hecha, Q-T9 pendiente)»). Decisión de stack y build: [`docs/adr/0001-stack-y-build.md`](docs/adr/0001-stack-y-build.md).
 
 ## Estructura y capas
 
@@ -12,7 +12,7 @@ Módulo único `:app`, paquete `io.github.techtsantana.kiaconnect` (`app/src/mai
 | Paquete | Qué es | Regla |
 |---|---|---|
 | `core/` | Kotlin puro (`Redactor`) | Sin `android.*`: debe poder testearse en JVM |
-| `core/api/` | Parseo de respuestas de Kia (#3, #7): `KiaResponseParser` (`parseVehicles`, `parseCarStatus`, ubicación, viajes de mes y día, estadísticas de conducción y sobre del despertar), modelos `Vehicle`, `VehicleStatus` y `TripModels.kt` (`ParkLocation`, `MonthTrips`, `DayTrips`, `DrivingHistory`…), `ApiResult`/`ApiError`, y los internos `Ccs2StatusMapper`, `TripStatsMapper` y `JsonPaths` | Kotlin puro, sin red. Ver «Parseo de la API» |
+| `core/api/` | Parseo de respuestas de Kia (#3, #7): `KiaResponseParser` (`parseVehicles`, `parseCarStatus`, ubicación, viajes de mes y día, estadísticas de conducción y sobre del despertar), modelos `Vehicle`, `VehicleStatus` y `TripModels.kt` (`ParkLocation`, `MonthTrips`, `DayTrips`, `DrivingHistory`…), `StatusCodes.kt` (#20: `SeatClimate`, `FuelEconomyUnit`), `ApiResult`/`ApiError`, y los internos `Ccs2StatusMapper`, `TripStatsMapper` y `JsonPaths` | Kotlin puro, sin red. Ver «Parseo de la API» |
 | `core/secure/` | Almacén cifrado (#4): `SecureStore`/`SecureEntry` (conjunto cerrado de entradas), `AesGcmCipher` + `DecryptResult`, `KeyProvider`, `AccountSecrets` (política de la cuenta) | Kotlin puro (`javax.crypto` sí, `android.*` no). Ver «Almacén de secretos» |
 | `data/secure/` | `DataStoreSecureStore` (sin `android.*`, se prueba en JVM), `AndroidKeystoreKeyProvider` y `SecureStoreFactory` | `android.*` solo en el proveedor y la fábrica |
 | `core/auth/` | Login y sesión (#6): `SessionManager` (`login`, `accessGrant`, `onAccessRejected`, `logout`, `importSigningProfile`, `forgetPassword`, `state`, `profileStatus`, `selectedVehicle`, `saveSelectedVehicle`, `forgetSelectedVehicle`), `AuthApi`, `SigningProfile`/`SigningProfileParser`, `CciFingerprint`, `CcapiStamp`, `PasswordCipher`, `CciResponseParser`, `SignInRedirect`, `TokenSet`/`TokenSetCodec`, `AuthResult`/`AuthError`, `LoginThrottle`, `RequestGate` | Kotlin puro (`javax.crypto` sí, `android.*` no). Único import de OkHttp: `HttpUrl` en `SignInRedirect`. Ver «Autenticación y red» |
@@ -41,6 +41,13 @@ Módulo único `:app`, paquete `io.github.techtsantana.kiaconnect` (`app/src/mai
   `KiaResponseParser` captura cualquier fallo como `Malformed(UNEXPECTED_SHAPE)` sin guardar la excepción.
 - `VehicleStatus` conserva el JSON entero en `raw`; un dato que no se entiende queda en `null`. `ParkLocation.raw` guarda
   solo el objeto de ubicación del que se leen las coordenadas (`gpsDetail` si es un objeto no vacío, si no `resMsg`; S10).
+- `VehicleStatus.notReported` (#20, `Set<StatusField>`): los campos opcionales cuya ruta no existe en el estado o vale
+  `JsonNull` (`Ccs2StatusMapper.FIELD_PATHS`: autonomías EV/combustión, tres consumos, techo solar, presión de cada rueda,
+  fallo de la 12 V, temperatura exterior y los cuatro asientos). Un valor presente pero ilegible (255, 4095, texto) **no** entra:
+  eso es «sin lectura». `Tires.pressureUnitCode` guarda el entero crudo de la unidad de presión. `toString` imprime los
+  nombres de `StatusField` y sigue terminando en `raw=<omitido>`.
+- `StatusCodes.kt` (#20) deriva de hyundai_kia_connect_api (`const.py`) y está en `THIRD_PARTY_NOTICES.md`: `SeatClimate.fromCode`
+  (0 y 2 apagado, 1 encendido, 3-5 ventilación, 6-8 calefacción) y `FuelEconomyUnit.fromCode` (0..9); fuera de la tabla, `null`.
 - Los `toString` de los modelos de viaje y estadísticas no imprimen datos de conducción (S11): `TripSummary`,
   `DayTripCount`, `Trip`, `DrivingPeriodStats` y `DailyDrivingStats` dan `<Clase>(<redactado>)`, y `MonthTrips`,
   `DayTrips` y `DrivingHistory` solo tamaños y `raw=<omitido>` (`TripStatsMapperTest.toStringHidesDrivingData`).
@@ -237,22 +244,53 @@ Decisión y alternativas: [ADR-0007](docs/adr/0007-pantallas-de-datos.md). Plan,
   en ICE/HEV, cuota y hora de reinicio): lo comprueba Q-T9.
 - `home/` recibe el vehículo mínimo de `AppRoute.Home` (sin VIN ni `raw`); ninguna sección necesita el VIN.
 
+#### Cobertura de «Estado» según el coche (#20)
+
+Plan, desviaciones y procedimiento Q-T20: `docs/superpowers/plans/2026-12-20-20-cobertura-estado.md`. Sin ADR (es
+presentación, sin peticiones nuevas ni nada en disco).
+
+- **Qué resuelve**: un coche sin CCS2 se lee igual por `…/ccs2/carstatus/latest` (no hay mapper del formato antiguo para el
+  estado en caché), pero no manda todas las claves. `StatusFormat.blocks(status, engine)` saca de su bloque lo que
+  `notReported` dice que no llega y lo pone en un octavo bloque «No disponible en este coche» (solo si tiene filas), con
+  `NOT_SENT` («No lo envía este coche»), `NOT_APPLICABLE` («No aplica a este motor») o `NO_WHEEL_SENSOR`. «sin lectura» queda
+  solo para lo que llega sin dato.
+- **Reglas de presentación**: autonomía eléctrica y de combustión según `EngineType` (EV: la eléctrica es la total; HEV e ICE:
+  ninguna de las dos, `NOT_APPLICABLE`; PHEV y desconocido: según `notReported`). Presiones: sin unidad de presión válida y
+  con `pressureUnitCode` presente, cada rueda muestra solo su aviso y «Presión de cada rueda» va a «No disponible». Asientos
+  con texto («Apagado», «Calefacción baja»…; un código fuera de tabla sigue como «código N»). Consumos con su unidad
+  (`L/100 km`…; unidad desconocida → «(unidad desconocida)»).
+- **«En esta visita»**: `VehicleDataViewModel.visitUsed` (en memoria, calculado dentro de `readBudget()`, sin llamadas nuevas)
+  es lo gastado desde el primer contador de la visita; con otro día, vuelve a empezar. `BudgetFormat.visitLine` lo pinta en
+  «Ajustes» junto a `settings_costs` (qué cuesta cada gesto). No hay desglose por tipo de petición: exigiría cambiar
+  `RequestGate`/`RequestBudget`.
+- **Q-T9, las 18 peticiones**: las explicó Tomás (pulsó «Actualizar»); no hay fallo del presupuesto.
+- **Sin cambios** en `core/budget`, `core/read`, `core/auth`, `data/`, `UiRulesTest` ni `WiringRulesTest`.
+- **No verificado** (lo comprueba Q-T20, ni contra Kia ni en dispositivo): H20-1 qué claves manda de verdad el coche (Q20-1 y
+  Q20-2 sin respuesta; la fixture `carstatus_latest_no_ccs2.json` sigue la hipótesis); H20-2 la tabla de asientos en Europa;
+  H20-3 que la unidad del consumo coincide con la del cuadro del coche; H20-4 que una unidad de presión fuera de 0..2 es «sin
+  sensor en cada rueda»; H20-5 que la base de «En esta visita» se toma antes de la primera lectura.
+
 **Pendiente para #10:** pantalla «Licencias», README de usuario y v0.1.0 (y `versionCode` real).
 
 **Q-T1, hecha (2026-12-19):** #8 cerrada por Tomás; lo confirmado en dispositivo está en ADR-0002, ADR-0003 y ADR-0005.
 **Pendiente tras Q-T9:** anotar el resultado en #9 (Tomás la cierra; el PR lleva `Refs #9`) y pasar lo confirmado contra Kia
 (formatos, cuota, hora de reinicio) a ADR-0005 y a este fichero; lo hace el documenter de #10.
 
-### Pruebas reales (Q-T1 hecha, Q-T9 pendiente)
+### Pruebas reales (Q-T1 hecha, Q-T9 hecha, Q-T20 pendiente)
 
 - **Q-T1 (#8), hecha el 2026-12-19 y superada**: login de la región 1 a la primera, lista de vehículos y reapertura sin carga.
   Procedimiento en la sección «Primera prueba con la cuenta real (Q-T1)» del plan
   `docs/superpowers/plans/2026-12-19-8-pantallas-login.md`. Perfil de firma solo por «Abrir fichero…», y el fichero nunca en el
   repo, un worktree ni el scratchpad.
-- **Q-T9 (#9), pendiente**: primera lectura de datos contra Kia, 5 peticiones previstas (7 con la forzada) más las de una
+- **Q-T9 (#9), hecha el 2026-12-20**: la mayor parte de «Estado» se lee; lo que faltaba dio lugar a #20. Las 18 peticiones
+  gastadas se debieron a «Actualizar». Procedimiento original: primera lectura de datos contra Kia, 5 peticiones previstas (7 con la forzada) más las de una
   posible renovación. Procedimiento paso a paso, coste por lectura, tabla de errores y qué anotar: sección «Prueba real de #9
   (Q-T9)» de `docs/superpowers/plans/2026-12-19-9-pantallas-datos.md`. Es de Tomás, con el APK release de `main` (nunca el
   debug), instalado **encima** del anterior y tras el merge.
+- **Q-T20 (#20), pendiente**: con el APK release de `main` tras el merge, instalado encima. Coste previsto: 1 petición (3 con
+  renovación; unas 15 si sale el login). Procedimiento en «Q-T20» del plan
+  `docs/superpowers/plans/2026-12-20-20-cobertura-estado.md`. Reglas propias: **un solo intento de login** si sale la pantalla
+  de login, **no tocar «Forzar lectura»** y **no subir capturas a la issue** (solo etiquetas de filas y «sí/no»).
 - Reglas comunes que no deben perderse: no borrar datos de la app ni reinstalar para «resetear» (pone a cero el contador de
   ADR-0005); un paso cada vez y parar ante un código de límite; nada de datos, capturas ni coordenadas en la issue.
 
@@ -298,6 +336,10 @@ triplete (`kia-fingerprint-triplet`) **no dependen del nombre del campo**.
   `UiRulesTest` y `WiringRulesTest`. Último run verde (418 tests, 0 fallos; lint sin errores; permisos y componentes del
   manifiesto sin cambios) sobre el código de `7e1df43`:
   https://github.com/techtsantana/kia-connect-android/actions/runs/50529017837
+- #20: `core/api/StatusCodesTest` (nuevo) y fixture `carstatus_latest_no_ccs2.json`; ampliados `Ccs2StatusMapperTest`,
+  `ui/home/StatusFormatTest`, `BudgetFormatTest` (`visitLine`) y `VehicleDataViewModelTest` (`visitUsed`). Último run verde
+  (433 tests, 0 fallos; lint sin errores) sobre el código de `4bd5d4d`:
+  https://github.com/techtsantana/kia-connect-android/actions/runs/50644485081
 
 ## Verificación
 
@@ -435,5 +477,5 @@ Señal de problema: el workflow `APK Android` en rojo en `main`, o un APK que no
 
 ## Todavía no existe
 
-Copiar la vista en crudo, mapa embebido, pantalla «Licencias», README de usuario y v0.1.0 (#10), lectura forzada de vehículos sin CCS2 y `GET …/location` (fuera de alcance de #7), caché en disco de los datos del coche, trabajo en segundo plano, prueba real de lecturas contra Kia (Q-T9) y de las pantallas de #9 en dispositivo, tests de UI de Compose (ADR-0006) e instrumentados, *certificate pinning*, Releases de GitHub y `versionCode` real (#10), R8 en release, Dependabot,
+Copiar la vista en crudo, mapa embebido, pantalla «Licencias», README de usuario y v0.1.0 (#10), lectura forzada de vehículos sin CCS2 (`GET …/status` en formato antiguo, con su mapper; fuera de alcance de #7 y #20, a abrir como issue aparte tras Q-T20) y `GET …/location` (fuera de alcance de #7), caché en disco de los datos del coche, trabajo en segundo plano, desglose del contador por tipo de petición, prueba real de la cobertura de #20 (Q-T20) y de las pantallas de #9 en dispositivo, tests de UI de Compose (ADR-0006) e instrumentados, *certificate pinning*, Releases de GitHub y `versionCode` real (#10), R8 en release, Dependabot,
 `gradle/verification-metadata.xml` (incluida la dependencia kotlinx-serialization), secret scanning/push protection de GitHub (configuración del repo).
