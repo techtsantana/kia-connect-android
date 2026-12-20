@@ -282,7 +282,7 @@ presentación, sin peticiones nuevas ni nada en disco).
   Procedimiento en la sección «Primera prueba con la cuenta real (Q-T1)» del plan
   `docs/superpowers/plans/2026-12-19-8-pantallas-login.md`. Perfil de firma solo por «Abrir fichero…», y el fichero nunca en el
   repo, un worktree ni el scratchpad.
-- **Q-T9 (#9), hecha el 2026-12-20**: la mayor parte de «Estado» se lee; lo que faltaba dio lugar a #20. Las 18 peticiones
+- **Q-T9 (#9), hecha el 2026-12-20** ([resultado en #9](https://github.com/techtsantana/kia-connect-android/issues/9#issuecomment-7888755140)): Ubicación, Viajes, Estadísticas y vista en crudo, bien; «Estado», se lee en gran parte (lo que faltaba dio lugar a #20); `FLAG_SECURE`: las capturas solo salieron de Estado, como se esperaba. Las 18 peticiones
   gastadas se debieron a «Actualizar». Procedimiento original: primera lectura de datos contra Kia, 5 peticiones previstas (7 con la forzada) más las de una
   posible renovación. Procedimiento paso a paso, coste por lectura, tabla de errores y qué anotar: sección «Prueba real de #9
   (Q-T9)» de `docs/superpowers/plans/2026-12-19-9-pantallas-datos.md`. Es de Tomás, con el APK release de `main` (nunca el
