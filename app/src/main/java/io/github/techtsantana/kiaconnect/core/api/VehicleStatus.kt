@@ -36,6 +36,11 @@ data class VehicleStatus(
     val battery12v: Battery12V,
     val climate: Climate,
     val warnings: Warnings,
+    /**
+     * Campos opcionales que no llegan (#20): su ruta no existe en `state.Vehicle` o vale `null`. Una clave presente con
+     * un valor que no se entiende no está aquí: es «sin lectura».
+     */
+    val notReported: Set<StatusField>,
     /** `state.Vehicle` completo, incluido lo desconocido. */
     val raw: JsonObject,
 ) {
@@ -44,7 +49,18 @@ data class VehicleStatus(
         "VehicleStatus(updatedAt=$updatedAt, engineRunning=$engineRunning, odometerKm=$odometerKm, " +
             "fuel=$fuel, range=$range, doors=$doors, windows=$windows, hoodOpen=$hoodOpen, " +
             "trunkOpen=$trunkOpen, sunroofOpen=$sunroofOpen, lights=$lights, tires=$tires, " +
-            "battery12v=$battery12v, climate=$climate, warnings=$warnings, raw=<omitido>)"
+            "battery12v=$battery12v, climate=$climate, warnings=$warnings, notReported=$notReported, raw=<omitido>)"
+}
+
+/** Campos opcionales cuya clave puede no llegar según el coche (#20). */
+enum class StatusField {
+    RANGE_EV, RANGE_ICE,
+    ECONOMY_ACCUMULATED, ECONOMY_DRIVE, ECONOMY_AFTER_REFUEL,
+    SUNROOF,
+    TIRE_PRESSURE_FRONT_LEFT, TIRE_PRESSURE_FRONT_RIGHT, TIRE_PRESSURE_REAR_LEFT, TIRE_PRESSURE_REAR_RIGHT,
+    BATTERY_FAIL_WARNING,
+    OUTSIDE_TEMPERATURE,
+    SEAT_DRIVER, SEAT_PASSENGER, SEAT_REAR_LEFT, SEAT_REAR_RIGHT,
 }
 
 data class Fuel(val levelPercent: Int?, val lowWarning: Boolean?, val averageEconomy: FuelEconomy?)
@@ -94,6 +110,8 @@ data class Tires(
     val rearRight: Tire,
     val anyLowPressureWarning: Boolean?,
     val unit: PressureUnit?,
+    /** `Chassis.Axle.Tire.PressureUnit` tal cual (entero), también fuera de 0..2 (p. ej. 3, sin sensor por rueda). */
+    val pressureUnitCode: Int?,
 )
 
 data class Battery12V(val percent: Int?, val autoCutPreWarning: Boolean?, val failWarning: Boolean?)

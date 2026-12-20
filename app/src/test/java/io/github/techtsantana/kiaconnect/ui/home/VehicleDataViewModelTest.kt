@@ -463,6 +463,52 @@ class VehicleDataViewModelTest {
         assertNull(vm.notice.value)
     }
 
+    /** CA13 de #20: la base es el primer contador leído; sin llamadas de más al gateway. */
+    @Test
+    fun visitUsageCountsFromFirstRead() {
+        programAll()
+        val vm = newVm()
+        assertNull(vm.visitUsed.value)
+
+        vm.onSectionOpened(HomeSection.OVERVIEW)
+        assertEquals(0, vm.visitUsed.value)
+        assertEquals(1, gateway.count("budgetStatus"))
+
+        gateway.budget = budget.copy(used = 13)
+        vm.onSectionOpened(HomeSection.STATUS)
+        assertEquals(3, vm.visitUsed.value)
+        assertEquals(2, gateway.count("budgetStatus"))
+
+        // Un contador ilegible no cambia lo contado en la visita.
+        gateway.budget = null
+        vm.refreshStatus()
+        assertEquals(3, vm.visitUsed.value)
+
+        // Un contador por debajo de la base no da negativo.
+        gateway.budget = budget.copy(used = 5)
+        vm.onSectionOpened(HomeSection.SETTINGS)
+        assertEquals(0, vm.visitUsed.value)
+    }
+
+    /** CA13 de #20: con un día nuevo, la base pasa a (día nuevo, 0). */
+    @Test
+    fun visitUsageResetsOnNewDay() {
+        gateway.budget = budget.copy(used = 10)
+        val vm = newVm()
+        vm.onSectionOpened(HomeSection.OVERVIEW)
+        assertEquals(0, vm.visitUsed.value)
+
+        val nextDay = budget.day.plusDays(1)
+        gateway.budget = budget.copy(day = nextDay, used = 2)
+        vm.onSectionOpened(HomeSection.SETTINGS)
+        assertEquals(2, vm.visitUsed.value)
+
+        gateway.budget = budget.copy(day = nextDay, used = 4)
+        vm.onSectionOpened(HomeSection.SETTINGS)
+        assertEquals(4, vm.visitUsed.value)
+        assertEquals(3, gateway.count("budgetStatus"))
+    }
+
     /** CA19: ningún toString ni estado publicado lleva posición, VIN, el id completo, el 12 V ni cifras de viajes. */
     @Test
     fun toStringsHideData() {

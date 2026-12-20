@@ -14,8 +14,9 @@ import io.github.techtsantana.kiaconnect.ui.StatusText
 import java.time.ZoneId
 
 /**
- * «Estado» (#9): hora del dato, fuente, «Leído por la app», los siete bloques, «Actualizar» y «Forzar lectura» (solo con
- * el estado ya leído en la visita y si el coche es CCS2). Admite capturas: no lleva la posición (QT9-1 = a).
+ * «Estado» (#9): hora del dato, fuente, «Leído por la app», los siete bloques (más «No disponible en este coche» si hay
+ * algo que no llega o no aplica al motor, #20), «Actualizar» y «Forzar lectura» (solo con el estado ya leído en la visita
+ * y si el coche es CCS2). Admite capturas: no lleva la posición (QT9-1 = a).
  */
 @Composable
 internal fun StatusScreen(
@@ -54,7 +55,7 @@ internal fun StatusScreen(
                 } else {
                     Text(stringResource(R.string.status_force_unsupported))
                 }
-                StatusFormat.blocks(view.status).forEach { InfoBlockView(it) }
+                StatusFormat.blocks(view.status, data.vehicle.engineType).forEach { InfoBlockView(it) }
             }
         }
     }
