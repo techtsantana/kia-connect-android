@@ -56,6 +56,13 @@ jobs:
           cp "${apks[0]}" "$RUNNER_TEMP/unsigned/app-release-unsigned.apk"
           echo "sha256=$(sha256sum "$RUNNER_TEMP/unsigned/app-release-unsigned.apk" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
+      # #27: huella de los AAR de Filament y nativas del release (solo arm64-v8a, lista cerrada).
+      - name: Huellas de Filament y librerías nativas
+        run: |
+          set -euo pipefail
+          bash .github/scripts/verify-filament-aars.sh
+          bash .github/scripts/verify-native-libs.sh "$RUNNER_TEMP/unsigned/app-release-unsigned.apk" arm64-v8a
+
       - name: Subir APK sin firmar (intermedio)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

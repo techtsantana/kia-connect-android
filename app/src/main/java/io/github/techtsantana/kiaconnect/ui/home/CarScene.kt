@@ -1,0 +1,415 @@
+package io.github.techtsantana.kiaconnect.ui.home
+
+import android.app.ActivityManager
+import android.content.Context
+import android.view.Choreographer
+import android.view.Surface
+import android.view.TextureView
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.google.android.filament.Camera
+import com.google.android.filament.Engine
+import com.google.android.filament.EntityManager
+import com.google.android.filament.Filament
+import com.google.android.filament.IndirectLight
+import com.google.android.filament.LightManager
+import com.google.android.filament.MaterialInstance
+import com.google.android.filament.Renderer
+import com.google.android.filament.Scene
+import com.google.android.filament.SwapChain
+import com.google.android.filament.View
+import com.google.android.filament.Viewport
+import com.google.android.filament.android.UiHelper
+import com.google.android.filament.gltfio.AssetLoader
+import com.google.android.filament.gltfio.FilamentAsset
+import com.google.android.filament.gltfio.Gltfio
+import com.google.android.filament.gltfio.ResourceLoader
+import com.google.android.filament.gltfio.UbershaderProvider
+import io.github.techtsantana.kiaconnect.R
+import io.github.techtsantana.kiaconnect.ui.theme.AppColors
+import io.github.techtsantana.kiaconnect.ui.theme.Palette
+import java.io.File
+import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+/**
+ * El coche en 3D de Inicio (#27), con Filament 1.82.0. Es el único fichero que usa Filament
+ * (UiRulesTest.filamentOnlyInCarScene). Pinta en un `TextureView`, que se compone dentro de la ventana: le alcanza la
+ * marca de ventana segura igual que al resto de la UI. El motor se crea al entrar en Inicio y se destruye al salir; los
+ * frames se piden solo cuando [RenderScheduler] lo dice (nada de bucle continuo) y se dejan de pedir con la app en
+ * segundo plano. Solo se carga el recurso `car_v1.glb`, el modelo propio empaquetado; al motor solo le llegan colores y
+ * ángulos, ningún dato del coche ni de la cuenta. Si el arranque falla con una excepción, se llama a [onFailed] y
+ * Inicio pasa a la silueta 2D; la marca de arranque queda puesta.
+ */
+@Composable
+internal fun CarScene(
+    looks: Map<CarPart, PartLook>,
+    camera: OrbitCamera,
+    palette: Palette,
+    onFailed: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val failed = rememberUpdatedState(onFailed)
+    val scene = remember { CarRenderer.create(context) }
+    if (scene == null) {
+        LaunchedEffect(Unit) { failed.value() }
+        return
+    }
+    DisposableEffect(scene, lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> scene.start()
+                Lifecycle.Event.ON_STOP -> scene.stop()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            scene.destroy()
+        }
+    }
+    SideEffect { scene.update(looks, camera, palette) }
+    AndroidView(
+        factory = { ctx ->
+            TextureView(ctx).apply {
+                isOpaque = false
+                importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                scene.attach(this)
+            }
+        },
+        modifier = modifier,
+    )
+}
+
+/** Silueta 2D o coche 3D según el móvil y la marca de arranque (#27). */
+@Composable
+internal fun rememberCarViewMode(): CarViewMode {
+    val context = LocalContext.current
+    return remember(context) {
+        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val gles = manager?.deviceConfigurationInfo?.reqGlEsVersion ?: 0
+        val lowRam = manager?.isLowRamDevice ?: true
+        CarSceneSupport.mode(gles, lowRam, CarSceneGuard.isPending(context), initFailed = false)
+    }
+}
+
+/**
+ * Marca de arranque (#27, P7): un fichero **vacío** `car3d_pending` en `noBackupFilesDir` (fuera del backup), sin
+ * datos. Se crea antes de arrancar el motor y se borra tras el primer frame con el modelo cargado o al cerrar el motor
+ * sin fallos; si la app se cierra en código nativo, queda puesta y el siguiente arranque usa la silueta 2D. «Volver a
+ * probar el coche en 3D» (Ajustes) la borra. Solo se crea, se consulta y se borra (UiRulesTest.carSceneGuardOnlyMarks).
+ */
+internal object CarSceneGuard {
+    fun isPending(context: Context): Boolean = mark(context).exists()
+
+    /** false si no se ha podido crear: entonces no se arranca el motor. */
+    fun markPending(context: Context): Boolean = try {
+        val file = mark(context)
+        file.exists() || file.createNewFile()
+    } catch (e: IOException) {
+        false
+    }
+
+    fun clear(context: Context) {
+        mark(context).delete()
+    }
+
+    private fun mark(context: Context): File = File(context.noBackupFilesDir, "car3d_pending")
+}
+
+/** Todo lo de Filament de una visita a Inicio. Se usa solo desde el hilo principal. */
+private class CarRenderer private constructor(
+    private val context: Context,
+    private val engine: Engine,
+    private val renderer: Renderer,
+    private val scene: Scene,
+    private val view: View,
+    private val cameraEntity: Int,
+    private val camera: Camera,
+    private val sun: Int,
+    private val indirectLight: IndirectLight,
+    private val materials: UbershaderProvider,
+    private val assetLoader: AssetLoader,
+    private val resourceLoader: ResourceLoader,
+    private val asset: FilamentAsset,
+) {
+    private val scheduler = RenderScheduler()
+    private val uiHelper = UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK)
+    private val choreographer = Choreographer.getInstance()
+    private val parts: Map<CarPart, MaterialInstance> = CarPart.entries.mapNotNull { part -> instanceOf(part.name)?.let { part to it } }.toMap()
+    private val decorPaint = listOfNotNull(instanceOf("BODY"), instanceOf("ROOF"))
+    private val rims = listOf("RIM_FRONT_LEFT", "RIM_FRONT_RIGHT").mapNotNull { instanceOf(it) } +
+        listOf("RIM_REAR_LEFT", "RIM_REAR_RIGHT").mapNotNull { instanceOf(it) }
+    private var swapChain: SwapChain? = null
+    private var aspect = 1f
+    private var started = true
+    private var posted = false
+    private var destroyed = false
+    private var firstFrame = false
+    private var lastLooks: Map<CarPart, PartLook>? = null
+    private var lastCamera: OrbitCamera? = null
+    private var lastPalette: Palette? = null
+
+    private val frame = Choreographer.FrameCallback { frameTimeNanos -> onFrame(frameTimeNanos) }
+
+    init {
+        uiHelper.setOpaque(false)
+        uiHelper.setRenderCallback(object : UiHelper.RendererCallback {
+            override fun onNativeWindowChanged(surface: Surface) {
+                swapChain?.let { engine.destroySwapChain(it) }
+                swapChain = engine.createSwapChain(surface, uiHelper.swapChainFlags)
+                invalidate()
+            }
+
+            override fun onDetachedFromSurface() {
+                swapChain?.let {
+                    engine.destroySwapChain(it)
+                    engine.flushAndWait()
+                }
+                swapChain = null
+            }
+
+            override fun onResized(width: Int, height: Int) {
+                view.setViewport(Viewport(0, 0, width, height))
+                aspect = if (height > 0) width.toFloat() / height else 1f
+                applyCamera()
+                invalidate()
+            }
+        })
+    }
+
+    fun attach(textureView: TextureView) {
+        if (!destroyed) uiHelper.attachTo(textureView)
+    }
+
+    fun update(looks: Map<CarPart, PartLook>, orbit: OrbitCamera, palette: Palette) {
+        if (destroyed) return
+        if (looks != lastLooks || palette != lastPalette) {
+            lastLooks = looks
+            lastPalette = palette
+            applyLooks(looks, palette)
+            invalidate()
+        }
+        if (orbit != lastCamera) {
+            lastCamera = orbit
+            applyCamera()
+            invalidate()
+        }
+    }
+
+    fun start() {
+        started = true
+        invalidate()
+    }
+
+    fun stop() {
+        started = false
+        if (posted) choreographer.removeFrameCallback(frame)
+        posted = false
+    }
+
+    private fun invalidate() {
+        scheduler.invalidate()
+        requestFrame()
+    }
+
+    /** El único sitio que pide frames: solo si el planificador quiere uno. */
+    private fun requestFrame() {
+        if (destroyed || !started || posted || !scheduler.wantsFrame()) return
+        posted = true
+        choreographer.postFrameCallback(frame)
+    }
+
+    private fun onFrame(frameTimeNanos: Long) {
+        posted = false
+        if (destroyed || !started) return
+        val chain = swapChain
+        if (chain != null && uiHelper.isReadyToRender && renderer.beginFrame(chain, frameTimeNanos)) {
+            renderer.render(view)
+            renderer.endFrame()
+            if (!firstFrame) {
+                firstFrame = true
+                CarSceneGuard.clear(context)
+            }
+            if (scheduler.onFrameRendered()) requestFrame()
+        } else if (chain != null) {
+            requestFrame()
+        }
+    }
+
+    private fun applyCamera() {
+        val orbit = lastCamera ?: return
+        val eye = CarSceneModel.eye(orbit)
+        val target = CarSceneModel.TARGET
+        camera.lookAt(
+            eye.x.toDouble(), eye.y.toDouble(), eye.z.toDouble(),
+            target.x.toDouble(), target.y.toDouble(), target.z.toDouble(),
+            0.0, 1.0, 0.0,
+        )
+        camera.setProjection(
+            orbit.fovDeg.toDouble(),
+            aspect.toDouble(),
+            CarSceneModel.NEAR.toDouble(),
+            CarSceneModel.FAR.toDouble(),
+            Camera.Fov.VERTICAL,
+        )
+    }
+
+    private fun applyLooks(looks: Map<CarPart, PartLook>, palette: Palette) {
+        for ((part, instance) in parts) {
+            val look = looks[part] ?: CarSceneModel.look(part, null, palette)
+            val base = AppColors.toLinear(look.baseColor)
+            val alpha = when {
+                !look.visible -> 0f
+                look.ghost -> palette.carGhostAlpha
+                else -> base[3]
+            }
+            instance.setParameter("baseColorFactor", base[0], base[1], base[2], alpha)
+            val emissive = look.emissive?.let { AppColors.toLinear(it) } ?: floatArrayOf(0f, 0f, 0f, 1f)
+            instance.setParameter("emissiveFactor", emissive[0], emissive[1], emissive[2])
+            instance.setParameter("emissiveStrength", look.emissiveStrength)
+            // Las piezas opacas escriben profundidad; las «fantasma», no (se ve lo que hay detrás).
+            instance.setDepthWrite(alpha >= OPAQUE_ALPHA)
+        }
+        val paint = AppColors.toLinear(palette.carPaint)
+        decorPaint.forEach { it.setParameter("baseColorFactor", paint[0], paint[1], paint[2], 1f) }
+        val rim = AppColors.toLinear(palette.carRim)
+        rims.forEach { it.setParameter("baseColorFactor", rim[0], rim[1], rim[2], 1f) }
+    }
+
+    private fun instanceOf(name: String): MaterialInstance? {
+        val entity = asset.getFirstEntityByName(name)
+        if (entity == 0) return null
+        val manager = engine.renderableManager
+        val instance = manager.getInstance(entity)
+        if (instance == 0) return null
+        return manager.getMaterialInstanceAt(instance, 0)
+    }
+
+    /** Orden de los ejemplos de Filament: superficie, recursos del modelo, luces, vista, escena, cámara, motor. */
+    fun destroy() {
+        if (destroyed) return
+        stop()
+        destroyed = true
+        uiHelper.detach()
+        swapChain?.let { engine.destroySwapChain(it) }
+        swapChain = null
+        assetLoader.destroyAsset(asset)
+        resourceLoader.destroy()
+        assetLoader.destroy()
+        materials.destroyMaterials()
+        materials.destroy()
+        engine.destroyEntity(sun)
+        EntityManager.get().destroy(sun)
+        engine.destroyIndirectLight(indirectLight)
+        engine.destroyRenderer(renderer)
+        engine.destroyView(view)
+        engine.destroyScene(scene)
+        engine.destroyCameraComponent(cameraEntity)
+        EntityManager.get().destroy(cameraEntity)
+        engine.destroy()
+        // Cerrado sin fallos: el siguiente arranque puede volver a usar el motor.
+        CarSceneGuard.clear(context)
+    }
+
+    companion object {
+        private const val OPAQUE_ALPHA = 0.99f
+        private const val SUN_LUX = 90_000f
+        private const val SKY_INTENSITY = 30_000f
+
+        /**
+         * Armónicos esféricos fijos (3 bandas, ya preparados para Filament): luz ambiental algo más clara desde arriba.
+         * Sin texturas ni ficheros KTX.
+         */
+        private val SKY = floatArrayOf(
+            0.95f, 0.97f, 1.00f,
+            0.00f, 0.00f, 0.00f,
+            0.30f, 0.31f, 0.34f,
+            0.00f, 0.00f, 0.00f,
+            0.00f, 0.00f, 0.00f,
+            0.00f, 0.00f, 0.00f,
+            0.00f, 0.00f, 0.00f,
+            0.00f, 0.00f, 0.00f,
+            0.00f, 0.00f, 0.00f,
+        )
+
+        /** null si no hay marca de arranque posible o si el motor no arranca (la excepción no se guarda ni se imprime). */
+        fun create(context: Context): CarRenderer? {
+            if (!CarSceneGuard.markPending(context)) return null
+            var engine: Engine? = null
+            return try {
+                Filament.init()
+                Gltfio.init()
+                val built = Engine.Builder().backend(Engine.Backend.OPENGL).build()
+                engine = built
+                build(context, built)
+            } catch (e: UnsatisfiedLinkError) {
+                engine?.destroy()
+                null
+            } catch (e: RuntimeException) {
+                engine?.destroy()
+                null
+            }
+        }
+
+        private fun build(context: Context, engine: Engine): CarRenderer {
+            val renderer = engine.createRenderer()
+            renderer.setClearOptions(Renderer.ClearOptions(0.0, 0.0, 0.0, 0.0, 0, true, true))
+            val scene = engine.createScene()
+            val view = engine.createView()
+            val entities = EntityManager.get()
+            val cameraEntity = entities.create()
+            val camera = engine.createCamera(cameraEntity)
+            view.setScene(scene)
+            view.setCamera(camera)
+            view.setBlendMode(View.BlendMode.TRANSLUCENT)
+            view.setAntiAliasing(View.AntiAliasing.FXAA)
+            view.setShadowingEnabled(true)
+
+            val sun = entities.create()
+            LightManager.Builder(LightManager.Type.SUN)
+                .color(1f, 0.98f, 0.95f)
+                .intensity(SUN_LUX)
+                .direction(-0.45f, -1f, -0.35f)
+                .castShadows(true)
+                .build(engine, sun)
+            scene.addEntity(sun)
+            val indirectLight = IndirectLight.Builder()
+                .irradiance(3, SKY)
+                .radiance(3, SKY)
+                .intensity(SKY_INTENSITY)
+                .build(engine)
+            scene.setIndirectLight(indirectLight)
+
+            val bytes = context.resources.openRawResource(R.raw.car_v1).use { it.readBytes() }
+            val buffer = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder())
+            buffer.put(bytes)
+            buffer.flip()
+            val materials = UbershaderProvider(engine)
+            val assetLoader = AssetLoader(engine, materials, entities)
+            val asset = assetLoader.createAsset(buffer) ?: throw IllegalStateException()
+            val resourceLoader = ResourceLoader(engine)
+            resourceLoader.loadResources(asset)
+            asset.releaseSourceData()
+            scene.addEntities(asset.entities)
+            return CarRenderer(
+                context, engine, renderer, scene, view, cameraEntity, camera, sun, indirectLight, materials,
+                assetLoader, resourceLoader, asset,
+            )
+        }
+    }
+}

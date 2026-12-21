@@ -18,6 +18,17 @@ android {
         // Versión fija hasta la release (T8).
         versionCode = 1
         versionName = "0.1.0-dev"
+        // Solo 64 bits (#27, P4): las nativas de Filament y las demás, únicamente en arm64-v8a.
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
+    }
+
+    // Nativas comprimidas dentro del APK (#27): menos tamaño a cambio de extraerlas al instalar.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
     }
 
     buildTypes {
@@ -81,6 +92,9 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
+    // Motor 3D de Inicio (#27, ADR-0009): solo estas dos, fijadas y con huella comprobada en CI.
+    implementation(libs.filament.android)
+    implementation(libs.filament.gltfio)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)

@@ -86,10 +86,11 @@ object CarDiagram {
 
     /**
      * Texto para TalkBack y la leyenda visible: «Silueta del coche, vista desde arriba.», un grupo por nivel no OK
-     * (PROBLEM, WARNING, UNKNOWN) con sus piezas, y «Todo lo demás, correcto.» o «Todo correcto.».
+     * (PROBLEM, WARNING, UNKNOWN) con sus piezas, y «Todo lo demás, correcto.» o «Todo correcto.». Con [intro] =
+     * [INTRO_3D], la de la vista 3D (#27).
      */
-    fun description(states: Map<CarPart, PartState>): String {
-        val sentences = mutableListOf(INTRO)
+    fun description(states: Map<CarPart, PartState>, intro: String = INTRO): String {
+        val sentences = mutableListOf(intro)
         for (level in listOf(StatusLevel.PROBLEM, StatusLevel.WARNING, StatusLevel.UNKNOWN)) {
             val parts = CarPart.entries.filter { states[it]?.level == level }
             if (parts.isEmpty()) continue
@@ -127,6 +128,9 @@ object CarDiagram {
 
     /** La frase con la que empieza [description]; la leyenda visible la omite. */
     const val INTRO = "Silueta del coche, vista desde arriba."
+
+    /** La primera frase en la vista 3D de Inicio (#27). */
+    const val INTRO_3D = "Vista del coche en 3D."
 
     /** Mismos textos que `StatusFormat.doorRow`. */
     private fun door(door: Door): PartState = when {
