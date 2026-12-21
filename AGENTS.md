@@ -324,7 +324,7 @@ PR; este es el A (`feat/21-interfaz`, `Refs #21`).
 **Q-T9, hecha (2026-12-20):** resultado anotado en #9 (Tomás la cierra; el PR lleva `Refs #9`). **Pendiente:** pasar lo confirmado
 contra Kia (formatos, cuota, hora de reinicio) a ADR-0005 y a este fichero; lo hace el documenter de #10.
 
-### Pruebas reales (Q-T1 hecha, Q-T9 hecha, Q-T20 y Q-T21 pendientes)
+### Pruebas reales (Q-T1 hecha, Q-T9 hecha, Q-T20 hecha, Q-T21 pendiente)
 
 - **Q-T1 (#8), hecha el 2026-12-19 y superada**: login de la región 1 a la primera, lista de vehículos y reapertura sin carga.
   Procedimiento en la sección «Primera prueba con la cuenta real (Q-T1)» del plan
