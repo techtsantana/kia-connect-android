@@ -178,7 +178,7 @@ class ChartFormatTest {
             KiaResponseParser.parseDrivingHistory(Fixtures.read("drvhistory_30d.json"), DrivingPeriod.LAST_30_DAYS),
         )
         assertEquals(
-            "Consumo por día (últimos 30 días): ${number(4500.0)} $UNVERIFIED en 2 días con dato; " +
+            "Consumo por día (últimos 30 días): ${number(4500.0)} $UNVERIFIED en 2 días con consumo; " +
                 "máximo ${number(3000.0)} el 02/01.",
             required(ChartFormat.consumptionPerDay(history)).summary,
         )
@@ -187,6 +187,36 @@ class ChartFormatTest {
             "Viajes por día de enero de 2020: 4 en 1 día; máximo 4 el día 12.",
             required(ChartFormat.tripsPerDay(single)).summary,
         )
+    }
+
+    /** Menor 3 del reviewer (PR B): un día a 0 tiene dato, pero no cuenta como día con consumo o con distancia. */
+    @Test
+    fun zeroDaysAreNotCountedAsConsumption() {
+        val history = DrivingHistory(
+            DrivingPeriod.LAST_30_DAYS,
+            emptyList(),
+            listOf(daily(LocalDate.of(2020, 1, 1), 0.0, 0.0), daily(LocalDate.of(2020, 1, 2), 5.0, 7.0)),
+            empty,
+        )
+        assertEquals(
+            "Consumo por día (últimos 30 días): 5 $UNVERIFIED en 1 día con consumo; máximo 5 el 02/01.",
+            required(ChartFormat.consumptionPerDay(history)).summary,
+        )
+        assertEquals(
+            "Distancia por día (últimos 30 días): 7 km $UNVERIFIED en 1 día con distancia; máximo 7 el 02/01.",
+            required(ChartFormat.distancePerDay(history)).summary,
+        )
+    }
+
+    /** Menor 4 del reviewer (PR B): sin hora reconocible, el resumen no nombra la hora. */
+    @Test
+    fun tripWithoutTimeOmitsTimeInSummary() {
+        val untimed = Trip(null, TripSummary(null, null, 20.0, null, null))
+        val day = DayTrips(LocalDate.of(2020, 1, 5), null, listOf(untimed, trip("0830", 5.0)), empty)
+        val summary = required(ChartFormat.distancePerTrip(day)).summary
+        assertEquals("Distancia por viaje del 05/01/2020: 25 km $UNVERIFIED en 2 viajes; máximo 20.", summary)
+        assertFalse(summary.contains("a las"))
+        assertFalse(summary.contains(StatusFormat.NO_READING))
     }
 
     /** S6 de #21 y S11 de #7: ni la hora del viaje ni los valores en los `toString`. */

@@ -72,17 +72,19 @@ object ChartFormat {
         val heading = "$DISTANCE_PER_TRIP del ${TripsFormat.dayLabel(day.day)}"
         return chart(DISTANCE_PER_TRIP, DISTANCE_UNIT, bars) { total, withValue, max ->
             val trips = if (withValue == 1) "1 viaje" else "$withValue viajes"
-            "$heading: ${number(total)} $DISTANCE_UNIT en $trips; máximo ${number(max.value ?: 0.0)} a las ${max.label}."
+            // Un viaje sin hora reconocible no se nombra por la hora («a las sin lectura»).
+            val at = if (max.label == StatusFormat.NO_READING) "" else " a las ${max.label}"
+            "$heading: ${number(total)} $DISTANCE_UNIT en $trips; máximo ${number(max.value ?: 0.0)}$at."
         }
     }
 
     /** Consumo total por día (`daily` con fecha), por fecha ascendente y como mucho los [MAX_BARS] más recientes. */
     fun consumptionPerDay(history: DrivingHistory): BarChartData? =
-        perDay(history, CONSUMPTION_PER_DAY, UNVERIFIED) { it.totalConsumed }
+        perDay(history, CONSUMPTION_PER_DAY, UNVERIFIED, "con consumo") { it.totalConsumed }
 
     /** Distancia por día, con las mismas reglas que [consumptionPerDay]. */
     fun distancePerDay(history: DrivingHistory): BarChartData? =
-        perDay(history, DISTANCE_PER_DAY, DISTANCE_UNIT) { it.distance }
+        perDay(history, DISTANCE_PER_DAY, DISTANCE_UNIT, "con distancia") { it.distance }
 
     /** El menor de {1, 2, 5} × 10^k que es ≥ [max]; con max ≤ 0, NaN o infinito → 1.0. */
     fun niceMax(max: Double): Double {
@@ -99,6 +101,8 @@ object ChartFormat {
         history: DrivingHistory,
         title: String,
         unit: String,
+        // Cuenta los días con valor > 0: un día a 0 tiene dato, pero no consumo ni distancia.
+        counted: String,
         value: (DailyDrivingStats) -> Double?,
     ): BarChartData? {
         val days = history.daily.filter { it.date != null }.sortedBy { it.date }.takeLast(MAX_BARS)
@@ -107,7 +111,7 @@ object ChartFormat {
         val heading = "$title (${periodText(history.period)})"
         return chart(title, unit, bars) { total, withValue, max ->
             val count = if (withValue == 1) "1 día" else "$withValue días"
-            "$heading: ${number(total)} $unit en $count con dato; máximo ${number(max.value ?: 0.0)} el ${max.label}."
+            "$heading: ${number(total)} $unit en $count $counted; máximo ${number(max.value ?: 0.0)} el ${max.label}."
         }
     }
 
