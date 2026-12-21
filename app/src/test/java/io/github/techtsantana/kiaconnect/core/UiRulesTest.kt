@@ -343,7 +343,7 @@ class UiRulesTest {
         for (pattern in listOf("createInstancedAsset", "FileInputStream") + listOf("assets.open", "Uri")) {
             assertTrue("$CAR_SCENE contiene $pattern", !text.contains(pattern))
         }
-        assertEquals(listOf("File(context.noBackupFilesDir, \"car3d_pending\")"), callsOf(text, "File(").filter { FILE_CALL.containsMatchIn(it) })
+        assertEquals(listOf("File(context.noBackupFilesDir, \"car3d_pending\")"), FILE_CALL.findAll(text).map { callsOf(text.substring(it.range.first), "File(").first() }.toList())
         assertEquals("$CAR_SCENE: File(", 1, FILE_CALL.findAll(text).count())
     }
 

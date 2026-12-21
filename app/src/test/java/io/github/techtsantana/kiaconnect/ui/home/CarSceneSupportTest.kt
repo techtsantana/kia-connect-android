@@ -67,7 +67,9 @@ class CarSceneSupportTest {
     @Test
     fun invalidateRequestsFrames() {
         val scheduler = RenderScheduler()
-        while (scheduler.onFrameRendered()) Unit
+        var frames = 0
+        while (scheduler.onFrameRendered()) frames++
+        assertEquals(RenderScheduler.SETTLE_FRAMES - 1, frames)
         assertFalse(scheduler.wantsFrame())
         scheduler.invalidate()
         assertTrue(scheduler.wantsFrame())

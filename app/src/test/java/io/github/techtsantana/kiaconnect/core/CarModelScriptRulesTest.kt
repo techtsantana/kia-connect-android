@@ -40,9 +40,10 @@ class CarModelScriptRulesTest {
         assertEquals("open( con modo de escritura", 1, writes.size)
         assertTrue("La escritura no es \"wb\"", writes.single().contains("\"wb\""))
         assertTrue("La escritura no es la de --out", writes.single().contains("args.out"))
-        for (pattern in listOf(".write_bytes(", ".write_text(") + listOf("os.", "shutil")) {
+        for (pattern in listOf(".write_bytes(", ".write_text(") + "shutil") {
             assertTrue("El script contiene $pattern", !text.contains(pattern))
         }
+        assertTrue("El script usa os.", !Regex("""\bos\.""").containsMatchIn(text))
     }
 
     private fun script(): String {
