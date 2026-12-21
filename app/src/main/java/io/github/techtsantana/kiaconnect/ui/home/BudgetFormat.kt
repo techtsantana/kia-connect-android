@@ -5,7 +5,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-/** Línea del presupuesto de peticiones (#9) para «Resumen» y «Ajustes». Kotlin puro; lectura local, sin peticiones. */
+/** Línea del presupuesto de peticiones (#9) para «Inicio» y «Ajustes». Kotlin puro; lectura local, sin peticiones. */
 object BudgetFormat {
     const val UNREADABLE = "No se puede leer el contador de peticiones"
 

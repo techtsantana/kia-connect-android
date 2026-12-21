@@ -22,7 +22,8 @@ import java.time.ZoneId
 
 /**
  * «Estadísticas» (#9): «Últimos 30 días» (se pide al abrir) y «Desde siempre» (al tocarlo), cada periodo una vez por
- * visita. Sin capturas (QT9-1 = a). Segmento de la pestaña «Viajes» (#21).
+ * visita. Sin capturas (QT9-1 = a). Segmento de la pestaña «Viajes» (#21). Arriba, las gráficas de consumo y
+ * distancia por día (#21), con lo ya leído.
  */
 @Composable
 internal fun StatsScreen(
@@ -61,7 +62,16 @@ internal fun StatsScreen(
             is Load.Failed -> LoadFailure(state, data::refreshHistory, callbacks)
             is Load.Loaded -> {
                 val blocks = TripsFormat.history(state.value)
-                if (blocks.isEmpty()) StatusText(stringResource(R.string.stats_none))
+                if (blocks.isEmpty()) {
+                    StatusText(stringResource(R.string.stats_none))
+                } else {
+                    val charts = listOfNotNull(
+                        ChartFormat.consumptionPerDay(state.value),
+                        ChartFormat.distancePerDay(state.value),
+                    )
+                    if (charts.isEmpty()) StatusText(stringResource(R.string.chart_empty))
+                    charts.forEach { BarChart(it) }
+                }
                 blocks.forEach { InfoBlockCard(it) }
                 Text(stringResource(R.string.home_fetched, clockTime(state.fetchedAtMillis, zone)))
                 OutlinedWideButton(R.string.home_refresh, onClick = data::refreshHistory)

@@ -51,7 +51,7 @@ internal fun CarDiagramView(states: Map<CarPart, PartState>, modifier: Modifier 
         ) {
             val bodyColor = Color(palette.surfaceHigh)
             val bodyStroke = Color(palette.onSurfaceVariant)
-            val marker = Color(palette.onSurface)
+            val marker = Color(AppColors.marker(palette))
             drawPart(CarDiagram.body, bodyColor, Fill)
             drawPart(CarDiagram.body, bodyStroke, Stroke(width = 2.dp.toPx()))
             for ((part, shape) in CarDiagram.shapes) {

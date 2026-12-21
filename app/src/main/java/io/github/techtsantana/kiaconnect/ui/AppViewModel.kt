@@ -239,7 +239,7 @@ class AppViewModel(private val gateway: AppGateway) : ViewModel() {
         _screen.value = screenFor(route)
     }
 
-    /** Una ruta nueva empieza siempre en «Resumen». */
+    /** Una ruta nueva empieza siempre en «Inicio». */
     private fun screenFor(route: AppRoute): Screen =
         Screen(route, routeScopes.ownerFor(route), secureWindow = isSecure(route, HomeSection.OVERVIEW))
 
