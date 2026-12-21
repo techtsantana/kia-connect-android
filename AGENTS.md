@@ -419,10 +419,14 @@ medidos y procedimiento Q-T29: `docs/superpowers/plans/2026-12-21-29-mejoras-v3.
   `Cards.kt`): `CRITICAL` rojo, `LOW` naranja (`caution`), `MEDIUM` ámbar y `HIGH` verde, siempre con texto e icono. Límites
   «por debajo de»: combustible 15/25/50 %, autonomía 50/100/200 km (las millas se convierten), 12 V 50/70/80 %. Son hipótesis
   razonadas, no datos del coche. El anillo de combustible lleva el peor entre depósito y autonomía; con `lowWarning`, `LOW` como mínimo.
+- **Insignia del anillo** (`DashboardFormat.gaugeBadge`): con `PROBLEM`, la del nivel; con escalón, la del escalón, **también con el
+  aviso del coche** (`WARNING`: «Reserva» o «Depósito bajo», no «Aviso»; el aviso ya lo dice su tarjeta); con `WARNING` sin escalón, la
+  del nivel. La columna del anillo mide lo que su diámetro: una insignia larga parte línea y no lo deforma.
 - **12 V orientativa**: el escalón no cambia `StatusLevel` (QT21-3), desaparece con cualquier aviso del coche y **no decide si se
   puede forzar una lectura**. `BATTERY_LOW_BELOW` = `Battery12VPolicy.MIN_PERCENT`: si cambia la política, cambia el escalón.
-- **Inicio**: nombre y tipo de motor; tarjeta «Dato del coche» con la antigüedad (`DashboardFormat.freshness`); aviso «Combustible
-  bajo» (`fuelAlert`: aviso del coche, o depósito o autonomía en `CRITICAL`); y `FigureCard` con autonomía y odómetro (`figures`).
+- **Inicio**: nombre y tipo de motor; tarjeta «Dato del coche» con la antigüedad (`DashboardFormat.freshness`); aviso de
+  combustible (`fuelAlert`: aviso del coche, o depósito o autonomía en `CRITICAL`), titulado «Autonomía baja» si solo falla la
+  autonomía y «Combustible bajo» en los demás casos (`FuelAlert.title`), con el texto «Depósito: N % · autonomía: N km»; y `FigureCard` con autonomía y odómetro (`figures`).
 - **Resto**: `EmptyState` y `LoadFailure` en tarjeta; Ajustes en tarjetas, con una barra de peticiones restantes por escalón
   (`BudgetFormat.remainingFraction`, `remainingBand`: 1/2, 1/4 y 1/10); textos secundarios con `SecondaryText`.
 - **`toString` sin valores** (S6): `Gauge`, `Headline` y `DashboardCard` tampoco imprimen el escalón; `FuelAlert(level=…)` y
@@ -436,10 +440,10 @@ medidos y procedimiento Q-T29: `docs/superpowers/plans/2026-12-21-29-mejoras-v3.
   - `noHardcodedColorsOutsideTheme`: fuera de `ui/theme/`, ni `Color(0x` ni `Color.Black`, `White`, `Gray`, `DarkGray` o `LightGray`.
     **Huecos**: otros nombres (`Color.Red`), `Color(255, …)` y `Color.hsl(`.
   - Ampliadas con `LevelBands.kt`: `viewModelsArePure` y `overviewShowsOnlyStatus`.
-- **Limitación**: `fuelAlert` y el escalón de combustible no miran el tipo de motor; en un eléctrico con poca autonomía saldría
-  «Combustible bajo».
+- **Limitación**: `fuelAlert` y el escalón de combustible no miran el tipo de motor; un eléctrico con poca autonomía recibiría
+  también este aviso, con el icono de combustible.
 - **No verificado en dispositivo** (hasta Q-T29): que el texto salga claro en modo oscuro (H29-4), que los escalones se distingan en los
-  dos temas (H29-5), la barra de peticiones, TalkBack sobre anillos y cifras y la letra al 200 %. Los umbrales (H29-1 a H29-3) no
+  dos temas (H29-5), que los dos anillos queden redondos e iguales con una insignia larga, la barra de peticiones, TalkBack sobre anillos y cifras y la letra al 200 %. Los umbrales (H29-1 a H29-3) no
   están contrastados con el coche.
 
 **Pendiente para #10:** pantalla «Licencias» (con los 24 iconos de Material Symbols, Apache-2.0, y Filament y Outfit, de `THIRD_PARTY_NOTICES.md`), README de usuario y v0.1.0 (y `versionCode` real).
@@ -542,8 +546,8 @@ triplete (`kia-fingerprint-triplet`) **no dependen del nombre del campo**.
   https://github.com/techtsantana/kia-connect-android/actions/runs/50887788673
 - #29: `ui/home/LevelBandsTest` (nuevo); ampliados `DashboardFormatTest`, `BudgetFormatTest` (`remainingFractionAndBand`),
   `ui/theme/AppColorsTest` (contraste sobre los 9 fondos reales y de los arcos) y `core/UiRulesTest` (tres reglas nuevas; dos de ellas
-  fallan sobre el código de la base, run 50913899838). Último run verde (564 tests, 0 fallos; lint 0 errores y 7 avisos) sobre el
-  código de `f05970f`: https://github.com/techtsantana/kia-connect-android/actions/runs/50915840951
+  fallan sobre el código de la base, run 50913899838). Último run verde (566 tests, 0 fallos; lint 0 errores y 7 avisos) sobre el
+  código de `5de17f0`: https://github.com/techtsantana/kia-connect-android/actions/runs/50920035711
 - #21 (PR B), `ui/`: `ui/home/ChartFormatTest` (12 casos) y `ui/theme/AppColorsTest` (`markerMeetsGraphicContrast`); `core/UiRulesTest`
   con `ChartFormat.kt` en `viewModelsArePure`. Último run verde (482 tests, 0 fallos; lint sin errores; permisos y
   componentes del manifiesto sin cambios) sobre el código de `6547dad`:

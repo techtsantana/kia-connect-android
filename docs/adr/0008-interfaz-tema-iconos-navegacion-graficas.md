@@ -98,7 +98,8 @@ La decisión sigue en pie; se añaden una regla de color y los escalones. Plan y
 | 12 V (orientativo) | < 50 % | < 70 % | < 80 % | ≥ 80 % |
 
 - Los umbrales son hipótesis razonadas, no datos del coche. El anillo de combustible lleva el peor entre depósito y autonomía, y con
-  el aviso del coche, `LOW` como mínimo. Presiones y consumo no llevan escalón: falta una referencia del coche.
+  el aviso del coche, `LOW` como mínimo. Bajo el anillo va la insignia del escalón, también con el aviso del coche (que tiene su
+  propia tarjeta); con «Problema», la del nivel (`DashboardFormat.gaugeBadge`): el texto dice siempre lo mismo que el color. Presiones y consumo no llevan escalón: falta una referencia del coche.
 - **12 V, sin tocar QT21-3**: `StatusLevel` solo es «Problema» con los avisos del coche; con cualquiera de ellos el escalón
   desaparece. `BATTERY_LOW_BELOW` es `Battery12VPolicy.MIN_PERCENT` ([ADR-0005](0005-presupuesto-de-peticiones.md)), y
   `LevelBandsTest.batteryLowFollowsForcePolicy` los ata: por debajo del mínimo para forzar nunca sale `MEDIUM` ni `HIGH`. El
