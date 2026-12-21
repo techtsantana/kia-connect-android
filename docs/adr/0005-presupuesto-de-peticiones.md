@@ -34,6 +34,8 @@ contra Kia es la de #8, así que todo lo que sigue se probó con MockWebServer. 
   contadores y marcas de tiempo: día y contador del presupuesto, tope, fin del bloqueo, día/número/hora de la última
   lectura forzada, y fallos y fin de bloqueo del login (`LoginThrottle`, ahora persistido). Formato v1 (`v = 1`).
   Fuera del backup (reglas de `res/xml` y `allowBackup="false"`).
+  Desde #27 no es el único fichero sin cifrar: la marca de arranque `car3d_pending` (vacía, sin datos) está en
+  [ADR-0009](0009-diseno-v2-motor-3d-filament.md).
 - **Lectura forzada** (`VehicleReader.forceRefresh`), solo bajo petición y solo en vehículos CCS2. Guardas en este
   orden y sin enviar nada si fallan: 12 V conocida y ≥ 70 % (`ForceRefreshGuard.MIN_PERCENT`), sin avisos
   (`autoCutPreWarning`, `failWarning`) y con un dato de menos de 24 h (`MAX_AGE_MILLIS`); como mucho 2 al día y 1 cada
