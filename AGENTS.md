@@ -3,7 +3,7 @@
 Actualizado: 2026-12-20
 
 App Android nativa (Kotlin + Jetpack Compose) de **solo lectura** para ver datos de un Kia vía la API no
-oficial de Kia Connect Europa. Repo público. Estado: esqueleto (#2), parseo de respuestas (#3), almacén cifrado de secretos (#4), build release no depurable firmada en CI (#5) y login con renovación de token (#6), lectura con presupuesto diario de peticiones (#7) y pantallas de importar el perfil de firma, login y elegir vehículo (#8) pantallas de datos del coche (#9) y cobertura del estado según el coche (#20): un único permiso (`INTERNET`). La UI solo habla con `AppGateway`; tras elegir coche, `Home` ofrece siete secciones (resumen, estado con lectura forzada, ubicación, viajes, estadísticas, vista en crudo redactada y ajustes). **Q-T1 (2026-12-19, #8) confirmó en un móvil real** el login de la región 1, la lista de vehículos y el descifrado al reabrir; **ninguna lectura de datos se ha probado contra Kia** ni la UI de #9 en dispositivo (solo MockWebServer, vectores sintéticos y tests JVM): la primera prueba de lectura es Q-T9 (ver «Pruebas reales (Q-T1 hecha, Q-T9 pendiente)»). Decisión de stack y build: [`docs/adr/0001-stack-y-build.md`](docs/adr/0001-stack-y-build.md).
+oficial de Kia Connect Europa. Repo público. Estado: esqueleto (#2), parseo de respuestas (#3), almacén cifrado de secretos (#4), build release no depurable firmada en CI (#5) y login con renovación de token (#6), lectura con presupuesto diario de peticiones (#7) y pantallas de importar el perfil de firma, login y elegir vehículo (#8), pantallas de datos del coche (#9) y cobertura del estado según el coche (#20): un único permiso (`INTERNET`). La UI solo habla con `AppGateway`; tras elegir coche, `Home` ofrece siete secciones (resumen, estado con lectura forzada, ubicación, viajes, estadísticas, vista en crudo redactada y ajustes). **Q-T1 (2026-12-19, #8) confirmó en un móvil real** el login de la región 1, la lista de vehículos y el descifrado al reabrir; **Q-T9 (2026-12-20, #9) leyó datos reales**: ubicación, viajes, estadísticas y vista en crudo bien, «Estado» en gran parte, y las capturas solo salieron de «Estado». Lo que se apoya solo en MockWebServer, vectores sintéticos y tests JVM sigue sin probar contra Kia, y la cobertura de #20 espera a Q-T20 (ver «Pruebas reales (Q-T1 hecha, Q-T9 hecha, Q-T20 pendiente)»). Decisión de stack y build: [`docs/adr/0001-stack-y-build.md`](docs/adr/0001-stack-y-build.md).
 
 ## Estructura y capas
 
@@ -241,7 +241,7 @@ Decisión y alternativas: [ADR-0007](docs/adr/0007-pantallas-de-datos.md). Plan,
   `RAW`, también al cambiar de sección en la misma Activity y la miniatura de recientes; `geo:` con una app de mapas real y el
   aviso sin ninguna; el `Slider` del tope; el desplazamiento de la vista en crudo; TalkBack y letra al 200 %; Atrás entre
   secciones. **No verificado contra Kia**: toda lectura (formatos de viajes y estadísticas, unidades, `tripinfo`/`drvhistory`
-  en ICE/HEV, cuota y hora de reinicio): lo comprueba Q-T9.
+  en ICE/HEV, cuota y hora de reinicio): Q-T9 leyó datos reales (resultado en #9) pero no anotó esos detalles; siguen sin verificar.
 - `home/` recibe el vehículo mínimo de `AppRoute.Home` (sin VIN ni `raw`); ninguna sección necesita el VIN.
 
 #### Cobertura de «Estado» según el coche (#20)
@@ -255,8 +255,9 @@ presentación, sin peticiones nuevas ni nada en disco).
   `NOT_SENT` («No lo envía este coche»), `NOT_APPLICABLE` («No aplica a este motor») o `NO_WHEEL_SENSOR`. «sin lectura» queda
   solo para lo que llega sin dato.
 - **Reglas de presentación**: autonomía eléctrica y de combustión según `EngineType` (EV: la eléctrica es la total; HEV e ICE:
-  ninguna de las dos, `NOT_APPLICABLE`; PHEV y desconocido: según `notReported`). Presiones: sin unidad de presión válida y
-  con `pressureUnitCode` presente, cada rueda muestra solo su aviso y «Presión de cada rueda» va a «No disponible». Asientos
+  ninguna de las dos, `NOT_APPLICABLE`; PHEV y desconocido: según `notReported`). Presiones: sin unidad válida o sin ninguna presión
+  recibida, cada rueda muestra solo su aviso y «Presión de cada rueda» va a «No disponible», con `NO_WHEEL_SENSOR` si hay
+  `pressureUnitCode` sin unidad válida y con `NOT_SENT` en otro caso (también si solo falta la clave de la unidad). Asientos
   con texto («Apagado», «Calefacción baja»…; un código fuera de tabla sigue como «código N»). Consumos con su unidad
   (`L/100 km`…; unidad desconocida → «(unidad desconocida)»).
 - **«En esta visita»**: `VehicleDataViewModel.visitUsed` (en memoria, calculado dentro de `readBudget()`, sin llamadas nuevas)
@@ -273,8 +274,8 @@ presentación, sin peticiones nuevas ni nada en disco).
 **Pendiente para #10:** pantalla «Licencias», README de usuario y v0.1.0 (y `versionCode` real).
 
 **Q-T1, hecha (2026-12-19):** #8 cerrada por Tomás; lo confirmado en dispositivo está en ADR-0002, ADR-0003 y ADR-0005.
-**Pendiente tras Q-T9:** anotar el resultado en #9 (Tomás la cierra; el PR lleva `Refs #9`) y pasar lo confirmado contra Kia
-(formatos, cuota, hora de reinicio) a ADR-0005 y a este fichero; lo hace el documenter de #10.
+**Q-T9, hecha (2026-12-20):** resultado anotado en #9 (Tomás la cierra; el PR lleva `Refs #9`). **Pendiente:** pasar lo confirmado
+contra Kia (formatos, cuota, hora de reinicio) a ADR-0005 y a este fichero; lo hace el documenter de #10.
 
 ### Pruebas reales (Q-T1 hecha, Q-T9 hecha, Q-T20 pendiente)
 
