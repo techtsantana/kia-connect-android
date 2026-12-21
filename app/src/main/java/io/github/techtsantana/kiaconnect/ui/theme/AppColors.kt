@@ -71,6 +71,12 @@ object AppColors {
         StatusLevel.UNKNOWN -> palette.unknown
     }
 
+    /**
+     * Color del trazo y del punto marcador de una pieza de la silueta en aviso o problema: el fondo de la paleta, que
+     * llega a 3:1 (WCAG 1.4.11, elementos gráficos) sobre `warning` y `problem` en los dos temas (AppColorsTest).
+     */
+    fun marker(palette: Palette): Long = palette.background
+
     /** Relación de contraste WCAG 2.x entre dos colores opacos, (L1 + 0,05) / (L2 + 0,05). */
     fun contrast(a: Long, b: Long): Double {
         val la = luminance(a)

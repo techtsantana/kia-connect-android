@@ -83,7 +83,8 @@ object TripsFormat {
         ),
     )
 
-    private fun time(value: String?): String {
+    /** Hora de un viaje: "HHmmss" o "HHmm" → "HH:mm"; otra forma, tal cual (recortada); vacía → sin lectura. */
+    internal fun time(value: String?): String {
         val text = value?.trim()?.filterNot { it.isISOControl() } ?: return StatusFormat.NO_READING
         if (text.isEmpty()) return StatusFormat.NO_READING
         if ((text.length == 6 || text.length == 4) && text.all { it in '0'..'9' }) {

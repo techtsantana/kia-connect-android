@@ -37,6 +37,7 @@ import java.time.format.DateTimeFormatter
 /**
  * «Viajes» (#9): el mes con «‹» y «›» (sin pasar del mes en curso), su resumen, la lista de días y, al tocar uno, sus
  * viajes. Cada mes y cada día se piden una vez por visita. Sin capturas (QT9-1 = a). Raíz de la pestaña «Viajes» (#21).
+ * Las gráficas (#21) solo dibujan lo ya leído; la lista de días sigue siendo la vía accesible y la que pide cada día.
  */
 @Composable
 internal fun TripsScreen(
@@ -77,10 +78,11 @@ internal fun TripsScreen(
             is Load.Failed -> LoadFailure(state, data::refreshMonth, callbacks)
             is Load.Loaded -> {
                 val trips = state.value
-                TripsFormat.summary(trips.summary).forEach { Text("${it.label}: ${it.value}") }
+                SummaryCard(stringResource(R.string.trips_month_summary), TripsFormat.summary(trips.summary))
                 if (trips.days.isEmpty()) {
                     StatusText(stringResource(R.string.trips_none))
                 } else {
+                    ChartFormat.tripsPerDay(trips)?.let { BarChart(it) } ?: StatusText(stringResource(R.string.chart_empty))
                     BlockTitle(stringResource(R.string.trips_days))
                     trips.days.forEach { entry ->
                         val day = TripsFormat.dayOf(entry.day, month)
@@ -109,8 +111,13 @@ internal fun TripsScreen(
                 Load.NoData -> StatusText(stringResource(R.string.trips_no_data))
                 is Load.Failed -> LoadFailure(state, { data.openDay(day) }, callbacks)
                 is Load.Loaded -> {
-                    TripsFormat.summary(state.value.summary).forEach { Text("${it.label}: ${it.value}") }
-                    if (state.value.trips.isEmpty()) StatusText(stringResource(R.string.trips_day_empty))
+                    SummaryCard(stringResource(R.string.trips_day_summary), TripsFormat.summary(state.value.summary))
+                    if (state.value.trips.isEmpty()) {
+                        StatusText(stringResource(R.string.trips_day_empty))
+                    } else {
+                        ChartFormat.distancePerTrip(state.value)?.let { BarChart(it) }
+                            ?: StatusText(stringResource(R.string.chart_empty))
+                    }
                     state.value.trips.forEach { InfoBlockCard(TripsFormat.trip(it)) }
                 }
             }
@@ -139,6 +146,12 @@ internal fun TripsStatsSwitch(selected: HomeSection, onOpenSection: (HomeSection
             label = { Text(stringResource(R.string.home_stats), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         )
     }
+}
+
+/** Los totales de un mes o un día en una tarjeta; sin totales, nada. */
+@Composable
+private fun SummaryCard(title: String, rows: List<InfoRow>) {
+    if (rows.isNotEmpty()) InfoBlockCard(InfoBlock(title, rows))
 }
 
 @Composable

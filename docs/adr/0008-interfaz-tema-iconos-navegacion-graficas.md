@@ -3,7 +3,7 @@
 - **Estado:** Aceptada
 - **Fecha:** 2026-12-21
 - **Tarea:** #21. Dos PR: el A (`feat/21-interfaz`, `Refs #21`) cubre tema, iconos, Inicio y barra inferior; el B
-  (`feat/21-graficas`, `Closes #21`) añade las gráficas. **Las gráficas están decididas aquí pero aún no existen en el código.**
+  (`feat/21-graficas`, `Closes #21`) añade las gráficas (hecho; sus desviaciones están en el plan).
 - **Decide:** Tomás (diseño propio, sin mapa, «Leer estado», tema del sistema, 12 V sin umbral propio, dos PR)
 
 ## Contexto
@@ -18,7 +18,7 @@ quiere nada de la app oficial ni de la marca Kia. Inicio admite capturas (QT9-1,
   WCAG: texto ≥ 4,5:1 en las dos paletas.
 - **Iconos locales**: 25 vectores de Material Symbols (Apache-2.0) en `res/drawable/ic_*.xml`, copiados de un commit fijado,
   sin `android:tint` y con comentario de origen. Licencia y tabla en `THIRD_PARTY_NOTICES.md`. Sin dependencia nueva.
-  `UiRulesTest.iconsAreLocalVectors` exige comentario de origen, solo `<vector>` y `<path>`, sin URL y sin `android:tint`.
+  `UiRulesTest.iconsAreLocalVectors` exige comentario de origen, solo `<vector>` y `<path>` y ningún `android:tint`. No busca URL: eso lo cubre `noBrowser` sobre todo `res/`.
 - **Barra inferior** con cuatro pestañas (Inicio, Ubicación, Viajes, Ajustes) sobre el `HomeSection` actual
   (`HomeNavigationBar.kt`, `AppViewModel.HomeTab`): sin Navigation Compose ni rutas nuevas. «Estado» es el detalle de
   Inicio; Estadísticas, un segmento «Viajes | Estadísticas»; «Datos en crudo», un botón de Ajustes. Atrás vuelve a la sección
@@ -30,9 +30,10 @@ quiere nada de la app oficial ni de la marca Kia. Inicio admite capturas (QT9-1,
   petición que abrir «Estado» (1; 3 si hay que renovar la sesión) y dos toques seguidos hacen una. Sin estado leído, todo es
   `UNKNOWN`. Inicio solo lee el estado tipado, no ubicación, viajes ni crudo (`UiRulesTest.overviewShowsOnlyStatus`). La 12 V
   solo pasa a «Problema» con los avisos del propio coche (QT21-3).
-- **Gráficas de barras propias en `Canvas`** *(PR B, pendiente)*: viajes por día, distancia por viaje, y consumo y distancia por
+- **Gráficas de barras propias en `Canvas`** *(PR B, hecho)*: viajes por día, distancia por viaje, y consumo y distancia por
   día en Estadísticas, con datos ya leídos en la visita (sin peticiones) y un formateador puro (`ChartFormat`) con resumen
-  textual para TalkBack. Sus modelos no imprimen valores: `Bar.toString` = `Bar(<redactado>)`.
+  textual para TalkBack. Sus modelos no imprimen valores: `Bar.toString` = `Bar(<redactado>)`. Código: `ui/home/ChartFormat.kt`
+  (puro) y `ui/home/BarChart.kt` (Compose). Ubicación pasa a una tarjeta con `ic_map`.
 
 ## Opciones consideradas
 | Opción | A favor | En contra |
@@ -58,13 +59,14 @@ quiere nada de la app oficial ni de la marca Kia. Inicio admite capturas (QT9-1,
   Inicio es donde aterriza la app. Antes de leer no hay datos del coche en memoria ni en la miniatura. Ubicación, Viajes,
   Estadísticas y Crudo siguen protegidas.
 - 25 ficheros Apache-2.0 en `res/`: la pantalla «Licencias» de #10 debe incluirlos.
-- La silueta, las tarjetas, la barra y (en B) las gráficas no tienen test de UI: se prueban por sus formateadores puros y
+- La silueta, las tarjetas, la barra y las gráficas no tienen test de UI: se prueban por sus formateadores puros y
   por reglas sobre fuentes, y lo visual queda para Q-T21.
-- Lint con dos avisos nuevos: `ConfigurationScreenWidthHeight` (`DashboardScreen.kt`) y `UnusedResources` de `ic_map` hasta el PR B.
+- Lint: el aviso nuevo `ConfigurationScreenWidthHeight` (`DashboardScreen.kt`); el `UnusedResources` de `ic_map` desapareció con el PR B.
 - Huecos menores de las reglas nuevas (pasada `impl`): `noAnimatedSectionTransitions` no cubre `HorizontalPager`, `NavHost`,
-  `updateTransition` ni `SharedTransitionLayout`; `iconsAreLocalVectors` solo recorre `res/drawable/ic_*.xml` y no mira atributos.
+  `updateTransition` ni `SharedTransitionLayout`; `iconsAreLocalVectors` solo recorre `res/drawable/ic_*.xml` y no mira otros atributos que `android:tint`.
 - Revisar si aparece el interruptor de tema (habría que guardar una preferencia, y eso es otra decisión) o si Q-T21 muestra
   fallos que solo se vean en dispositivo (entonces, tests de UI, ADR-0006).
-- **No verificado en dispositivo** (Q-T21): aspecto de los dos temas y destello al arrancar, silueta, barra con los gestos del
+- **No verificado en dispositivo** (Q-T21): aspecto de los dos temas y destello al arrancar, silueta, gráficas (dibujo, solape de
+  etiquetas con 31 barras, letra al 200 %, TalkBack sobre el `Canvas`), tarjeta de Ubicación, barra con los gestos del
   sistema, TalkBack, letra al 200 %, `FLAG_SECURE` al cambiar de pestaña y miniaturas de recientes.
 - Fuera de aquí: órdenes remotas (#23) y lectura forzada sin CCS2 (#24).

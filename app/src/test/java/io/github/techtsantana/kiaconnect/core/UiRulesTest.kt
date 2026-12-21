@@ -61,7 +61,7 @@ class UiRulesTest {
         val ui = File(javaRoot(), UI)
         val named = setOf("RouteScopes.kt", "BoundedTextReader.kt") + setOf("StatusFormat.kt", "TripsFormat.kt") +
             setOf("BudgetFormat.kt", "ForcePreview.kt") + "GeoUri.kt" + setOf("AppColors.kt", "DashboardFormat.kt") +
-            "CarDiagram.kt"
+            setOf("CarDiagram.kt", "ChartFormat.kt")
         val pure = sources(ui).filter { it.name.endsWith("ViewModel.kt") || it.name in named }
         assertTrue("Faltan ViewModels o formateadores en ui/", pure.size >= 11)
         assertTrue("Faltan formateadores en ui/", pure.map { it.name }.containsAll(named))

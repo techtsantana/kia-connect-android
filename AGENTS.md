@@ -3,7 +3,7 @@
 Actualizado: 2026-12-21
 
 App Android nativa (Kotlin + Jetpack Compose) de **solo lectura** para ver datos de un Kia vía la API no
-oficial de Kia Connect Europa. Repo público. Estado: esqueleto (#2), parseo de respuestas (#3), almacén cifrado de secretos (#4), build release no depurable firmada en CI (#5) y login con renovación de token (#6), lectura con presupuesto diario de peticiones (#7) y pantallas de importar el perfil de firma, login y elegir vehículo (#8), pantallas de datos del coche (#9) cobertura del estado según el coche (#20) y rediseño de la interfaz, PR A de #21 (tema propio, Inicio con silueta y tarjetas, barra inferior; **las gráficas son del PR B y aún no existen**): un único permiso (`INTERNET`). La UI solo habla con `AppGateway`; tras elegir coche, `Home` ofrece siete secciones (inicio, estado con lectura forzada, ubicación, viajes, estadísticas, vista en crudo redactada y ajustes) con una barra inferior de cuatro pestañas. **Q-T1 (2026-12-19, #8) confirmó en un móvil real** el login de la región 1, la lista de vehículos y el descifrado al reabrir; **Q-T9 (2026-12-20, #9) leyó datos reales**: ubicación, viajes, estadísticas y vista en crudo bien, «Estado» en gran parte, y las capturas solo salieron de «Estado». Lo que se apoya solo en MockWebServer, vectores sintéticos y tests JVM sigue sin probar contra Kia, Q-T20 (2026-12-21) confirmó la cobertura de #20 y **todo lo visual de #21 está sin ver en dispositivo hasta Q-T21** (ver «Pruebas reales (Q-T1 hecha, Q-T9 hecha, Q-T20 hecha, Q-T21 pendiente)»). Decisión de stack y build: [`docs/adr/0001-stack-y-build.md`](docs/adr/0001-stack-y-build.md).
+oficial de Kia Connect Europa. Repo público. Estado: esqueleto (#2), parseo de respuestas (#3), almacén cifrado de secretos (#4), build release no depurable firmada en CI (#5) y login con renovación de token (#6), lectura con presupuesto diario de peticiones (#7) y pantallas de importar el perfil de firma, login y elegir vehículo (#8), pantallas de datos del coche (#9), cobertura del estado según el coche (#20) y rediseño de la interfaz de #21 (PR A: tema propio, Inicio con silueta y tarjetas, barra inferior; PR B: gráficas de barras propias en Viajes y Estadísticas, y Ubicación en tarjeta): un único permiso (`INTERNET`). La UI solo habla con `AppGateway`; tras elegir coche, `Home` ofrece siete secciones (inicio, estado con lectura forzada, ubicación, viajes, estadísticas, vista en crudo redactada y ajustes) con una barra inferior de cuatro pestañas. **Q-T1 (2026-12-19, #8) confirmó en un móvil real** el login de la región 1, la lista de vehículos y el descifrado al reabrir; **Q-T9 (2026-12-20, #9) leyó datos reales**: ubicación, viajes, estadísticas y vista en crudo bien, «Estado» en gran parte, y las capturas solo salieron de «Estado». Lo que se apoya solo en MockWebServer, vectores sintéticos y tests JVM sigue sin probar contra Kia, Q-T20 (2026-12-21) confirmó la cobertura de #20 y **todo lo visual de #21 está sin ver en dispositivo hasta Q-T21** (ver «Pruebas reales (Q-T1 hecha, Q-T9 hecha, Q-T20 hecha, Q-T21 pendiente)»). Decisión de stack y build: [`docs/adr/0001-stack-y-build.md`](docs/adr/0001-stack-y-build.md).
 
 ## Estructura y capas
 
@@ -23,7 +23,7 @@ Módulo único `:app`, paquete `io.github.techtsantana.kiaconnect` (`app/src/mai
 | `core/read/SelectedVehicleCodec.kt` | Ficha mínima del vehículo elegido (#8): `encode`, `decode`, `minimal`; sin VIN ni `raw` | Kotlin puro |
 | `core/RawJsonRedactor.kt` | Redactor del JSON en crudo (#9): `redact(JsonElement)` y `toRedactedText`; subárboles de ubicación, claves por palabra y valores por forma | Kotlin puro. Ver «Interfaz (`ui/`)» |
 | `AppContainer.kt` / `KiaConnectApp.kt` | Instancia única de `SecureStore` y de `RequestBudget` por proceso y cableado; implementa `AppGateway`; `session`, `budget` y `reader` son `private` | `SecureStoreFactory.create` solo se llama aquí (`SingleSecureStoreTest`) |
-| `ui/` | Compose y ViewModel (#8). `AppGateway` (frontera), `AppViewModel` (`AppRoute`, `Screen`), `RouteScopes`, `KiaConnectRoot`, `SecureWindowEffect`, `UnreadableScreen`; subpaquetes `login/`, `profile/` (`BoundedTextReader`, `ProfileSources`), `vehicles/`, `home/` y `theme/` (`Theme.kt` y, desde #21, `AppColors.kt`); `AppViewModel` gana `HomeTab`. Ver «Interfaz (`ui/`)» y «Interfaz nueva (#21, PR A)» | La UI solo conoce `AppGateway`; los `*ViewModel`, `RouteScopes` y `BoundedTextReader` no importan `android.*` |
+| `ui/` | Compose y ViewModel (#8). `AppGateway` (frontera), `AppViewModel` (`AppRoute`, `Screen`), `RouteScopes`, `KiaConnectRoot`, `SecureWindowEffect`, `UnreadableScreen`; subpaquetes `login/`, `profile/` (`BoundedTextReader`, `ProfileSources`), `vehicles/`, `home/` y `theme/` (`Theme.kt` y, desde #21, `AppColors.kt`); `AppViewModel` gana `HomeTab`. Ver «Interfaz (`ui/`)» y «Interfaz nueva (#21)» | La UI solo conoce `AppGateway`; los `*ViewModel`, `RouteScopes` y `BoundedTextReader` no importan `android.*` |
 | `MainActivity.kt` | Punto de entrada: `KiaConnectRoot(container)` | |
 
 `data/` tiene `data/secure/`, `data/budget/` y `data/net/`. Tests JVM en `app/src/test/`; fixtures en
@@ -151,7 +151,7 @@ Decisión y consecuencias: [ADR-0005](docs/adr/0005-presupuesto-de-peticiones.md
 
 **Pendiente de #7 para #9, cerrado en #9:** «Forzar lectura» solo sale con el estado ya leído en la visita (si no,
 `BATTERY_UNKNOWN`) y su diálogo muestra la antigüedad del dato de 12 V; «quedan N peticiones hoy», el bloqueo hasta mañana
-y el tope de 50 a 150 (`setDailyLimit`) están en «Resumen» y «Ajustes». Todo por `AppGateway` (`budgetStatus`,
+y el tope de 50 a 150 (`setDailyLimit`) están en «Inicio» y «Ajustes». Todo por `AppGateway` (`budgetStatus`,
 `setDailyLimit`).
 
 **Pendientes heredados de #8, cerrados en #8:**
@@ -180,7 +180,7 @@ Decisión y alternativas: [ADR-0006](docs/adr/0006-ui-viewmodel-y-vehiculo-elegi
   El `toString` de los estados no incluye texto del perfil.
 - **`FLAG_SECURE`**: `Screen.secureWindow` es `true` en `Login`, `ImportProfile` y, dentro de `Home`, en las secciones de
   `AppViewModel.SECURE_SECTIONS` (`RAW`, `LOCATION`, `TRIPS` y `STATS`; #9, QT9-1 = (a), amplía QT8-2); lo aplica un único
-  `SecureWindowEffect` en `KiaConnectRoot`. El resto (`OVERVIEW`, `STATUS`, `SETTINGS`, la lista de vehículos) admite capturas; desde #21, tras «Leer estado» la miniatura de recientes de Inicio muestra el estado (S5, aceptado, ver «Interfaz nueva (#21, PR A)»).
+  `SecureWindowEffect` en `KiaConnectRoot`. El resto (`OVERVIEW`, `STATUS`, `SETTINGS`, la lista de vehículos) admite capturas; desde #21, tras «Leer estado» la miniatura de recientes de Inicio muestra el estado (S5, aceptado, ver «Interfaz nueva (#21)»).
 - **Importar el perfil**: «Abrir fichero…» (SAF `OpenDocument`, sin permiso persistente; `BoundedTextReader`: UTF-8
   estricto, `4 × MAX_CHARS` bytes) y «Pegar del portapapeles» (solo se lee en el `onClick`, con `.text`, nunca
   `coerceToText`; más de `MAX_CHARS` da `TOO_LARGE` sin `toString()`). El portapapeles se borra siempre que se ha leído
@@ -271,12 +271,12 @@ presentación, sin peticiones nuevas ni nada en disco).
   H20-3 que la unidad del consumo coincide con la del cuadro del coche; H20-4 que una unidad de presión fuera de 0..2 es «sin
   sensor en cada rueda»; H20-5 que la base de «En esta visita» se toma antes de la primera lectura.
 
-#### Interfaz nueva (#21, PR A)
+#### Interfaz nueva (#21)
 
 Decisión y alternativas: [ADR-0008](docs/adr/0008-interfaz-tema-iconos-navegacion-graficas.md) (enmienda a
 [ADR-0007](docs/adr/0007-pantallas-de-datos.md)). Plan, desviaciones y procedimiento Q-T21:
-`docs/superpowers/plans/2026-12-21-21-interfaz.md`. Diseño propio: nada de la app oficial ni de la marca Kia. Se hace en dos
-PR; este es el A (`feat/21-interfaz`, `Refs #21`).
+`docs/superpowers/plans/2026-12-21-21-interfaz.md`. Diseño propio: nada de la app oficial ni de la marca Kia. Se hizo en dos
+PR: el A (`feat/21-interfaz`, `Refs #21`) y el B (`feat/21-graficas`, `Closes #21`).
 
 - **Tema** (`ui/theme/AppColors.kt`, `Theme.kt`): paleta fija oscura o clara según `isSystemInDarkTheme()` (QT21-2), sin colores
   dinámicos ni preferencia guardada; `res/values-night/themes.xml` evita el destello blanco. `StatusLevel` (`OK`, `WARNING`,
@@ -294,14 +294,14 @@ PR; este es el A (`feat/21-interfaz`, `Refs #21`).
   origen; licencia y tabla en `THIRD_PARTY_NOTICES.md`. Sin dependencias nuevas.
 - **Reglas sobre fuentes nuevas** (`UiRulesTest`, mensajes con ruta y patrón):
   - `iconsAreLocalVectors`: cada `res/drawable/ic_*.xml` (salvo el lanzador) lleva el comentario de origen («Material Symbols»,
-    «Apache-2.0»), solo los elementos `vector` y `path`, ninguna URL y ningún `android:tint`. **Ajuste**: busca `android:tint` en
-    el marcado sin los comentarios, porque el comentario de origen dice «sin android:tint».
+    «Apache-2.0»), solo los elementos `vector` y `path` y ningún `android:tint`. No busca URL (lo cubre `noBrowser` sobre todo `res/`).
+    **Ajuste**: busca `android:tint` en el marcado sin los comentarios, porque el comentario de origen dice «sin android:tint».
   - `overviewShowsOnlyStatus`: los seis ficheros de Inicio (`DashboardScreen.kt`, `Cards.kt`, `CarDiagramView.kt`,
     `DashboardFormat.kt`, `CarDiagram.kt`, `HomeNavigationBar.kt`) no nombran ubicación, viajes, historial, crudo ni `.raw`.
   - `noAnimatedSectionTransitions`: sin `Crossfade`, `AnimatedContent`, `AnimatedVisibility` ni `animateContentSize` en todo
     `ui/`: la marca de ventana segura se quitaría antes de que dejara de verse el contenido protegido. No cubre `HorizontalPager`,
     `NavHost`, `updateTransition` ni `SharedTransitionLayout` (menor).
-  - `viewModelsArePure` incluye `AppColors.kt`, `DashboardFormat.kt` y `CarDiagram.kt`. Ningún `FLAG_SECURE` en comentarios
+  - `viewModelsArePure` incluye `AppColors.kt`, `DashboardFormat.kt`, `CarDiagram.kt` y `ChartFormat.kt`. Ningún `FLAG_SECURE` en comentarios
     fuera de `SecureWindowEffect.kt`: los KDoc dicen «ventana segura».
 - **`toString` sin valores** (S6): `Headline(label=…, level=…)`, `DashboardCard(kind=…, level=…)`, `PartState(level=…)` e
   `InfoBlock(title=…, kind=…, rows=N)`.
@@ -312,10 +312,20 @@ PR; este es el A (`feat/21-interfaz`, `Refs #21`).
   `Canvas`, la barra con los gestos del sistema (H21-3), TalkBack sobre silueta y tarjetas, letra al 200 %, `FLAG_SECURE` al
   cambiar de pestaña, las miniaturas de recientes (en Ubicación y Crudo en negro; en Inicio, el estado) y el segmento Viajes |
   Estadísticas. Lint: 0 errores y 8 avisos; dos nuevos (`ConfigurationScreenWidthHeight` en `DashboardScreen.kt` y
-  `UnusedResources` de `ic_map`, que usará el PR B).
-- **Pendiente del PR B** (`feat/21-graficas`, `Closes #21`): `ChartFormat`, `BarChart`, Ubicación con `ic_map`, Viajes y
-  Estadísticas con gráficas de barras propias (viajes por día, distancia por viaje, consumo y distancia por día), sin
-  peticiones nuevas, y `Bar.toString` = `Bar(<redactado>)`.
+  `UnusedResources` de `ic_map`, que el PR B resolvió: ahora son 7 avisos y 0 errores).
+- **Gráficas (PR B de #21, `Closes #21`)**: `ui/home/ChartFormat.kt` (puro: `tripsPerDay`, `distancePerTrip`, `consumptionPerDay`,
+  `distancePerDay`, `niceMax`, `MAX_BARS = 31`; devuelve `BarChartData` con `summary` textual, o `null` si no hay ninguna barra
+  mayor que 0) y `ui/home/BarChart.kt` (Compose: tarjeta con título, unidad, `Canvas` de 160 dp con ejes 0 y `axisMax`, barras
+  `null` en discontinuo, y el resumen visible y como `contentDescription`). Viajes muestra viajes por día y distancia por viaje;
+  Estadísticas, consumo y distancia por día; sin datos sale «Sin datos para la gráfica». **Sin peticiones nuevas**: solo leen lo
+  ya cargado en la pantalla (`VehicleDataViewModelTest` sin cambios). Sus `toString` no llevan valores: `Bar(<redactado>)` y
+  `BarChartData(title=…, bars=N)` (S6). Las tarjetas de resumen se titulan «Resumen del mes» y «Resumen del día». El marcador de
+  la silueta usa `AppColors.marker` (= fondo, ≥ 3:1 sobre aviso y problema; `AppColorsTest.markerMeetsGraphicContrast`).
+  Ubicación es una tarjeta con `ic_map` y «Abrir en mapas» (`GeoUri`, `noBrowser` sin cambios). Desviaciones: «Desviaciones del PR B»
+  del plan.
+- **No verificado de las gráficas** (hasta Q-T21): el dibujo real en los dos temas, el solape de etiquetas con 31 barras en
+  pantallas estrechas, letra al 200 %, TalkBack sobre el `Canvas`, el contraste visual del marcador y la tarjeta de Ubicación.
+  H21-1: con el consumo a 0 en ICE o HEV saldría «Sin datos para la gráfica».
 - **Pendientes nuevos**: órdenes remotas (abrir/cerrar, clima, cargar): #23. Lectura forzada de coches sin CCS2: #24.
 
 **Pendiente para #10:** pantalla «Licencias» (con los 25 iconos de Material Symbols, Apache-2.0, de `THIRD_PARTY_NOTICES.md`), README de usuario y v0.1.0 (y `versionCode` real).
@@ -339,7 +349,7 @@ contra Kia (formatos, cuota, hora de reinicio) a ADR-0005 y a este fichero; lo h
   renovación; unas 15 si sale el login). Procedimiento en «Q-T20» del plan
   `docs/superpowers/plans/2026-12-20-20-cobertura-estado.md`. Reglas propias: **un solo intento de login** si sale la pantalla
   de login, **no tocar «Forzar lectura»** y **no subir capturas a la issue** (solo etiquetas de filas y «sí/no»).
-- **Q-T21 (#21), pendiente hasta el merge del PR B**: con el APK release de `main`, instalado encima, sin desinstalar y sin
+- **Q-T21 (#21), pendiente hasta el merge del PR B** (gráficas incluidas): con el APK release de `main`, instalado encima, sin desinstalar y sin
   «Forzar lectura». Coste previsto: unas 5 peticiones (7 con renovación). Procedimiento (13 pasos: temas, «Leer estado»,
   TalkBack, letra al 200 %, capturas por sección, miniaturas de recientes y gráficas) en «Prueba manual Q-T21» del plan
   `docs/superpowers/plans/2026-12-21-21-interfaz.md`. Pausar la copia de fotos en la nube; si sale una captura de una sección
@@ -398,6 +408,10 @@ triplete (`kia-fingerprint-triplet`) **no dependen del nombre del campo**.
   `VehicleDataViewModelTest` (`overviewMakesNoReadRequests`, `readStatusFromOverviewLoadsOnce`); `core/UiRulesTest` con las tres
   reglas nuevas. Último run verde (469 tests, 0 fallos; lint sin errores; permisos y componentes del manifiesto sin cambios)
   sobre el código de `4ccfe27`: https://github.com/techtsantana/kia-connect-android/actions/runs/50775783634
+- #21 (PR B), `ui/`: `ui/home/ChartFormatTest` (12 casos) y `ui/theme/AppColorsTest` (`markerMeetsGraphicContrast`); `core/UiRulesTest`
+  con `ChartFormat.kt` en `viewModelsArePure`. Último run verde (482 tests, 0 fallos; lint sin errores; permisos y
+  componentes del manifiesto sin cambios) sobre el código de `6547dad`:
+  https://github.com/techtsantana/kia-connect-android/actions/runs/50822840856
 
 ## Verificación
 
@@ -535,5 +549,5 @@ Señal de problema: el workflow `APK Android` en rojo en `main`, o un APK que no
 
 ## Todavía no existe
 
-Copiar la vista en crudo, mapa embebido (descartado en #21), gráficas de viajes y consumo (PR B de #21), órdenes remotas (#23), interruptor de tema en la app, pantalla «Licencias», README de usuario y v0.1.0 (#10), lectura forzada de vehículos sin CCS2 (`GET …/status` en formato antiguo, con su mapper; fuera de alcance de #7 y #20, #24) y `GET …/location` (fuera de alcance de #7), caché en disco de los datos del coche, trabajo en segundo plano, desglose del contador por tipo de petición, prueba real de la cobertura de #20 (Q-T20) y de las pantallas de #9 en dispositivo, tests de UI de Compose (ADR-0006) e instrumentados, *certificate pinning*, Releases de GitHub y `versionCode` real (#10), R8 en release, Dependabot,
+Copiar la vista en crudo, mapa embebido (descartado en #21), órdenes remotas (#23), interruptor de tema en la app, pantalla «Licencias», README de usuario y v0.1.0 (#10), lectura forzada de vehículos sin CCS2 (`GET …/status` en formato antiguo, con su mapper; fuera de alcance de #7 y #20, #24) y `GET …/location` (fuera de alcance de #7), caché en disco de los datos del coche, trabajo en segundo plano, desglose del contador por tipo de petición, la prueba real de la interfaz de #21 en dispositivo (Q-T21), tests de UI de Compose (ADR-0006) e instrumentados, *certificate pinning*, Releases de GitHub y `versionCode` real (#10), R8 en release, Dependabot,
 `gradle/verification-metadata.xml` (incluida la dependencia kotlinx-serialization), secret scanning/push protection de GitHub (configuración del repo).

@@ -1,6 +1,13 @@
 package io.github.techtsantana.kiaconnect.ui.home
 
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -9,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.techtsantana.kiaconnect.R
 import io.github.techtsantana.kiaconnect.ui.ScreenColumn
@@ -19,7 +27,8 @@ import java.time.ZoneId
 /**
  * «Ubicación» (#9): coordenadas con 6 decimales, la hora de aparcamiento y «Abrir en mapas» (`geo:`, sin
  * geocodificación propia), con el aviso de a dónde va la posición. Sin capturas (QT9-1 = a). Único llamador de
- * `openInMaps` (UiRulesTest.mapsLauncherOnlyGeo). Es la raíz de su pestaña (#21): sin botón de volver.
+ * `openInMaps` (UiRulesTest.mapsLauncherOnlyGeo). Es la raíz de su pestaña (#21): sin botón de volver. Los datos van
+ * en una tarjeta (#21); sin mapa embebido.
  */
 @Composable
 internal fun LocationScreen(
@@ -43,17 +52,26 @@ internal fun LocationScreen(
                 val latitude = place.latitude
                 val longitude = place.longitude
                 val hasPosition = GeoUri.of(latitude, longitude) != null
-                if (hasPosition && latitude != null && longitude != null) {
-                    Text(stringResource(R.string.location_latitude, degrees(latitude)))
-                    Text(stringResource(R.string.location_longitude, degrees(longitude)))
-                } else {
-                    StatusText(stringResource(R.string.location_none))
-                }
                 val time = place.time?.let { dateTime(it.toEpochMilli(), zone) } ?: StatusFormat.UNKNOWN_TIME
-                Text(stringResource(R.string.location_time, time))
-                Text(stringResource(R.string.home_fetched, clockTime(current.fetchedAtMillis, zone)))
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (hasPosition && latitude != null && longitude != null) {
+                            Text(stringResource(R.string.location_latitude, degrees(latitude)))
+                            Text(stringResource(R.string.location_longitude, degrees(longitude)))
+                        } else {
+                            StatusText(stringResource(R.string.location_none))
+                        }
+                        Text(stringResource(R.string.location_time, time))
+                        Text(stringResource(R.string.home_fetched, clockTime(current.fetchedAtMillis, zone)))
+                    }
+                }
                 if (hasPosition && activity != null) {
-                    WideButton(R.string.location_open) { noMaps = !openInMaps(activity, latitude, longitude) }
+                    IconWideButton(R.string.location_open, R.drawable.ic_map) {
+                        noMaps = !openInMaps(activity, latitude, longitude)
+                    }
                     Text(stringResource(R.string.location_warning))
                 }
                 if (noMaps) StatusText(stringResource(R.string.location_no_maps), isError = true)

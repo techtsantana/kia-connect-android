@@ -136,6 +136,9 @@
     <string name="trips_day_title">Viajes del %1$s</string>
     <string name="trips_day_unknown">Día sin fecha reconocible: %1$s</string>
     <string name="trips_day_empty">Sin viajes este día.</string>
+    <string name="trips_month_summary">Resumen del mes</string>
+    <string name="trips_day_summary">Resumen del día</string>
+    <string name="chart_empty">Sin datos para la gráfica</string>
 
     <!-- Estadísticas -->
     <string name="stats_title">Estadísticas</string>

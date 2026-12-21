@@ -41,6 +41,17 @@ class AppColorsTest {
         }
     }
 
+    /** Menor 1 del reviewer (PR A): el marcador de la silueta sobre las piezas en aviso o problema, ≥ 3:1. */
+    @Test
+    fun markerMeetsGraphicContrast() {
+        for ((name, palette) in palettes()) {
+            for (level in listOf(StatusLevel.WARNING, StatusLevel.PROBLEM)) {
+                val ratio = AppColors.contrast(AppColors.marker(palette), AppColors.statusColor(palette, level))
+                assertTrue("$name: marcador sobre $level = $ratio", ratio >= GRAPHIC)
+            }
+        }
+    }
+
     /** CA2. */
     @Test
     fun everyLevelHasColorAndLabel() {
@@ -64,5 +75,6 @@ class AppColorsTest {
 
     private companion object {
         const val AA = 4.5
+        const val GRAPHIC = 3.0
     }
 }
