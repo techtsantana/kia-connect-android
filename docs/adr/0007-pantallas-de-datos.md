@@ -61,3 +61,14 @@ petición cuenta contra el presupuesto de [ADR-0005](0005-presupuesto-de-peticio
   **No verificado contra Kia:** toda lectura (formatos de viajes y estadísticas, unidades, `tripinfo`/`drvhistory` en
   ICE/HEV; H1-H3 de #7). Procedimiento: Q-T9 en el [plan de #9](../superpowers/plans/2026-12-19-9-pantallas-datos.md).
 - Revisar si el uso real pide más caché en memoria, o si hay que copiar la vista en crudo (hoy fuera de alcance).
+
+## Enmienda (#21, 2026-12-21; ver [ADR-0008](0008-interfaz-tema-iconos-navegacion-graficas.md))
+La decisión sigue en pie; cambia la forma de moverse y el papel de `OVERVIEW`:
+- **`OVERVIEW` pasa de menú a panel del coche** (cifras, silueta y tarjetas) con un botón «Leer estado». Sigue sin pedir nada
+  al abrirse; el botón hace la misma petición que abrir «Estado». Inicio admite capturas y solo muestra el estado
+  (`UiRulesTest.overviewShowsOnlyStatus`).
+- **Las secciones se alcanzan con una barra inferior** (Inicio, Ubicación, Viajes, Ajustes), no con botones en Inicio.
+  `STATUS` es el detalle de Inicio, `STATS` un segmento de Viajes y `RAW` un botón de Ajustes.
+- **Atrás** vuelve a la sección padre (`RAW` → `SETTINGS`; las demás → `OVERVIEW`).
+- `FLAG_SECURE` sin cambios (`RAW`, `LOCATION`, `TRIPS`, `STATS`). Consecuencia nueva y aceptada: la miniatura de recientes de
+  Inicio muestra el estado tras leerlo.
