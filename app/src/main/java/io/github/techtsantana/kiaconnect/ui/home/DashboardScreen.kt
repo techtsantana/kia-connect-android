@@ -1,6 +1,7 @@
 package io.github.techtsantana.kiaconnect.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,10 +24,11 @@ import io.github.techtsantana.kiaconnect.core.api.Vehicle
 import io.github.techtsantana.kiaconnect.ui.HomeSection
 import io.github.techtsantana.kiaconnect.ui.ScreenColumn
 import io.github.techtsantana.kiaconnect.ui.ScreenTitle
-import io.github.techtsantana.kiaconnect.ui.StatusText
 import io.github.techtsantana.kiaconnect.ui.theme.AppLayout
 import io.github.techtsantana.kiaconnect.ui.theme.GlassCard
 import io.github.techtsantana.kiaconnect.ui.theme.LocalLayoutSpec
+import io.github.techtsantana.kiaconnect.ui.theme.statusColor
+import io.github.techtsantana.kiaconnect.ui.vehicles.engineLabel
 import java.time.ZoneId
 
 /**
@@ -53,6 +55,7 @@ internal fun DashboardScreen(
     val loaded = (current as? Load.Loaded<StatusView>)?.value?.status
 
     ScreenColumn(modifier) {
+        // Encabezado (#29): nombre y tipo de motor de la ficha mínima (sin VIN).
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(
                 painter = painterResource(R.drawable.ic_car),
@@ -60,7 +63,14 @@ internal fun DashboardScreen(
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(24.dp),
             )
-            ScreenTitle(vehicle.nickname ?: vehicle.vehicleName ?: stringResource(R.string.vehicles_no_name))
+            Column {
+                ScreenTitle(vehicle.nickname ?: vehicle.vehicleName ?: stringResource(R.string.vehicles_no_name))
+                Text(
+                    stringResource(engineLabel(vehicle.engineType)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         BudgetLine(data)
 
@@ -68,20 +78,57 @@ internal fun DashboardScreen(
             Load.Idle -> {
                 Text(stringResource(R.string.home_not_read))
                 IconWideButton(R.string.home_read_status, R.drawable.ic_refresh, onClick = data::refreshStatus)
-                Text(stringResource(R.string.home_read_cost), style = MaterialTheme.typography.bodySmall)
+                Text(
+                    stringResource(R.string.home_read_cost),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             Load.Loading -> LoadingRow(stringResource(R.string.status_loading))
-            Load.NoData -> StatusText(stringResource(R.string.status_no_data))
+            Load.NoData -> EmptyState(stringResource(R.string.status_no_data))
             is Load.Failed -> LoadFailure(current, data::refreshStatus, callbacks)
             is Load.Loaded -> {
-                val now = System.currentTimeMillis()
-                Text(stringResource(R.string.status_data_time, StatusFormat.dataTime(current.value.status.updatedAt, now, zone)))
-                OutlinedIconWideButton(
-                    R.string.home_refresh,
-                    R.drawable.ic_refresh,
-                    enabled = force != ForceState.Running,
-                    onClick = data::refreshStatus,
-                )
+                val freshness = DashboardFormat.freshness(current.value.status.updatedAt, System.currentTimeMillis(), zone)
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
+                        Text(
+                            stringResource(R.string.home_freshness_label),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(freshness.age, style = MaterialTheme.typography.titleMedium)
+                        freshness.at?.let {
+                            Text(
+                                stringResource(R.string.home_freshness_at, it),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    OutlinedIconWideButton(
+                        R.string.home_refresh,
+                        R.drawable.ic_refresh,
+                        enabled = force != ForceState.Running,
+                        onClick = data::refreshStatus,
+                    )
+                }
+            }
+        }
+
+        // Aviso de combustible bajo (#29): resume lo que ya dicen el anillo y la autonomía; no añade datos.
+        DashboardFormat.fuelAlert(loaded)?.let { alert ->
+            GlassCard(modifier = Modifier.fillMaxWidth(), accent = statusColor(alert.level)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_fuel),
+                        contentDescription = null,
+                        tint = statusColor(alert.level),
+                        modifier = Modifier.size(24.dp),
+                    )
+                    BlockTitle(stringResource(R.string.fuel_alert_title))
+                }
+                LevelBadge(alert.level)
+                Text(alert.text, style = MaterialTheme.typography.bodyMedium)
             }
         }
 
@@ -97,24 +144,8 @@ internal fun DashboardScreen(
             }
         }
 
-        val odometer = DashboardFormat.odometer(loaded)
-        GlassCard(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.semantics(mergeDescendants = true) {},
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_odometer),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp),
-                )
-                Text(odometer.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.weight(1f))
-                Text(odometer.value, style = MaterialTheme.typography.titleLarge)
-            }
-        }
+        // «Autonomía | Odómetro» (#29, Q5): la autonomía sale del anillo como cifra propia.
+        FigureCard(DashboardFormat.figures(loaded))
 
         CarView(CarDiagram.states(loaded), readingKey = (current as? Load.Loaded<StatusView>)?.fetchedAtMillis, animate = motion)
 

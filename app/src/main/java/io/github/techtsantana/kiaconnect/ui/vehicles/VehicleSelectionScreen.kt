@@ -136,8 +136,9 @@ private fun VehicleRow(item: VehicleItem, onSelect: () -> Unit) {
     }
 }
 
+/** Texto del tipo de motor; también lo usa el encabezado de Inicio (#29). */
 @StringRes
-private fun engineLabel(type: EngineType): Int = when (type) {
+internal fun engineLabel(type: EngineType): Int = when (type) {
     EngineType.ICE -> R.string.engine_ice
     EngineType.HEV -> R.string.engine_hev
     EngineType.PHEV -> R.string.engine_phev
