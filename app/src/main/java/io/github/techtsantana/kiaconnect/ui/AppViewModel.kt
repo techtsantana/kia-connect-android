@@ -40,7 +40,7 @@ enum class HomeSection { OVERVIEW, STATUS, LOCATION, TRIPS, STATS, RAW, SETTINGS
 
 /**
  * Pestañas de la barra inferior de `Home` (#21). Cada una abre su sección raíz con `openSection`: la barra no cambia de
- * ruta ni decide `FLAG_SECURE`.
+ * ruta ni decide la ventana segura.
  */
 enum class HomeTab(val root: HomeSection) {
     HOME(HomeSection.OVERVIEW),

@@ -214,7 +214,7 @@ class UiRulesTest {
 
     /**
      * CA12 de #21 (S3): sin librerías de iconos; cada icono es un vector local de Material Symbols con su origen, solo
-     * `<vector>` y `<path>`, y sin `android:tint`.
+     * `<vector>` y `<path>`, y sin el atributo `android:tint`.
      */
     @Test
     fun iconsAreLocalVectors() {
@@ -235,9 +235,10 @@ class UiRulesTest {
         for (icon in icons) {
             val text = icon.readText(Charsets.UTF_8)
             for (needle in listOf("Material Symbols", "Apache-2.0")) assertTrue("${icon.name} sin $needle", text.contains(needle))
-            assertTrue("${icon.name}: android:tint", !text.contains("android:tint"))
-            val tags = element.findAll(text.replace(Regex("""<!--.*?-->""", RegexOption.DOT_MATCHES_ALL), ""))
-                .map { it.groupValues[1] }.toSet()
+            // El comentario de origen dice «sin android:tint»: el atributo se busca fuera de los comentarios.
+            val markup = text.replace(Regex("""<!--.*?-->""", RegexOption.DOT_MATCHES_ALL), "")
+            assertTrue("${icon.name}: android:tint", !markup.contains("android:tint"))
+            val tags = element.findAll(markup).map { it.groupValues[1] }.toSet()
             assertEquals("${icon.name}: elementos", setOf("vector", "path"), tags)
         }
     }

@@ -36,8 +36,8 @@ internal class DataCallbacks(val onLogin: () -> Unit, val onImportProfile: () ->
 /**
  * La ruta `Home` (#9): Inicio del vehículo elegido (ficha mínima, sin VIN) y sus secciones, que se recorren con la barra
  * inferior (#21). Llegar aquí no hace peticiones; cada sección de datos hace la suya al abrirse por primera vez en la
- * visita (VehicleDataViewModel). Sin transiciones animadas entre secciones (S1 de #21, UiRulesTest): la marca
- * `FLAG_SECURE` cambia en la misma composición que el contenido.
+ * visita (VehicleDataViewModel). Sin transiciones animadas entre secciones (S1 de #21, UiRulesTest): la ventana segura
+ * cambia en la misma composición que el contenido.
  */
 @Composable
 fun VehicleHomeScreen(

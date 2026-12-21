@@ -16,7 +16,7 @@ import io.github.techtsantana.kiaconnect.ui.HomeTab
 /**
  * Barra inferior de `Home` (#21): cuatro pestañas sobre `HomeSection`, sin rutas nuevas. Tocar la pestaña ya elegida
  * estando en una sub-sección («Estado», «Estadísticas», «Datos en crudo») lleva a su raíz. Solo llama [onSelect]: la
- * sección (y con ella `FLAG_SECURE`) la cambia `AppViewModel.openSection`.
+ * sección (y con ella la ventana segura) la cambia `AppViewModel.openSection`.
  */
 @Composable
 internal fun HomeNavigationBar(selected: HomeTab, onSelect: (HomeTab) -> Unit) {
