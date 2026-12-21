@@ -23,7 +23,7 @@ Módulo único `:app`, paquete `io.github.techtsantana.kiaconnect` (`app/src/mai
 | `core/read/SelectedVehicleCodec.kt` | Ficha mínima del vehículo elegido (#8): `encode`, `decode`, `minimal`; sin VIN ni `raw` | Kotlin puro |
 | `core/RawJsonRedactor.kt` | Redactor del JSON en crudo (#9): `redact(JsonElement)` y `toRedactedText`; subárboles de ubicación, claves por palabra y valores por forma | Kotlin puro. Ver «Interfaz (`ui/`)» |
 | `AppContainer.kt` / `KiaConnectApp.kt` | Instancia única de `SecureStore` y de `RequestBudget` por proceso y cableado; implementa `AppGateway`; `session`, `budget` y `reader` son `private` | `SecureStoreFactory.create` solo se llama aquí (`SingleSecureStoreTest`) |
-| `ui/` | Compose y ViewModel (#8). `AppGateway` (frontera), `AppViewModel` (`AppRoute`, `Screen`), `RouteScopes`, `KiaConnectRoot`, `SecureWindowEffect`, `UnreadableScreen`; subpaquetes `login/`, `profile/` (`BoundedTextReader`, `ProfileSources`), `vehicles/`, `home/` y `theme/` (`Theme.kt` y, desde #21, `AppColors.kt`); `AppViewModel` gana `HomeTab`. Ver «Interfaz (`ui/`)» y «Interfaz nueva (#21, PR A)» | La UI solo conoce `AppGateway`; los `*ViewModel`, `RouteScopes` y `BoundedTextReader` no importan `android.*` |
+| `ui/` | Compose y ViewModel (#8). `AppGateway` (frontera), `AppViewModel` (`AppRoute`, `Screen`), `RouteScopes`, `KiaConnectRoot`, `SecureWindowEffect`, `UnreadableScreen`; subpaquetes `login/`, `profile/` (`BoundedTextReader`, `ProfileSources`), `vehicles/`, `home/` y `theme/` (`Theme.kt` y, desde #21, `AppColors.kt`); `AppViewModel` gana `HomeTab`. Ver «Interfaz (`ui/`)» y «Interfaz nueva (#21)» | La UI solo conoce `AppGateway`; los `*ViewModel`, `RouteScopes` y `BoundedTextReader` no importan `android.*` |
 | `MainActivity.kt` | Punto de entrada: `KiaConnectRoot(container)` | |
 
 `data/` tiene `data/secure/`, `data/budget/` y `data/net/`. Tests JVM en `app/src/test/`; fixtures en
@@ -180,7 +180,7 @@ Decisión y alternativas: [ADR-0006](docs/adr/0006-ui-viewmodel-y-vehiculo-elegi
   El `toString` de los estados no incluye texto del perfil.
 - **`FLAG_SECURE`**: `Screen.secureWindow` es `true` en `Login`, `ImportProfile` y, dentro de `Home`, en las secciones de
   `AppViewModel.SECURE_SECTIONS` (`RAW`, `LOCATION`, `TRIPS` y `STATS`; #9, QT9-1 = (a), amplía QT8-2); lo aplica un único
-  `SecureWindowEffect` en `KiaConnectRoot`. El resto (`OVERVIEW`, `STATUS`, `SETTINGS`, la lista de vehículos) admite capturas; desde #21, tras «Leer estado» la miniatura de recientes de Inicio muestra el estado (S5, aceptado, ver «Interfaz nueva (#21, PR A)»).
+  `SecureWindowEffect` en `KiaConnectRoot`. El resto (`OVERVIEW`, `STATUS`, `SETTINGS`, la lista de vehículos) admite capturas; desde #21, tras «Leer estado» la miniatura de recientes de Inicio muestra el estado (S5, aceptado, ver «Interfaz nueva (#21)»).
 - **Importar el perfil**: «Abrir fichero…» (SAF `OpenDocument`, sin permiso persistente; `BoundedTextReader`: UTF-8
   estricto, `4 × MAX_CHARS` bytes) y «Pegar del portapapeles» (solo se lee en el `onClick`, con `.text`, nunca
   `coerceToText`; más de `MAX_CHARS` da `TOO_LARGE` sin `toString()`). El portapapeles se borra siempre que se ha leído
@@ -271,12 +271,12 @@ presentación, sin peticiones nuevas ni nada en disco).
   H20-3 que la unidad del consumo coincide con la del cuadro del coche; H20-4 que una unidad de presión fuera de 0..2 es «sin
   sensor en cada rueda»; H20-5 que la base de «En esta visita» se toma antes de la primera lectura.
 
-#### Interfaz nueva (#21, PR A)
+#### Interfaz nueva (#21)
 
 Decisión y alternativas: [ADR-0008](docs/adr/0008-interfaz-tema-iconos-navegacion-graficas.md) (enmienda a
 [ADR-0007](docs/adr/0007-pantallas-de-datos.md)). Plan, desviaciones y procedimiento Q-T21:
-`docs/superpowers/plans/2026-12-21-21-interfaz.md`. Diseño propio: nada de la app oficial ni de la marca Kia. Se hace en dos
-PR; este es el A (`feat/21-interfaz`, `Refs #21`).
+`docs/superpowers/plans/2026-12-21-21-interfaz.md`. Diseño propio: nada de la app oficial ni de la marca Kia. Se hizo en dos
+PR: el A (`feat/21-interfaz`, `Refs #21`) y el B (`feat/21-graficas`, `Closes #21`).
 
 - **Tema** (`ui/theme/AppColors.kt`, `Theme.kt`): paleta fija oscura o clara según `isSystemInDarkTheme()` (QT21-2), sin colores
   dinámicos ni preferencia guardada; `res/values-night/themes.xml` evita el destello blanco. `StatusLevel` (`OK`, `WARNING`,
@@ -408,10 +408,10 @@ triplete (`kia-fingerprint-triplet`) **no dependen del nombre del campo**.
   `VehicleDataViewModelTest` (`overviewMakesNoReadRequests`, `readStatusFromOverviewLoadsOnce`); `core/UiRulesTest` con las tres
   reglas nuevas. Último run verde (469 tests, 0 fallos; lint sin errores; permisos y componentes del manifiesto sin cambios)
   sobre el código de `4ccfe27`: https://github.com/techtsantana/kia-connect-android/actions/runs/50775783634
-- #21 (PR B), `ui/`: `ui/home/ChartFormatTest` (10 casos) y `ui/theme/AppColorsTest` (`markerMeetsGraphicContrast`); `core/UiRulesTest`
-  con `ChartFormat.kt` en `viewModelsArePure`. Último run verde (480 tests, 0 fallos; lint sin errores y 7 avisos; permisos y
-  componentes del manifiesto sin cambios) sobre el código de `cef9823`:
-  https://github.com/techtsantana/kia-connect-android/actions/runs/50782953423
+- #21 (PR B), `ui/`: `ui/home/ChartFormatTest` (12 casos) y `ui/theme/AppColorsTest` (`markerMeetsGraphicContrast`); `core/UiRulesTest`
+  con `ChartFormat.kt` en `viewModelsArePure`. Último run verde (482 tests, 0 fallos; lint sin errores; permisos y
+  componentes del manifiesto sin cambios) sobre el código de `6547dad`:
+  https://github.com/techtsantana/kia-connect-android/actions/runs/50822840856
 
 ## Verificación
 

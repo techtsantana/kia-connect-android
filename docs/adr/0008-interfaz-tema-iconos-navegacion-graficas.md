@@ -3,7 +3,7 @@
 - **Estado:** Aceptada
 - **Fecha:** 2026-12-21
 - **Tarea:** #21. Dos PR: el A (`feat/21-interfaz`, `Refs #21`) cubre tema, iconos, Inicio y barra inferior; el B
-  (`feat/21-graficas`, `Closes #21`) añade las gráficas (hecho; su desviación 2 está en el plan).
+  (`feat/21-graficas`, `Closes #21`) añade las gráficas (hecho; sus desviaciones están en el plan).
 - **Decide:** Tomás (diseño propio, sin mapa, «Leer estado», tema del sistema, 12 V sin umbral propio, dos PR)
 
 ## Contexto
