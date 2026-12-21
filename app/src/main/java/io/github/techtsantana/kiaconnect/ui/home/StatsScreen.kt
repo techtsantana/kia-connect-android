@@ -58,12 +58,12 @@ internal fun StatsScreen(
         }
         when (val state = history) {
             Load.Idle, Load.Loading -> LoadingRow(stringResource(R.string.stats_loading))
-            Load.NoData -> StatusText(stringResource(R.string.stats_no_data))
+            Load.NoData -> EmptyState(stringResource(R.string.stats_no_data))
             is Load.Failed -> LoadFailure(state, data::refreshHistory, callbacks)
             is Load.Loaded -> {
                 val blocks = TripsFormat.history(state.value)
                 if (blocks.isEmpty()) {
-                    StatusText(stringResource(R.string.stats_none))
+                    EmptyState(stringResource(R.string.stats_none))
                 } else {
                     val charts = listOfNotNull(
                         ChartFormat.consumptionPerDay(state.value),
@@ -73,7 +73,7 @@ internal fun StatsScreen(
                     charts.forEach { BarChart(it) }
                 }
                 blocks.forEach { InfoBlockCard(it) }
-                Text(stringResource(R.string.home_fetched, clockTime(state.fetchedAtMillis, zone)))
+                SecondaryText(stringResource(R.string.home_fetched, clockTime(state.fetchedAtMillis, zone)))
                 OutlinedWideButton(R.string.home_refresh, onClick = data::refreshHistory)
             }
         }

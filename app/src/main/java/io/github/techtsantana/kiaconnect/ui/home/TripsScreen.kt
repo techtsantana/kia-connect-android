@@ -74,13 +74,13 @@ internal fun TripsScreen(
 
         when (val state = monthTrips) {
             Load.Idle, Load.Loading -> LoadingRow(stringResource(R.string.trips_loading))
-            Load.NoData -> StatusText(stringResource(R.string.trips_no_data))
+            Load.NoData -> EmptyState(stringResource(R.string.trips_no_data))
             is Load.Failed -> LoadFailure(state, data::refreshMonth, callbacks)
             is Load.Loaded -> {
                 val trips = state.value
                 SummaryCard(stringResource(R.string.trips_month_summary), TripsFormat.summary(trips.summary))
                 if (trips.days.isEmpty()) {
-                    StatusText(stringResource(R.string.trips_none))
+                    EmptyState(stringResource(R.string.trips_none))
                 } else {
                     ChartFormat.tripsPerDay(trips)?.let { BarChart(it) } ?: StatusText(stringResource(R.string.chart_empty))
                     BlockTitle(stringResource(R.string.trips_days))
@@ -98,7 +98,7 @@ internal fun TripsScreen(
                         }
                     }
                 }
-                Text(stringResource(R.string.home_fetched, clockTime(state.fetchedAtMillis, ZoneId.systemDefault())))
+                SecondaryText(stringResource(R.string.home_fetched, clockTime(state.fetchedAtMillis, ZoneId.systemDefault())))
                 OutlinedWideButton(R.string.home_refresh, enabled = !loading, onClick = data::refreshMonth)
             }
         }
@@ -108,12 +108,12 @@ internal fun TripsScreen(
             BlockTitle(stringResource(R.string.trips_day_title, TripsFormat.dayLabel(day)))
             when (val state = dayTrips) {
                 Load.Idle, Load.Loading -> LoadingRow(stringResource(R.string.trips_loading))
-                Load.NoData -> StatusText(stringResource(R.string.trips_no_data))
+                Load.NoData -> EmptyState(stringResource(R.string.trips_no_data))
                 is Load.Failed -> LoadFailure(state, { data.openDay(day) }, callbacks)
                 is Load.Loaded -> {
                     SummaryCard(stringResource(R.string.trips_day_summary), TripsFormat.summary(state.value.summary))
                     if (state.value.trips.isEmpty()) {
-                        StatusText(stringResource(R.string.trips_day_empty))
+                        EmptyState(stringResource(R.string.trips_day_empty))
                     } else {
                         ChartFormat.distancePerTrip(state.value)?.let { BarChart(it) }
                             ?: StatusText(stringResource(R.string.chart_empty))
