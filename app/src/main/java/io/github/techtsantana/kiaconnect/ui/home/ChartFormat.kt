@@ -61,7 +61,7 @@ object ChartFormat {
         val heading = "$TRIPS_PER_DAY de ${month.format(MONTH_FORMAT)}"
         return chart(TRIPS_PER_DAY, TRIPS_UNIT, bars) { total, withValue, max ->
             val days = if (withValue == 1) "1 día" else "$withValue días"
-            "$heading: ${number(total.value)} en $days; máximo ${number(max.value ?: 0.0)} el día ${max.label}."
+            "$heading: ${number(total)} en $days; máximo ${number(max.value ?: 0.0)} el día ${max.label}."
         }
     }
 
@@ -72,7 +72,7 @@ object ChartFormat {
         val heading = "$DISTANCE_PER_TRIP del ${TripsFormat.dayLabel(day.day)}"
         return chart(DISTANCE_PER_TRIP, DISTANCE_UNIT, bars) { total, withValue, max ->
             val trips = if (withValue == 1) "1 viaje" else "$withValue viajes"
-            "$heading: ${number(total.value)} $DISTANCE_UNIT en $trips; máximo ${number(max.value ?: 0.0)} a las ${max.label}."
+            "$heading: ${number(total)} $DISTANCE_UNIT en $trips; máximo ${number(max.value ?: 0.0)} a las ${max.label}."
         }
     }
 
@@ -107,19 +107,19 @@ object ChartFormat {
         val heading = "$title (${periodText(history.period)})"
         return chart(title, unit, bars) { total, withValue, max ->
             val count = if (withValue == 1) "1 día" else "$withValue días"
-            "$heading: ${number(total.value)} $unit en $count con dato; máximo ${number(max.value ?: 0.0)} el ${max.label}."
+            "$heading: ${number(total)} $unit en $count con dato; máximo ${number(max.value ?: 0.0)} el ${max.label}."
         }
     }
 
     /**
-     * Monta la gráfica, o null si ninguna barra pasa de 0. [summary] recibe el total (en `value`), cuántas barras tienen
+     * Monta la gráfica, o null si ninguna barra pasa de 0. [summary] recibe el total, cuántas barras tienen
      * dato y la barra máxima (la primera si hay empate).
      */
     private fun chart(
         title: String,
         unit: String,
         bars: List<Bar>,
-        summary: (total: Bar, withValue: Int, max: Bar) -> String,
+        summary: (total: Double, withValue: Int, max: Bar) -> String,
     ): BarChartData? {
         val measured = bars.filter { it.value != null }
         val max = measured.maxByOrNull { it.value ?: 0.0 } ?: return null
@@ -127,7 +127,7 @@ object ChartFormat {
         if (maxValue <= 0.0) return null
         val total = measured.sumOf { it.value ?: 0.0 }
         val withValue = measured.count { (it.value ?: 0.0) > 0.0 }
-        return BarChartData(title, unit, bars, niceMax(maxValue), summary(Bar("", total), withValue, max))
+        return BarChartData(title, unit, bars, niceMax(maxValue), summary(total, withValue, max))
     }
 
     private fun valid(value: Double?): Double? = value?.takeIf { it.isFinite() && it >= 0.0 }
