@@ -74,7 +74,6 @@ comentario de origen en la primera línea. El `pathData` no cambia.
 | `ic_nav_settings.xml` | `settings` |
 | `ic_car.xml` | `directions_car` |
 | `ic_fuel.xml` | `local_gas_station` |
-| `ic_range.xml` | `route` |
 | `ic_odometer.xml` | `speed` |
 | `ic_lock.xml` | `lock` |
 | `ic_lock_open.xml` | `lock_open` |

@@ -28,7 +28,9 @@ class CarModelScriptRulesTest {
     fun noNetworkOrProcesses() {
         val text = script()
         val forbidden = listOf("urllib", "socket") + listOf("subprocess", "os.system") + listOf("http", "requests") +
-            listOf("eval(", "exec(")
+            listOf("eval(", "exec(") +
+            // S18: vías a red o procesos sin escribir os., subprocess ni import (sys está permitido).
+            listOf("sys.modules", "getattr(") + listOf("setattr(", "compile(") + listOf("globals(", "vars(") + "__builtins__"
         assertEquals(emptyList<String>(), forbidden.filter { text.contains(it) })
     }
 
@@ -36,6 +38,10 @@ class CarModelScriptRulesTest {
     fun singleWrite() {
         val text = script()
         val opens = Regex("""\bopen\(([^)]*)\)""").findAll(text).map { it.groupValues[1] }.toList()
+        // S18: cada open( lleva un modo literal "rb" o "wb"; un modo en una variable no pasa.
+        val literalMode = Regex(""",\s*"(rb|wb)"\s*$""")
+        assertTrue("El script no abre ficheros", opens.isNotEmpty())
+        for (args in opens) assertTrue("open( sin modo literal \"rb\" o \"wb\"", literalMode.containsMatchIn(args))
         val writes = opens.filter { Regex("""["'][rwax+bt]*[wax+][rwax+bt]*["']""").containsMatchIn(it) }
         assertEquals("open( con modo de escritura", 1, writes.size)
         assertTrue("La escritura no es \"wb\"", writes.single().contains("\"wb\""))

@@ -235,7 +235,8 @@ class UiRulesTest {
         val drawable = File(mainDir(), "res/drawable")
         val icons = drawable.listFiles { f -> f.name.startsWith("ic_") && f.name.endsWith(".xml") }.orEmpty()
             .filter { it.name != "ic_launcher_foreground.xml" }
-        assertTrue("Faltan iconos en res/drawable", icons.size >= 25)
+        // 24 desde #27: se quitó ic_range (la autonomía va en el anillo de combustible).
+        assertTrue("Faltan iconos en res/drawable", icons.size >= 24)
         val element = Regex("""<\s*([A-Za-z_][\w:.-]*)""")
         for (icon in icons) {
             val text = icon.readText(Charsets.UTF_8)
@@ -388,6 +389,12 @@ class UiRulesTest {
         val allowed = setOf("UnsatisfiedLinkError", "IllegalStateException") + setOf("RuntimeException", "IOException")
         assertEquals(emptyList<String>(), caught.filterNot { it in allowed })
         assertTrue("$CAR_SCENE sin UnsatisfiedLinkError", "UnsatisfiedLinkError" in caught)
+        // S19: IOException solo dentro de CarSceneGuard (crear la marca), en ningún otro sitio del fichero.
+        val guardStart = text.indexOf("internal object CarSceneGuard")
+        assertTrue("$CAR_SCENE sin CarSceneGuard", guardStart >= 0)
+        val guardEnd = text.indexOf("\n}\n", guardStart)
+        val ioCatches = Regex("""catch \(\w+: IOException\)""").findAll(text).map { it.range.first }.toList()
+        for (at in ioCatches) assertTrue("$CAR_SCENE: IOException fuera de CarSceneGuard", at in guardStart..guardEnd)
         for (leak in listOf("e.message", "e.toString", "printStackTrace", "throw e", "Log.") + listOf("e.cause", "(e)")) {
             assertTrue("$CAR_SCENE usa la excepción: $leak", !text.contains(leak))
         }
