@@ -1,11 +1,13 @@
 package io.github.techtsantana.kiaconnect.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -20,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -29,6 +32,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.techtsantana.kiaconnect.R
+import io.github.techtsantana.kiaconnect.ui.theme.LocalLayoutSpec
+import io.github.techtsantana.kiaconnect.ui.theme.WidthClass
 
 /**
  * El almacén no se puede leer (#8): `SessionState.Unreadable` o un perfil ilegible. «Reintentar» vuelve a resolver la
@@ -63,17 +68,30 @@ fun UnreadableScreen(busy: Boolean, onRetry: () -> Unit, onLogout: () -> Unit, m
     }
 }
 
-/** Columna con scroll, margen y separación comunes a las pantallas de #8. */
+/**
+ * Columna con scroll, margen y separación comunes a las pantallas (#8). Desde #27, con la escala de [LocalLayoutSpec]:
+ * margen lateral según el ancho, contenido centrado y como mucho `maxContentWidthDp` de ancho, y separación de 16 dp en
+ * móvil (24 dp en el resto).
+ */
 @Composable
 internal fun ScreenColumn(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Column(
+    val spec = LocalLayoutSpec.current
+    val gap = if (spec.widthClass == WidthClass.COMPACT) 16.dp else 24.dp
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .verticalScroll(rememberScrollState()),
+        contentAlignment = Alignment.TopCenter,
     ) {
-        content()
+        Column(
+            modifier = Modifier
+                .widthIn(max = spec.maxContentWidthDp.dp)
+                .fillMaxWidth()
+                .padding(horizontal = spec.screenPaddingDp.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(gap),
+        ) {
+            content()
+        }
     }
 }
 

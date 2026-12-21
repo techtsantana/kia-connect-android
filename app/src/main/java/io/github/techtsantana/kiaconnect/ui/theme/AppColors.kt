@@ -25,6 +25,20 @@ class Palette(
     val warning: Long,
     val problem: Long,
     val unknown: Long,
+    /** Degradado del fondo (#27), opacos: arriba y abajo. */
+    val backgroundTop: Long,
+    val backgroundBottom: Long,
+    /** Opacidad de las tarjetas «de cristal» sobre el degradado (sin desenfoque). */
+    val glassAlpha: Float,
+    /** Borde en degradado de las tarjetas, con alfa. */
+    val glassBorderTop: Long,
+    val glassBorderBottom: Long,
+    /** Coche en 3D (#27): pintura, cristal (con alfa), neumático, llanta y opacidad de las piezas sin lectura. */
+    val carPaint: Long,
+    val carGlass: Long,
+    val carTire: Long,
+    val carRim: Long,
+    val carGhostAlpha: Float,
 )
 
 /**
@@ -45,6 +59,16 @@ object AppColors {
         warning = 0xFFFFC145,
         problem = 0xFFFF7A70,
         unknown = 0xFF9AA6B1,
+        backgroundTop = 0xFF14202A,
+        backgroundBottom = 0xFF07090C,
+        glassAlpha = 0.72f,
+        glassBorderTop = 0x2EFFFFFF,
+        glassBorderBottom = 0x0AFFFFFF,
+        carPaint = 0xFF3D7FA6,
+        carGlass = 0x8C0B1A24,
+        carTire = 0xFF16191C,
+        carRim = 0xFFB9C3CB,
+        carGhostAlpha = 0.28f,
     )
 
     val Light = Palette(
@@ -60,6 +84,16 @@ object AppColors {
         warning = 0xFF8A5800,
         problem = 0xFFB3261E,
         unknown = 0xFF5C6873,
+        backgroundTop = 0xFFF7FAFC,
+        backgroundBottom = 0xFFE8EDF1,
+        glassAlpha = 0.80f,
+        glassBorderTop = 0x1F000000,
+        glassBorderBottom = 0x0A000000,
+        carPaint = 0xFF2E6E95,
+        carGlass = 0x8C1B2A36,
+        carTire = 0xFF202428,
+        carRim = 0xFFA9B4BD,
+        carGhostAlpha = 0.30f,
     )
 
     /** INFO → primary. */
@@ -82,6 +116,29 @@ object AppColors {
         val la = luminance(a)
         val lb = luminance(b)
         return (maxOf(la, lb) + 0.05) / (minOf(la, lb) + 0.05)
+    }
+
+    /** [fg] con opacidad [alpha] sobre el color opaco [bg]: ARGB opaco, canal a canal y redondeado. */
+    fun composite(fg: Long, alpha: Float, bg: Long): Long {
+        val a = alpha.coerceIn(0f, 1f).toDouble()
+        var rgb = 0L
+        for (shift in intArrayOf(16, 8, 0)) {
+            val f = (fg shr shift) and 0xFF
+            val b = (bg shr shift) and 0xFF
+            val c = Math.round(f * a + b * (1.0 - a)).coerceIn(0L, 255L)
+            rgb = rgb or (c shl shift)
+        }
+        return 0xFF000000L or rgb
+    }
+
+    /** Color lineal 0..1 (r, g, b, a) para un parámetro `float4` de Filament: sRGB → lineal; el alfa no se toca. */
+    fun toLinear(color: Long): FloatArray {
+        fun channel(shift: Int): Float {
+            val c = ((color shr shift) and 0xFF).toDouble() / 255.0
+            return (if (c <= 0.04045) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)).toFloat()
+        }
+        val alpha = ((color shr 24) and 0xFF).toFloat() / 255f
+        return floatArrayOf(channel(16), channel(8), channel(0), alpha)
     }
 
     /** Luminancia relativa de WCAG 2.x: sRGB linealizado (umbral 0,04045). */

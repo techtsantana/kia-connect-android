@@ -2,39 +2,32 @@ package io.github.techtsantana.kiaconnect.ui.home
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.techtsantana.kiaconnect.R
+import io.github.techtsantana.kiaconnect.ui.theme.GlassCard
 import io.github.techtsantana.kiaconnect.ui.theme.StatusLevel
 import io.github.techtsantana.kiaconnect.ui.theme.statusColor
 
-// Piezas comunes de las tarjetas (#21). Cada nivel va siempre con su icono y su texto, nunca solo con color; los
+// Piezas comunes de las tarjetas (#21; de cristal desde #27). Cada nivel va siempre con su icono y su texto, nunca solo con color; los
 // iconos que acompañan a un texto que ya lo dice no llevan descripción propia.
 
 /** Icono y texto del nivel, en su color. */
@@ -51,114 +44,67 @@ internal fun LevelBadge(level: StatusLevel) {
     }
 }
 
-/** Una tarjeta de Inicio: icono del bloque, título, nivel y resumen. Tocarla abre el detalle («Estado»). */
+/** Una tarjeta de Inicio: icono del bloque, título, nivel y resumen, con la franja del nivel. Tocarla abre «Estado». */
 @Composable
 internal fun DashboardCardView(card: DashboardCard, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val clickLabel = stringResource(R.string.card_open_detail)
-    val shape = CardDefaults.shape
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = shape,
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .clip(shape)
-            .clickable(onClickLabel = clickLabel, role = Role.Button, onClick = onClick),
-    ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(
-                    painter = painterResource(cardIcon(card)),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp),
-                )
-                Text(
-                    card.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.semantics { heading() },
-                )
-            }
-            LevelBadge(card.level)
-            Text(card.summary, style = MaterialTheme.typography.bodyMedium)
-        }
-    }
-}
-
-/** Una cifra grande: icono, etiqueta, valor y, en combustible, una barra con el valor al lado (no es la única señal). */
-@Composable
-internal fun HeadlineView(headline: Headline, modifier: Modifier = Modifier) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    GlassCard(
         modifier = modifier,
+        accent = statusColor(card.level),
+        onClick = onClick,
+        onClickLabel = stringResource(R.string.card_open_detail),
     ) {
-        Column(
-            modifier = Modifier.padding(12.dp).semantics(mergeDescendants = true) {},
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(
-                    painter = painterResource(headlineIcon(headline)),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-                Text(headline.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Text(headline.value, style = MaterialTheme.typography.displaySmall)
-            val fraction = headline.fraction
-            if (fraction != null) {
-                LinearProgressIndicator(
-                    progress = { fraction },
-                    color = statusColor(headline.level),
-                    trackColor = MaterialTheme.colorScheme.surfaceContainer,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            if (headline.level == StatusLevel.WARNING || headline.level == StatusLevel.PROBLEM) LevelBadge(headline.level)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(
+                painter = painterResource(cardIcon(card)),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp),
+            )
+            Text(
+                card.title,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() },
+            )
         }
+        LevelBadge(card.level)
+        Text(card.summary, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
-/** Un bloque de «Estado» (o de viajes) en una tarjeta: icono del tipo, título y filas; los avisos, con icono. */
+/** Un bloque de «Estado» (o de viajes) en una tarjeta de cristal: icono del tipo, título y filas; los avisos, con icono. */
 @Composable
 internal fun InfoBlockCard(block: InfoBlock, modifier: Modifier = Modifier) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val kind = block.kind
-                if (kind != null) {
-                    Icon(
-                        painter = painterResource(kindIcon(kind)),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-                BlockTitle(block.title)
+    GlassCard(modifier = modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val kind = block.kind
+            if (kind != null) {
+                Icon(
+                    painter = painterResource(kindIcon(kind)),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp),
+                )
             }
-            block.rows.forEach { row ->
-                if (row.warning) {
-                    val color = statusColor(StatusLevel.WARNING)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_warning),
-                            contentDescription = null,
-                            tint = color,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text("${row.label}: ${row.value}", color = color)
-                    }
-                } else {
-                    Text("${row.label}: ${row.value}", color = MaterialTheme.colorScheme.onSurface)
+            BlockTitle(block.title)
+        }
+        block.rows.forEach { row ->
+            if (row.warning) {
+                val color = statusColor(StatusLevel.WARNING)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_warning),
+                        contentDescription = null,
+                        tint = color,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text("${row.label}: ${row.value}", color = color)
                 }
+            } else {
+                Text("${row.label}: ${row.value}", color = MaterialTheme.colorScheme.onSurface)
             }
         }
     }
 }
-
 /** Botón ancho con icono (el icono no lleva descripción: el texto ya lo dice). */
 @Composable
 internal fun IconWideButton(@StringRes label: Int, @DrawableRes icon: Int, enabled: Boolean = true, onClick: () -> Unit) {
@@ -208,10 +154,3 @@ private fun cardIcon(card: DashboardCard): Int =
     } else {
         kindIcon(card.kind)
     }
-
-@DrawableRes
-private fun headlineIcon(headline: Headline): Int = when (headline.label) {
-    DashboardFormat.LABEL_FUEL -> R.drawable.ic_fuel
-    DashboardFormat.LABEL_RANGE -> R.drawable.ic_range
-    else -> R.drawable.ic_odometer
-}

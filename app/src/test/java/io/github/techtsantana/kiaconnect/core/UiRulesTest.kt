@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.security.MessageDigest
 
 /**
  * CA10 de #8 y CA24-CA25b de #9: reglas sobre las fuentes de la UI que un test de ViewModel no ve. Lee `src/main` con
@@ -61,7 +62,7 @@ class UiRulesTest {
         val ui = File(javaRoot(), UI)
         val named = setOf("RouteScopes.kt", "BoundedTextReader.kt") + setOf("StatusFormat.kt", "TripsFormat.kt") +
             setOf("BudgetFormat.kt", "ForcePreview.kt") + "GeoUri.kt" + setOf("AppColors.kt", "DashboardFormat.kt") +
-            setOf("CarDiagram.kt", "ChartFormat.kt")
+            setOf("CarDiagram.kt", "ChartFormat.kt") + "AppLayout.kt"
         val pure = sources(ui).filter { it.name.endsWith("ViewModel.kt") || it.name in named }
         assertTrue("Faltan ViewModels o formateadores en ui/", pure.size >= 11)
         assertTrue("Faltan formateadores en ui/", pure.map { it.name }.containsAll(named))
@@ -198,7 +199,7 @@ class UiRulesTest {
     fun overviewShowsOnlyStatus() {
         val home = File(javaRoot(), "$UI/home")
         val files = listOf("DashboardScreen.kt", "Cards.kt") + listOf("CarDiagramView.kt", "DashboardFormat.kt") +
-            listOf("CarDiagram.kt", "HomeNavigationBar.kt")
+            listOf("CarDiagram.kt", "HomeNavigationBar.kt") + "Gauges.kt"
         // Nunca tres nombres alfanuméricos seguidos: la regla kia-fingerprint-triplet de gitleaks los marcaría.
         val forbidden = listOf(".location", ".monthTrips") + listOf(".dayTrips", ".history") +
             listOf(".rawEntries", "openInMaps(") + listOf(".raw", "ParkLocation") + listOf("MonthTrips", "DayTrips") +
@@ -256,6 +257,76 @@ class UiRulesTest {
         assertEquals(emptyList<String>(), hits)
     }
 
+    /**
+     * CA5 de #27 (E6): la escala sale del ancho disponible (`LocalLayoutSpec`), no del tamaño de la pantalla de la
+     * configuración.
+     */
+    @Test
+    fun noScreenConfigurationSizes() {
+        val ui = File(javaRoot(), UI)
+        val forbidden = listOf("screenWidthDp", "screenHeightDp") + "LocalConfiguration"
+        val hits = forbidden.flatMap { pattern -> filesContaining(ui, pattern).map { "$it: $pattern" } }
+        assertEquals(emptyList<String>(), hits)
+    }
+
+    /** CA5 de #27 (E4): ningún tamaño de letra fuera de `ui/theme/`, salvo la cifra de los anillos con su tope. */
+    @Test
+    fun typographyOnlyInTheme() {
+        val ui = File(javaRoot(), UI)
+        val sp = Regex("""\d+(\.\d+)?\.sp\b""")
+        val hits = sources(ui).filterNot { it.relativeTo(ui).invariantSeparatorsPath.startsWith("theme/") }.flatMap { file ->
+            val name = file.relativeTo(ui).invariantSeparatorsPath
+            val text = file.readText(Charsets.UTF_8)
+            val sizes = if (sp.containsMatchIn(text)) listOf("$name: .sp") else emptyList()
+            val allowed = if (name == "home/Gauges.kt") "fontSize = heroTextSize()" else null
+            val fontSizes = text.lines().filter { "fontSize =" in it && (allowed == null || allowed !in it) }
+                .map { "$name: fontSize =" }
+            sizes + fontSizes
+        }
+        assertEquals(emptyList<String>(), hits)
+        assertTrue("Gauges.kt sin heroTextSize()", read(File(javaRoot(), UI), "home/Gauges.kt").contains("fontSize = heroTextSize()"))
+    }
+
+    /**
+     * CA12 de #27 (S1): las animaciones solo en Inicio, nada infinito, y los componentes animados solo se usan desde
+     * Inicio. Las secciones protegidas no se animan nunca.
+     */
+    @Test
+    fun animationsOnlyInOverview() {
+        val ui = File(javaRoot(), UI)
+        val animated = listOf(Regex("""animate[A-Z]"""), Regex("""Animatable\(""")) +
+            listOf(Regex("""\btween\("""), Regex("""\bspring\(""")) + listOf(Regex("""\bkeyframes\b"""), Regex("""updateTransition""")) +
+            listOf(Regex("""repeatable\("""), Regex("""withFrame(Nanos|Millis)"""))
+        val files = sources(ui).filter { file -> animated.any { it.containsMatchIn(file.readText(Charsets.UTF_8)) } }
+            .map { it.relativeTo(ui).invariantSeparatorsPath }.toSet()
+        assertTrue("Animaciones fuera de Inicio: ${files - ANIMATED_FILES}", (files - ANIMATED_FILES).isEmpty())
+
+        val infinite = listOf("rememberInfiniteTransition", "InfiniteTransition") + listOf("infiniteRepeatable", "withInfiniteAnimationFrame")
+        val hits = infinite.flatMap { pattern -> filesContaining(ui, pattern).map { "$it: $pattern" } }
+        assertEquals(emptyList<String>(), hits)
+
+        assertEquals(listOf("home/DashboardScreen.kt"), filesContaining(ui, "GaugeRing(") - "home/Gauges.kt")
+    }
+
+    /** CA13 de #27 (S3): la fuente es un fichero local con la huella fijada; nada de fuentes descargables. */
+    @Test
+    fun fontIsPinnedLocal() {
+        val font = File(mainDir(), "res/font/outfit_variable.ttf")
+        assertTrue("No existe res/font/outfit_variable.ttf", font.isFile)
+        val digest = MessageDigest.getInstance("SHA-256").digest(font.readBytes()).joinToString("") { "%02x".format(it) }
+        assertEquals(FONT_SHA256, digest)
+
+        val project = projectDir()
+        val notices = File(project, "THIRD_PARTY_NOTICES.md").readText(Charsets.UTF_8)
+        for (needle in listOf("outfit_variable.ttf", "OFL-1.1") + FONT_SHA256) {
+            assertTrue("THIRD_PARTY_NOTICES.md sin $needle", notices.contains(needle))
+        }
+        for (path in listOf("app/build.gradle.kts", "gradle/libs.versions.toml")) {
+            val text = File(project, path).readText(Charsets.UTF_8)
+            for (pattern in listOf("ui-text-google-fonts", "GoogleFont")) assertTrue("$path: $pattern", !text.contains(pattern))
+        }
+        assertEquals(emptyList<String>(), filesContaining(File(javaRoot(), UI), "GoogleFont"))
+    }
     private fun count(text: String, needle: String): Int = text.split(needle).size - 1
 
     /** El texto de cada llamada `[name]…)` con los paréntesis equilibrados. */
@@ -289,6 +360,9 @@ class UiRulesTest {
 
     private fun read(root: File, path: String): String = File(root, path).readText(Charsets.UTF_8)
 
+    private fun projectDir(): File = mainDir().parentFile?.parentFile?.parentFile
+        ?: throw AssertionError("No se encuentra la raíz del proyecto desde $PROPERTY")
+
     private fun javaRoot(): File {
         val dir = File(mainDir(), "java")
         if (!dir.isDirectory) throw AssertionError("El directorio java de $PROPERTY no existe")
@@ -314,6 +388,10 @@ class UiRulesTest {
         const val MAPS_LAUNCHER = "$UI/home/MapsLauncher.kt"
         const val LOCATION_SCREEN = "$UI/home/LocationScreen.kt"
         const val DATA_VIEW_MODEL = "$UI/home/VehicleDataViewModel.kt"
+        const val FONT_SHA256 = "fc7287273e66929776e2ba54f144fe699080bec29f61bf649d70d871468aeade"
+
+        /** Únicos ficheros de `ui/` con animaciones (#27): Inicio. */
+        val ANIMATED_FILES = setOf("home/DashboardScreen.kt", "home/Gauges.kt") + "home/CarView.kt"
 
         /** Declaraciones de espacio de nombres de Android (`xmlns:android="http://schemas.android.com/…"`). */
         val XMLNS = Regex("""xmlns:[A-Za-z0-9_]+="http://schemas\.android\.com/[^"]*"""")

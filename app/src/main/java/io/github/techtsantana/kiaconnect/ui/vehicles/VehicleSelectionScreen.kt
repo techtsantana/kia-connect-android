@@ -11,6 +11,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -20,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -27,6 +29,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.techtsantana.kiaconnect.R
+import io.github.techtsantana.kiaconnect.ui.theme.LocalPalette
 import io.github.techtsantana.kiaconnect.core.api.EngineType
 import io.github.techtsantana.kiaconnect.core.api.Vehicle
 import io.github.techtsantana.kiaconnect.ui.BusyIndicator
@@ -105,7 +108,14 @@ private fun ActionButton(@StringRes label: Int, onClick: () -> Unit) {
 /** Fila con semántica fusionada y papel de botón de opción (TalkBack la lee entera). */
 @Composable
 private fun VehicleRow(item: VehicleItem, onSelect: () -> Unit) {
-    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+    // Cristal como GlassCard (#27), pero con su propio relleno: la fila entera es el botón de opción.
+    OutlinedCard(
+        colors = CardDefaults.outlinedCardColors(
+            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = LocalPalette.current.glassAlpha),
+        ),
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
