@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.security.MessageDigest
 
 /**
  * CA10 de #8 y CA24-CA25b de #9: reglas sobre las fuentes de la UI que un test de ViewModel no ve. Lee `src/main` con
@@ -61,7 +62,7 @@ class UiRulesTest {
         val ui = File(javaRoot(), UI)
         val named = setOf("RouteScopes.kt", "BoundedTextReader.kt") + setOf("StatusFormat.kt", "TripsFormat.kt") +
             setOf("BudgetFormat.kt", "ForcePreview.kt") + "GeoUri.kt" + setOf("AppColors.kt", "DashboardFormat.kt") +
-            setOf("CarDiagram.kt", "ChartFormat.kt")
+            setOf("CarDiagram.kt", "ChartFormat.kt") + "AppLayout.kt" + setOf("CarSceneModel.kt", "CarSceneSupport.kt")
         val pure = sources(ui).filter { it.name.endsWith("ViewModel.kt") || it.name in named }
         assertTrue("Faltan ViewModels o formateadores en ui/", pure.size >= 11)
         assertTrue("Faltan formateadores en ui/", pure.map { it.name }.containsAll(named))
@@ -168,7 +169,8 @@ class UiRulesTest {
     /**
      * CA25 de #9 (S3): el JSON de Kia sin redactar no llega a la UI. En `ui/`, la palabra `raw` (también en `run { raw }`,
      * `with(x) { raw }` o `::raw`) solo aparece en VehicleDataViewModel.kt y en líneas que pasan por RawJsonRedactor;
-     * `RawEntry(` solo se construye allí; y `Json {` solo existe en `core/`.
+     * `RawEntry(` solo se construye allí; y `Json {` solo existe en `core/`. Ajuste de #27: el identificador del recurso
+     * del modelo del coche, `R.raw.car_v1`, no es el JSON de Kia y no cuenta (solo ese literal exacto).
      */
     @Test
     fun rawOnlyThroughRedactor() {
@@ -176,7 +178,7 @@ class UiRulesTest {
         val ui = File(root, UI)
         val word = Regex("""\braw\b""")
 
-        val files = sources(ui).filter { word.containsMatchIn(it.readText(Charsets.UTF_8)) }
+        val files = sources(ui).filter { word.containsMatchIn(it.readText(Charsets.UTF_8).replace(CAR_MODEL_RES, "")) }
             .map { it.relativeTo(root).invariantSeparatorsPath }
         assertEquals(listOf(DATA_VIEW_MODEL), files)
         val lines = read(root, DATA_VIEW_MODEL).lines().withIndex().filter { word.containsMatchIn(it.value) }
@@ -198,7 +200,8 @@ class UiRulesTest {
     fun overviewShowsOnlyStatus() {
         val home = File(javaRoot(), "$UI/home")
         val files = listOf("DashboardScreen.kt", "Cards.kt") + listOf("CarDiagramView.kt", "DashboardFormat.kt") +
-            listOf("CarDiagram.kt", "HomeNavigationBar.kt")
+            listOf("CarDiagram.kt", "HomeNavigationBar.kt") + "Gauges.kt" + listOf("CarView.kt", "CarScene.kt") +
+            listOf("CarSceneModel.kt", "CarSceneSupport.kt")
         // Nunca tres nombres alfanuméricos seguidos: la regla kia-fingerprint-triplet de gitleaks los marcaría.
         val forbidden = listOf(".location", ".monthTrips") + listOf(".dayTrips", ".history") +
             listOf(".rawEntries", "openInMaps(") + listOf(".raw", "ParkLocation") + listOf("MonthTrips", "DayTrips") +
@@ -206,7 +209,8 @@ class UiRulesTest {
         val hits = files.flatMap { name ->
             val file = File(home, name)
             assertTrue("No existe ui/home/$name", file.isFile)
-            val text = file.readText(Charsets.UTF_8)
+            // Ajuste de #27: el recurso del modelo del coche (`R.raw.car_v1`) no es el JSON de Kia.
+            val text = file.readText(Charsets.UTF_8).replace(CAR_MODEL_RES, "")
             forbidden.filter { it in text }.map { "ui/home/$name: $it" }
         }
         assertEquals(emptyList<String>(), hits)
@@ -231,7 +235,8 @@ class UiRulesTest {
         val drawable = File(mainDir(), "res/drawable")
         val icons = drawable.listFiles { f -> f.name.startsWith("ic_") && f.name.endsWith(".xml") }.orEmpty()
             .filter { it.name != "ic_launcher_foreground.xml" }
-        assertTrue("Faltan iconos en res/drawable", icons.size >= 25)
+        // 24 desde #27: se quitó ic_range (la autonomía va en el anillo de combustible).
+        assertTrue("Faltan iconos en res/drawable", icons.size >= 24)
         val element = Regex("""<\s*([A-Za-z_][\w:.-]*)""")
         for (icon in icons) {
             val text = icon.readText(Charsets.UTF_8)
@@ -254,6 +259,213 @@ class UiRulesTest {
         val forbidden = listOf("Crossfade", "AnimatedContent") + listOf("AnimatedVisibility", "animateContentSize")
         val hits = forbidden.flatMap { pattern -> filesContaining(ui, pattern).map { "$it: $pattern" } }
         assertEquals(emptyList<String>(), hits)
+    }
+
+    /**
+     * CA5 de #27 (E6): la escala sale del ancho disponible (`LocalLayoutSpec`), no del tamaño de la pantalla de la
+     * configuración.
+     */
+    @Test
+    fun noScreenConfigurationSizes() {
+        val ui = File(javaRoot(), UI)
+        val forbidden = listOf("screenWidthDp", "screenHeightDp") + "LocalConfiguration"
+        val hits = forbidden.flatMap { pattern -> filesContaining(ui, pattern).map { "$it: $pattern" } }
+        assertEquals(emptyList<String>(), hits)
+    }
+
+    /** CA5 de #27 (E4): ningún tamaño de letra fuera de `ui/theme/`, salvo la cifra de los anillos con su tope. */
+    @Test
+    fun typographyOnlyInTheme() {
+        val ui = File(javaRoot(), UI)
+        val sp = Regex("""\d+(\.\d+)?\.sp\b""")
+        val hits = sources(ui).filterNot { it.relativeTo(ui).invariantSeparatorsPath.startsWith("theme/") }.flatMap { file ->
+            val name = file.relativeTo(ui).invariantSeparatorsPath
+            val text = file.readText(Charsets.UTF_8)
+            val sizes = if (sp.containsMatchIn(text)) listOf("$name: .sp") else emptyList()
+            val allowed = if (name == "home/Gauges.kt") "fontSize = heroTextSize()" else null
+            val fontSizes = text.lines().filter { "fontSize =" in it && (allowed == null || allowed !in it) }
+                .map { "$name: fontSize =" }
+            sizes + fontSizes
+        }
+        assertEquals(emptyList<String>(), hits)
+        assertTrue("Gauges.kt sin heroTextSize()", read(File(javaRoot(), UI), "home/Gauges.kt").contains("fontSize = heroTextSize()"))
+    }
+
+    /**
+     * CA12 de #27 (S1): las animaciones solo en Inicio, nada infinito, y los componentes animados solo se usan desde
+     * Inicio. Las secciones protegidas no se animan nunca.
+     */
+    @Test
+    fun animationsOnlyInOverview() {
+        val ui = File(javaRoot(), UI)
+        val animated = listOf(Regex("""animate[A-Z]"""), Regex("""Animatable\(""")) +
+            listOf(Regex("""\btween\("""), Regex("""\bspring\(""")) + listOf(Regex("""\bkeyframes\b"""), Regex("""updateTransition""")) +
+            listOf(Regex("""repeatable\("""), Regex("""withFrame(Nanos|Millis)"""))
+        val files = sources(ui).filter { file -> animated.any { it.containsMatchIn(file.readText(Charsets.UTF_8)) } }
+            .map { it.relativeTo(ui).invariantSeparatorsPath }.toSet()
+        assertTrue("Animaciones fuera de Inicio: ${files - ANIMATED_FILES}", (files - ANIMATED_FILES).isEmpty())
+
+        val infinite = listOf("rememberInfiniteTransition", "InfiniteTransition") + listOf("infiniteRepeatable", "withInfiniteAnimationFrame")
+        val hits = infinite.flatMap { pattern -> filesContaining(ui, pattern).map { "$it: $pattern" } }
+        assertEquals(emptyList<String>(), hits)
+
+        assertEquals(listOf("home/DashboardScreen.kt"), filesContaining(ui, "GaugeRing(") - "home/Gauges.kt")
+        assertEquals(listOf("home/DashboardScreen.kt"), filesContaining(ui, "CarView(") - "home/CarView.kt")
+        assertEquals(listOf("home/CarView.kt"), filesContaining(ui, "CarScene(") - "home/CarScene.kt")
+    }
+
+    /**
+     * CA23 de #27 (S11): Filament solo en CarScene.kt, con TextureView, render bajo demanda y limpieza; una sola entrada
+     * al parser de glTF, y solo con el modelo empaquetado.
+     */
+    @Test
+    fun filamentOnlyInCarScene() {
+        val root = javaRoot()
+        assertEquals(listOf(CAR_SCENE), filesContaining(root, "com.google.android.filament"))
+        val banned = listOf("SurfaceView", "addResourceData") + listOf("ModelViewer", "KTX1Loader")
+        assertEquals(emptyList<String>(), banned.flatMap { p -> filesContaining(root, p).map { "$it: $p" } })
+
+        val text = read(root, CAR_SCENE)
+        for (needed in listOf("TextureView", "DisposableEffect") + "engine.destroy()") {
+            assertTrue("$CAR_SCENE sin $needed", text.contains(needed))
+        }
+        // postFrameCallback solo en una función que consulta RenderScheduler.
+        assertEquals("$CAR_SCENE: postFrameCallback", 1, count(text, "postFrameCallback("))
+        val at = text.indexOf("postFrameCallback(")
+        val function = text.substring(text.lastIndexOf("fun ", at), at)
+        assertTrue("postFrameCallback sin consultar el planificador", function.contains("scheduler.wantsFrame()"))
+
+        assertEquals(listOf(CAR_SCENE), filesContaining(root, "createAsset("))
+        assertEquals("$CAR_SCENE: createAsset(", 1, count(text, "createAsset("))
+        val raws = sources(root).flatMap { file ->
+            Regex("""openRawResource\(([^)]*)\)""").findAll(file.readText(Charsets.UTF_8)).map { it.groupValues[1] }.toList()
+        }
+        assertEquals(listOf(CAR_MODEL_RES), raws)
+        for (pattern in listOf("createInstancedAsset", "FileInputStream") + listOf("assets.open", "Uri")) {
+            assertTrue("$CAR_SCENE contiene $pattern", !text.contains(pattern))
+        }
+        assertEquals(listOf("File(context.noBackupFilesDir, \"car3d_pending\")"), FILE_CALL.findAll(text).map { callsOf(text.substring(it.range.first), "File(").first() }.toList())
+        assertEquals("$CAR_SCENE: File(", 1, FILE_CALL.findAll(text).count())
+    }
+
+    /**
+     * CA29 de #27 (S13): la marca de arranque es un fichero vacío: solo se crea, se consulta y se borra. Fuera de
+     * CarScene.kt, ningún fichero de `ui/` crea ni escribe ficheros. `File(` con límite de palabra: `importFromFile(` no cuenta.
+     */
+    @Test
+    fun carSceneGuardOnlyMarks() {
+        val root = javaRoot()
+        val text = read(root, CAR_SCENE)
+        val start = text.indexOf("internal object CarSceneGuard")
+        assertTrue("$CAR_SCENE sin CarSceneGuard", start >= 0)
+        val guard = text.substring(start, text.indexOf("\n}\n", start))
+        val fileOps = Regex("""\.(\w+)\(""").findAll(guard).map { it.groupValues[1] }
+            .filter { it in setOf("createNewFile", "exists", "delete") || it.startsWith("write") || it.startsWith("read") || it.endsWith("Stream") }
+            .toSet()
+        assertEquals(setOf("createNewFile", "exists", "delete"), fileOps)
+        for (pattern in listOf("writeText", "writeBytes") + listOf("outputStream", "FileOutputStream")) {
+            assertTrue("$CAR_SCENE contiene $pattern", !text.contains(pattern))
+        }
+        val ui = File(root, UI)
+        val outside = sources(ui).filter { it.name != "CarScene.kt" }.flatMap { file ->
+            val content = file.readText(Charsets.UTF_8)
+            val hits = listOf("createNewFile", "writeText") + listOf("writeBytes", "outputStream")
+            hits.filter { content.contains(it) }.map { "${file.name}: $it" } +
+                (if (FILE_CALL.containsMatchIn(content)) listOf("${file.name}: File(") else emptyList())
+        }
+        assertEquals(emptyList<String>(), outside)
+    }
+
+    /**
+     * CA23 de #27: los `catch` de CarScene.kt son de los fallos de arranque del motor (más el `IOException` de crear la
+     * marca, ajuste de #27) y no usan la excepción.
+     */
+    @Test
+    fun carSceneCatchesInitFailures() {
+        val text = read(javaRoot(), CAR_SCENE)
+        val caught = Regex("""catch \((\w+): (\w+)\)""").findAll(text).map { it.groupValues[2] }.toList()
+        assertTrue("$CAR_SCENE sin catch", caught.isNotEmpty())
+        assertEquals(count(text, "catch ("), caught.size)
+        val allowed = setOf("UnsatisfiedLinkError", "IllegalStateException") + setOf("RuntimeException", "IOException")
+        assertEquals(emptyList<String>(), caught.filterNot { it in allowed })
+        assertTrue("$CAR_SCENE sin UnsatisfiedLinkError", "UnsatisfiedLinkError" in caught)
+        // S19: IOException solo dentro de CarSceneGuard (crear la marca), en ningún otro sitio del fichero.
+        val guardStart = text.indexOf("internal object CarSceneGuard")
+        assertTrue("$CAR_SCENE sin CarSceneGuard", guardStart >= 0)
+        val guardEnd = text.indexOf("\n}\n", guardStart)
+        val ioCatches = Regex("""catch \(\w+: IOException\)""").findAll(text).map { it.range.first }.toList()
+        for (at in ioCatches) assertTrue("$CAR_SCENE: IOException fuera de CarSceneGuard", at in guardStart..guardEnd)
+        for (leak in listOf("e.message", "e.toString", "printStackTrace", "throw e", "Log.") + listOf("e.cause", "(e)")) {
+            assertTrue("$CAR_SCENE usa la excepción: $leak", !text.contains(leak))
+        }
+    }
+
+    /**
+     * Revisión de #27 (hallazgo 1): en CarScene.kt la marca de arranque solo se borra después de que el driver haya
+     * ejecutado lo enviado. La última sentencia de código antes de cada `CarSceneGuard.clear(` es `engine.flushAndWait()`
+     * (primer frame) o `engine.destroy()` (cierre del motor, que también espera al driver).
+     */
+    @Test
+    fun carSceneMarkClearedAfterDriver() {
+        val lines = read(javaRoot(), CAR_SCENE).lines()
+        val clears = lines.withIndex().filter { it.value.contains("CarSceneGuard.clear(") }
+        assertEquals("$CAR_SCENE: CarSceneGuard.clear(", 2, clears.size)
+        val previous = clears.map { (index, _) ->
+            lines.subList(0, index).map { it.trim() }.last { it.isNotEmpty() && !it.startsWith("//") }
+        }
+        assertEquals(setOf("engine.flushAndWait()", "engine.destroy()"), previous.toSet())
+        val ui = File(javaRoot(), UI)
+        assertEquals(listOf("home/CarScene.kt", "home/SettingsScreen.kt"), filesContaining(ui, "CarSceneGuard.clear("))
+    }
+
+    /** CA26 de #27 (S5): `res/` solo con los directorios permitidos; `raw/` solo el modelo y `font/` solo la fuente. */
+    @Test
+    fun resDirsAreClosed() {
+        val res = File(mainDir(), "res")
+        val dirs = res.listFiles { f -> f.isDirectory }.orEmpty().map { it.name }.toSet()
+        val allowed = setOf("drawable", "mipmap-anydpi", "values") + setOf("values-night", "xml") + setOf("font", "raw")
+        assertEquals(emptySet<String>(), dirs - allowed)
+        assertEquals(listOf("car_v1.glb"), File(res, "raw").list().orEmpty().sorted())
+        assertEquals(listOf("outfit_variable.ttf"), File(res, "font").list().orEmpty().sorted())
+    }
+
+    /** CA25 de #27: de Filament, solo los dos artefactos fijados; ninguna envoltura ni variante. */
+    @Test
+    fun onlyPinnedNativeDependencies() {
+        val project = projectDir()
+        val catalog = File(project, "gradle/libs.versions.toml").readText(Charsets.UTF_8)
+        val filament = catalog.lines().filter { it.contains("com.google.android.filament") }
+        val names = filament.map { Regex("""name\s*=\s*"([^"]+)"""").find(it)?.groupValues?.get(1) }
+        assertEquals(listOf("filament-android", "gltfio-android"), names.sortedBy { it })
+        for (line in filament) assertTrue("Filament sin version.ref fijada", line.contains("version.ref = \"filament\""))
+        assertTrue("Versión de Filament", Regex("""(?m)^filament\s*=\s*"1\.82\.0"\s*$""").containsMatchIn(catalog))
+        for (path in listOf("app/build.gradle.kts", "gradle/libs.versions.toml")) {
+            val text = File(project, path).readText(Charsets.UTF_8)
+            for (pattern in listOf("sceneview", "filament-utils") + listOf("-lite", "io.github.sceneview")) {
+                assertTrue("$path: $pattern", !text.contains(pattern))
+            }
+            assertTrue("$path: fuel", !Regex("""\bfuel\b""").containsMatchIn(text))
+        }
+    }
+
+    /** CA13 de #27 (S3): la fuente es un fichero local con la huella fijada; nada de fuentes descargables. */
+    @Test
+    fun fontIsPinnedLocal() {
+        val font = File(mainDir(), "res/font/outfit_variable.ttf")
+        assertTrue("No existe res/font/outfit_variable.ttf", font.isFile)
+        val digest = MessageDigest.getInstance("SHA-256").digest(font.readBytes()).joinToString("") { "%02x".format(it) }
+        assertEquals(FONT_SHA256, digest)
+
+        val project = projectDir()
+        val notices = File(project, "THIRD_PARTY_NOTICES.md").readText(Charsets.UTF_8)
+        for (needle in listOf("outfit_variable.ttf", "OFL-1.1") + FONT_SHA256) {
+            assertTrue("THIRD_PARTY_NOTICES.md sin $needle", notices.contains(needle))
+        }
+        for (path in listOf("app/build.gradle.kts", "gradle/libs.versions.toml")) {
+            val text = File(project, path).readText(Charsets.UTF_8)
+            for (pattern in listOf("ui-text-google-fonts", "GoogleFont")) assertTrue("$path: $pattern", !text.contains(pattern))
+        }
+        assertEquals(emptyList<String>(), filesContaining(File(javaRoot(), UI), "GoogleFont"))
     }
 
     private fun count(text: String, needle: String): Int = text.split(needle).size - 1
@@ -289,6 +501,9 @@ class UiRulesTest {
 
     private fun read(root: File, path: String): String = File(root, path).readText(Charsets.UTF_8)
 
+    private fun projectDir(): File = mainDir().parentFile?.parentFile?.parentFile
+        ?: throw AssertionError("No se encuentra la raíz del proyecto desde $PROPERTY")
+
     private fun javaRoot(): File {
         val dir = File(mainDir(), "java")
         if (!dir.isDirectory) throw AssertionError("El directorio java de $PROPERTY no existe")
@@ -314,6 +529,15 @@ class UiRulesTest {
         const val MAPS_LAUNCHER = "$UI/home/MapsLauncher.kt"
         const val LOCATION_SCREEN = "$UI/home/LocationScreen.kt"
         const val DATA_VIEW_MODEL = "$UI/home/VehicleDataViewModel.kt"
+        const val CAR_SCENE = "$UI/home/CarScene.kt"
+        const val CAR_MODEL_RES = "R.raw.car_v1"
+        const val FONT_SHA256 = "fc7287273e66929776e2ba54f144fe699080bec29f61bf649d70d871468aeade"
+
+        /** Únicos ficheros de `ui/` con animaciones (#27): Inicio. */
+        val ANIMATED_FILES = setOf("home/DashboardScreen.kt", "home/Gauges.kt") + "home/CarView.kt"
+
+        /** `File(` como llamada, no como sufijo de otro nombre (`importFromFile(`). */
+        val FILE_CALL = Regex("""(?<![A-Za-z0-9_])File\(""")
 
         /** Declaraciones de espacio de nombres de Android (`xmlns:android="http://schemas.android.com/…"`). */
         val XMLNS = Regex("""xmlns:[A-Za-z0-9_]+="http://schemas\.android\.com/[^"]*"""")

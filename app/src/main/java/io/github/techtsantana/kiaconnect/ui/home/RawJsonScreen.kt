@@ -19,6 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.techtsantana.kiaconnect.R
 import io.github.techtsantana.kiaconnect.ui.ScreenTitle
 import io.github.techtsantana.kiaconnect.ui.StatusText
+import io.github.techtsantana.kiaconnect.ui.theme.LocalLayoutSpec
 import java.time.ZoneId
 
 /**
@@ -31,10 +32,11 @@ internal fun RawJsonScreen(data: VehicleDataViewModel, onBack: () -> Unit, modif
     val entries by data.rawEntries.collectAsStateWithLifecycle()
     val zone = remember { ZoneId.systemDefault() }
     val blocks = remember(entries) { entries.map { it.text.lines() } }
+    val spec = LocalLayoutSpec.current
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(24.dp),
+        contentPadding = PaddingValues(horizontal = spec.screenPaddingDp.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         item { BackTo(R.string.home_back_settings, onBack) }

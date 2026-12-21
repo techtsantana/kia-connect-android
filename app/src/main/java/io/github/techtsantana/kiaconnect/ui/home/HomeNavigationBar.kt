@@ -3,6 +3,7 @@ package io.github.techtsantana.kiaconnect.ui.home
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
@@ -20,7 +21,8 @@ import io.github.techtsantana.kiaconnect.ui.HomeTab
  */
 @Composable
 internal fun HomeNavigationBar(selected: HomeTab, onSelect: (HomeTab) -> Unit) {
-    NavigationBar {
+    // Translúcida sobre el degradado (#27).
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = BAR_ALPHA)) {
         for (tab in HomeTab.entries) {
             NavigationBarItem(
                 selected = tab == selected,
@@ -48,3 +50,5 @@ private fun tabLabel(tab: HomeTab): Int = when (tab) {
     HomeTab.TRIPS -> R.string.nav_trips
     HomeTab.SETTINGS -> R.string.nav_settings
 }
+
+private const val BAR_ALPHA = 0.92f

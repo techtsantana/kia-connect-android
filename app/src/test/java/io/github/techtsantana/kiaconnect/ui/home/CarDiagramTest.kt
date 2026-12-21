@@ -147,6 +147,21 @@ class CarDiagramTest {
         assertFalse(unknown.contains("correcto"))
     }
 
+    /** #27: la vista 3D cambia solo la primera frase. */
+    @Test
+    fun descriptionWith3dIntro() {
+        assertEquals("Vista del coche en 3D.", CarDiagram.INTRO_3D)
+        for (status in listOf(noCcs2, ice, null)) {
+            val states = CarDiagram.states(status)
+            val solid = CarDiagram.description(states, CarDiagram.INTRO_3D)
+            assertTrue(solid.startsWith(CarDiagram.INTRO_3D + " "))
+            assertEquals(CarDiagram.description(states).removePrefix(CarDiagram.INTRO), solid.removePrefix(CarDiagram.INTRO_3D))
+        }
+        val flat = CarDiagram.description(CarDiagram.states(ice))
+        val solid = CarDiagram.description(CarDiagram.states(ice), CarDiagram.INTRO_3D)
+        assertEquals(flat.removePrefix(CarDiagram.INTRO), solid.removePrefix(CarDiagram.INTRO_3D))
+    }
+
     @Test
     fun descriptionAllOk() {
         val states = CarDiagram.states(noCcs2)

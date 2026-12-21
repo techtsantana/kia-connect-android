@@ -25,9 +25,8 @@ class DashboardFormatTest {
     /** CA3. */
     @Test
     fun nullStatusIsUnknown() {
-        val headlines = DashboardFormat.headlines(null)
-        assertEquals(listOf(DashboardFormat.LABEL_FUEL, DashboardFormat.LABEL_RANGE, DashboardFormat.LABEL_ODOMETER), headlines.map { it.label })
-        assertTrue(headlines.all { it.level == StatusLevel.UNKNOWN && it.value == StatusFormat.NO_READING && it.fraction == null })
+        val odometer = DashboardFormat.odometer(null)
+        assertEquals(Headline(DashboardFormat.LABEL_ODOMETER, StatusFormat.NO_READING, StatusLevel.UNKNOWN), odometer)
 
         val cards = DashboardFormat.cards(null)
         assertEquals(CARD_ORDER, cards.map { it.kind })
@@ -38,32 +37,114 @@ class DashboardFormatTest {
         )
     }
 
+    /** CA7 de #27. */
     @Test
-    fun headlinesFromFixture() {
-        val headlines = DashboardFormat.headlines(ice)
-        assertEquals(Headline(DashboardFormat.LABEL_FUEL, "35 %", StatusLevel.OK, 0.35f), headlines[0])
-        assertEquals(Headline(DashboardFormat.LABEL_RANGE, "420 km", StatusLevel.INFO), headlines[1])
-        assertEquals(Headline(DashboardFormat.LABEL_ODOMETER, "54.321 km", StatusLevel.INFO), headlines[2])
-
-        val empty = ice.copy(fuel = ice.fuel.copy(levelPercent = null), range = ice.range.copy(total = null), odometerKm = null)
-        val unknown = DashboardFormat.headlines(empty)
-        assertTrue(unknown.all { it.level == StatusLevel.UNKNOWN && it.value == StatusFormat.NO_READING })
-        assertNull(unknown[0].fraction)
-
-        val over = DashboardFormat.headlines(ice.copy(fuel = ice.fuel.copy(levelPercent = 140)))
-        assertEquals(1f, over[0].fraction)
+    fun gaugesNullAreUnknown() {
+        val gauges = DashboardFormat.gauges(null)
+        assertEquals(listOf(GaugeKind.FUEL, GaugeKind.BATTERY_12V), gauges.map { it.kind })
+        assertEquals(listOf("Combustible", "Batería de 12 V"), gauges.map { it.label })
+        for (gauge in gauges) {
+            assertEquals(StatusLevel.UNKNOWN, gauge.level)
+            assertEquals(StatusFormat.NO_READING, gauge.value)
+            assertNull(gauge.fraction)
+            assertNull(gauge.target)
+        }
+        assertNull(gauges[1].secondary)
     }
 
-    /** CA7. */
+    /** CA8 de #27. */
     @Test
-    fun fuelLowIsWarning() {
-        val low = DashboardFormat.headlines(ice.copy(fuel = ice.fuel.copy(lowWarning = true)))[0]
+    fun fuelGaugeWithRange() {
+        val s = ice.copy(fuel = ice.fuel.copy(levelPercent = 62, lowWarning = false), range = ice.range.copy(total = 540.0))
+        val fuel = DashboardFormat.gauges(s)[0]
+        assertEquals("62 %", fuel.value)
+        assertEquals(0.62f, fuel.fraction!!, 0.0001f)
+        assertEquals("Autonomía: 540 km", fuel.secondary)
+        assertEquals(62, fuel.target)
+        assertEquals(StatusLevel.OK, fuel.level)
+
+        val low = DashboardFormat.gauges(s.copy(fuel = s.fuel.copy(lowWarning = true)))[0]
         assertEquals(StatusLevel.WARNING, low.level)
-        assertEquals("35 %", low.value)
-        val lowUnknown = DashboardFormat.headlines(ice.copy(fuel = ice.fuel.copy(levelPercent = null, lowWarning = true)))[0]
+        val lowUnknown = DashboardFormat.gauges(s.copy(fuel = s.fuel.copy(levelPercent = null, lowWarning = true)))[0]
         assertEquals(StatusLevel.WARNING, lowUnknown.level)
+        assertNull(lowUnknown.fraction)
+        val unknown = DashboardFormat.gauges(s.copy(fuel = s.fuel.copy(levelPercent = null, lowWarning = null)))[0]
+        assertEquals(StatusLevel.UNKNOWN, unknown.level)
+
+        val over = DashboardFormat.gauges(ice.copy(fuel = ice.fuel.copy(levelPercent = 140)))[0]
+        assertEquals(1f, over.fraction!!, 0f)
+        assertEquals(100, over.target)
+        val noRange = DashboardFormat.gauges(s.copy(range = s.range.copy(total = null)))[0]
+        assertEquals("Autonomía: ${StatusFormat.NO_READING}", noRange.secondary)
     }
 
+    /** CA9 de #27 (QT21-3): la 12 V solo es «Problema» con los avisos del coche que llegan. */
+    @Test
+    fun batteryGaugeLevels() {
+        assertEquals(StatusLevel.PROBLEM, DashboardFormat.gauges(ice)[1].level)
+        val forty = hev.copy(battery12v = hev.battery12v.copy(percent = 40, autoCutPreWarning = false, failWarning = false))
+        val ok = DashboardFormat.gauges(forty)[1]
+        assertEquals(StatusLevel.OK, ok.level)
+        assertEquals("40 %", ok.value)
+        assertEquals(0.4f, ok.fraction!!, 0.0001f)
+        assertNull(ok.secondary)
+        val fail = forty.copy(battery12v = forty.battery12v.copy(failWarning = true))
+        assertEquals(StatusLevel.PROBLEM, DashboardFormat.gauges(fail)[1].level)
+        val unknown = forty.copy(battery12v = forty.battery12v.copy(percent = null))
+        assertEquals(StatusLevel.UNKNOWN, DashboardFormat.gauges(unknown)[1].level)
+
+        // no_ccs2 no envía el fallo de la 12 V: aunque se colara, no cuenta.
+        val stray = noCcs2.copy(battery12v = noCcs2.battery12v.copy(failWarning = true))
+        assertEquals(StatusLevel.OK, DashboardFormat.gauges(stray)[1].level)
+        assertEquals("65 %", DashboardFormat.gauges(stray)[1].value)
+    }
+
+    /** CA10 de #27: el contador va de 0 al valor y acaba igual que `StatusFormat.percent`. */
+    @Test
+    fun gaugeValueAtProgress() {
+        val s = ice.copy(fuel = ice.fuel.copy(levelPercent = 62))
+        val fuel = DashboardFormat.gauges(s)[0]
+        assertEquals("0 %", DashboardFormat.gaugeValueAt(fuel, 0f))
+        assertEquals("31 %", DashboardFormat.gaugeValueAt(fuel, 0.5f))
+        assertEquals(StatusFormat.percent(62), DashboardFormat.gaugeValueAt(fuel, 1f))
+        assertEquals("62 %", DashboardFormat.gaugeValueAt(fuel, 3f))
+        val none = DashboardFormat.gauges(null)[0]
+        assertEquals(StatusFormat.NO_READING, DashboardFormat.gaugeValueAt(none, 0.3f))
+    }
+
+    /** CA10 de #27: TalkBack lee siempre el valor final, con la autonomía y el nivel si es aviso o problema. */
+    @Test
+    fun gaugeDescriptionFinalValue() {
+        val s = ice.copy(fuel = ice.fuel.copy(levelPercent = 62, lowWarning = true), range = ice.range.copy(total = 540.0))
+        val (fuel, battery) = DashboardFormat.gauges(s)
+        assertEquals("Combustible: 62 %. Autonomía: 540 km. Aviso.", DashboardFormat.gaugeDescription(fuel))
+        assertTrue(DashboardFormat.gaugeDescription(battery).endsWith(" Problema."))
+        val ok = DashboardFormat.gauges(s.copy(fuel = s.fuel.copy(lowWarning = false)))[0]
+        assertEquals("Combustible: 62 %. Autonomía: 540 km.", DashboardFormat.gaugeDescription(ok))
+        assertEquals("Batería de 12 V: sin lectura.", DashboardFormat.gaugeDescription(DashboardFormat.gauges(null)[1]))
+    }
+
+    /** CA11 de #27 (S6). */
+    @Test
+    fun gaugeHidesValues() {
+        val gauges = DashboardFormat.gauges(ice)
+        assertEquals("Gauge(kind=FUEL, level=OK)", gauges[0].toString())
+        assertEquals("Gauge(kind=BATTERY_12V, level=PROBLEM)", gauges[1].toString())
+        val text = gauges.joinToString(" ")
+        assertFalse(text.any { it.isDigit() && it != '1' && it != '2' })
+        assertFalse(text.contains("%"))
+        assertFalse(text.contains("km"))
+        assertFalse(text.contains("Autonom"))
+    }
+
+    @Test
+    fun odometerHeadline() {
+        assertEquals(Headline(DashboardFormat.LABEL_ODOMETER, "54.321 km", StatusLevel.INFO), DashboardFormat.odometer(ice))
+        val none = DashboardFormat.odometer(ice.copy(odometerKm = null))
+        assertEquals(StatusLevel.UNKNOWN, none.level)
+        assertEquals(StatusFormat.NO_READING, none.value)
+        assertEquals("Headline(label=Odómetro, level=INFO)", DashboardFormat.odometer(ice).toString())
+    }
     /** CA7: abierto > sin llave > ventana > todo cerrado. */
     @Test
     fun locksPriority() {
@@ -176,33 +257,17 @@ class DashboardFormatTest {
         assertEquals(StatusLevel.WARNING to "Ventana abierta", locks(sunroof))
     }
 
-    /** CA8. */
-    @Test
-    fun layoutColumns() {
-        assertEquals(2, DashboardFormat.cardColumns(411f, 1f))
-        assertEquals(1, DashboardFormat.cardColumns(359f, 1f))
-        assertEquals(1, DashboardFormat.cardColumns(411f, 1.5f))
-        assertEquals(1, DashboardFormat.cardColumns(320f, 2f))
-        assertEquals(2, DashboardFormat.cardColumns(360f, 1.3f))
-
-        assertEquals(3, DashboardFormat.headlinesPerRow(411f, 1f))
-        assertEquals(1, DashboardFormat.headlinesPerRow(359f, 1f))
-        assertEquals(1, DashboardFormat.headlinesPerRow(411f, 1.3f))
-        assertEquals(1, DashboardFormat.headlinesPerRow(320f, 2f))
-        assertEquals(3, DashboardFormat.headlinesPerRow(360f, 1.29f))
-    }
-
     /** CA13 (S6): ni el valor ni la fracción ni el resumen salen en un toString. */
     @Test
     fun toStringsHideValues() {
-        val text = (DashboardFormat.headlines(ice) + DashboardFormat.cards(ice) + DashboardFormat.cards(hev))
+        val text = (listOf(DashboardFormat.odometer(ice)) + DashboardFormat.cards(ice) + DashboardFormat.cards(hev))
             .joinToString(" ") { it.toString() }
         assertFalse("dígito en un toString", text.any { it.isDigit() && it != '1' && it != '2' })
         assertFalse(text.contains("35"))
         assertFalse(text.contains("km"))
         assertFalse(text.contains("aceite"))
         assertFalse(text.contains("°C"))
-        assertEquals("Headline(label=Combustible, level=OK)", DashboardFormat.headlines(ice)[0].toString())
+        assertEquals("Headline(label=Odómetro, level=INFO)", DashboardFormat.odometer(ice).toString())
         assertEquals("DashboardCard(kind=WARNINGS, level=PROBLEM)", DashboardFormat.cards(ice).last().toString())
         assertEquals("DashboardCard(kind=BATTERY_12V, level=PROBLEM)", DashboardFormat.cards(ice)[3].toString())
     }

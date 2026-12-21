@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -50,6 +51,8 @@ internal fun SettingsScreen(
     val notice by data.notice.collectAsStateWithLifecycle()
     val visitUsed by data.visitUsed.collectAsStateWithLifecycle()
     var confirmLogout by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    var car3dOff by remember { mutableStateOf(CarSceneGuard.isPending(context)) }
 
     ScreenColumn(modifier) {
         ScreenTitle(stringResource(R.string.settings_title))
@@ -82,6 +85,15 @@ internal fun SettingsScreen(
         }
 
         OutlinedIconWideButton(R.string.home_raw, R.drawable.ic_raw) { onOpenSection(HomeSection.RAW) }
+
+        // Solo si la marca de arranque del coche en 3D quedó puesta (#27): borrarla no pide nada a Kia.
+        if (car3dOff) {
+            Text(stringResource(R.string.settings_car3d_off))
+            OutlinedIconWideButton(R.string.settings_car3d_retry, R.drawable.ic_car) {
+                CarSceneGuard.clear(context)
+                car3dOff = false
+            }
+        }
 
         BlockTitle(stringResource(R.string.home_account))
         OutlinedIconWideButton(R.string.home_change_vehicle, R.drawable.ic_swap, enabled = !busy, onClick = onChangeVehicle)

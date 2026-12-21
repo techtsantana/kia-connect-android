@@ -5,12 +5,32 @@ import io.github.techtsantana.kiaconnect.core.api.StatusField
 import io.github.techtsantana.kiaconnect.core.api.VehicleStatus
 import io.github.techtsantana.kiaconnect.ui.theme.StatusLevel
 import java.util.Locale
+import kotlin.math.roundToInt
 
-/** Una cifra grande de Inicio (#21). [fraction] solo en combustible: 0..1, o null sin lectura. `toString` sin valor (S6). */
+/** Una cifra de Inicio (#21; desde #27, solo el odómetro). `toString` sin valor (S6). */
 data class Headline(val label: String, val value: String, val level: StatusLevel, val fraction: Float? = null) {
     override fun toString(): String = "Headline(label=$label, level=$level)"
 }
 
+/** Los dos anillos de Inicio (#27). */
+enum class GaugeKind { FUEL, BATTERY_12V }
+
+/**
+ * Un anillo de Inicio (#27). [value] es el texto final («62 %» o «sin lectura»); [fraction] 0..1 o null sin lectura;
+ * [secondary] la autonomía en combustible; [target] el porcentaje entero al que cuenta la animación. `toString` sin
+ * valor, secundaria ni objetivo (S6).
+ */
+data class Gauge(
+    val kind: GaugeKind,
+    val label: String,
+    val value: String,
+    val level: StatusLevel,
+    val fraction: Float?,
+    val secondary: String?,
+    val target: Int?,
+) {
+    override fun toString(): String = "Gauge(kind=$kind, level=$level)"
+}
 /** Una tarjeta de Inicio (#21). `toString` sin [summary] (S6). */
 data class DashboardCard(val kind: BlockKind, val title: String, val level: StatusLevel, val summary: String) {
     override fun toString(): String = "DashboardCard(kind=$kind, level=$level)"
@@ -25,11 +45,15 @@ object DashboardFormat {
     const val LABEL_FUEL = "Combustible"
     const val LABEL_RANGE = "Autonomía"
     const val LABEL_ODOMETER = "Odómetro"
+    const val LABEL_BATTERY = "Batería de 12 V"
 
-    /** Combustible, autonomía total y odómetro, en este orden. status == null → tres «sin lectura» con UNKNOWN. */
-    fun headlines(status: VehicleStatus?): List<Headline> {
+    /** Combustible (con la autonomía dentro) y batería de 12 V, en este orden (#27). status == null → los dos UNKNOWN. */
+    fun gauges(status: VehicleStatus?): List<Gauge> {
         if (status == null) {
-            return listOf(LABEL_FUEL, LABEL_RANGE, LABEL_ODOMETER).map { Headline(it, NO_READING, StatusLevel.UNKNOWN) }
+            return listOf(
+                Gauge(GaugeKind.FUEL, LABEL_FUEL, NO_READING, StatusLevel.UNKNOWN, null, rangeLine(null, null), null),
+                Gauge(GaugeKind.BATTERY_12V, LABEL_BATTERY, NO_READING, StatusLevel.UNKNOWN, null, null, null),
+            )
         }
         val fuel = status.fuel
         val fuelLevel = when {
@@ -37,24 +61,58 @@ object DashboardFormat {
             fuel.levelPercent == null -> StatusLevel.UNKNOWN
             else -> StatusLevel.OK
         }
-        val fraction = fuel.levelPercent?.let { (it / 100f).coerceIn(0f, 1f) }
-        val total = status.range.total
-        val odometer = status.odometerKm
+        val b = status.battery12v
+        val failWarning = StatusField.BATTERY_FAIL_WARNING !in status.notReported && b.failWarning == true
+        val batteryLevel = when {
+            b.autoCutPreWarning == true || failWarning -> StatusLevel.PROBLEM
+            b.percent != null -> StatusLevel.OK
+            else -> StatusLevel.UNKNOWN
+        }
         return listOf(
-            Headline(LABEL_FUEL, StatusFormat.percent(fuel.levelPercent), fuelLevel, fraction),
-            Headline(
-                LABEL_RANGE,
-                StatusFormat.distance(total, status.range.unit),
-                if (total == null) StatusLevel.UNKNOWN else StatusLevel.INFO,
+            Gauge(
+                GaugeKind.FUEL,
+                LABEL_FUEL,
+                StatusFormat.percent(fuel.levelPercent),
+                fuelLevel,
+                fraction(fuel.levelPercent),
+                rangeLine(status.range.total, status),
+                fuel.levelPercent?.coerceIn(0, 100),
             ),
-            Headline(
-                LABEL_ODOMETER,
-                odometer?.let { "${number(it)} km" } ?: NO_READING,
-                if (odometer == null) StatusLevel.UNKNOWN else StatusLevel.INFO,
+            Gauge(
+                GaugeKind.BATTERY_12V,
+                LABEL_BATTERY,
+                StatusFormat.percent(b.percent),
+                batteryLevel,
+                fraction(b.percent),
+                null,
+                b.percent?.coerceIn(0, 100),
             ),
         )
     }
 
+    /** El odómetro como cifra (#27; antes la tercera de `headlines`). */
+    fun odometer(status: VehicleStatus?): Headline {
+        val km = status?.odometerKm
+        return Headline(
+            LABEL_ODOMETER,
+            km?.let { "${number(it)} km" } ?: NO_READING,
+            if (km == null) StatusLevel.UNKNOWN else StatusLevel.INFO,
+        )
+    }
+
+    /** La cifra del anillo a mitad de animación: de 0 al objetivo; sin objetivo, el valor final. */
+    fun gaugeValueAt(gauge: Gauge, progress: Float): String {
+        val target = gauge.target ?: return gauge.value
+        return StatusFormat.percent((target * progress.coerceIn(0f, 1f)).roundToInt())
+    }
+
+    /** Lo que lee TalkBack: siempre el valor final, nunca el de la animación. */
+    fun gaugeDescription(gauge: Gauge): String {
+        val parts = mutableListOf("${gauge.label}: ${gauge.value}.")
+        gauge.secondary?.let { parts += "$it." }
+        if (gauge.level == StatusLevel.WARNING || gauge.level == StatusLevel.PROBLEM) parts += "${gauge.level.label}."
+        return parts.joinToString(" ")
+    }
     /**
      * LOCKS, LIGHTS, TIRES, BATTERY_12V, CLIMATE, WARNINGS, en este orden. status == null → todas UNKNOWN, «sin lectura».
      * [engine] no cambia hoy ninguna tarjeta: va en la firma para que Inicio y «Estado» reciban lo mismo.
@@ -63,12 +121,6 @@ object DashboardFormat {
         if (status == null) return CARD_KINDS.map { DashboardCard(it, title(it), StatusLevel.UNKNOWN, NO_READING) }
         return listOf(locks(status), lights(status), tires(status), battery(status), climate(status), warnings(status))
     }
-
-    /** 1 columna con fontScale ≥ 1.5 o ancho < 360 dp; si no, 2. */
-    fun cardColumns(widthDp: Float, fontScale: Float): Int = if (fontScale >= 1.5f || widthDp < NARROW_DP) 1 else 2
-
-    /** 3 cifras por fila con fontScale < 1.3 y ancho ≥ 360 dp; si no, 1. */
-    fun headlinesPerRow(widthDp: Float, fontScale: Float): Int = if (fontScale < 1.3f && widthDp >= NARROW_DP) 3 else 1
 
     private fun locks(status: VehicleStatus): DashboardCard {
         val doors = status.doors
@@ -163,6 +215,12 @@ object DashboardFormat {
         return card(BlockKind.WARNINGS, level, summary)
     }
 
+    private fun fraction(percent: Int?): Float? = percent?.let { (it / 100f).coerceIn(0f, 1f) }
+
+    /** "Autonomía: 540 km"; la unidad, la del estado. */
+    private fun rangeLine(total: Double?, status: VehicleStatus?): String =
+        "$LABEL_RANGE: ${StatusFormat.distance(total, status?.range?.unit)}"
+
     private fun card(kind: BlockKind, level: StatusLevel, summary: String) = DashboardCard(kind, title(kind), level, summary)
 
     private fun title(kind: BlockKind): String = when (kind) {
@@ -185,5 +243,4 @@ object DashboardFormat {
 
     private const val NO_READING = StatusFormat.NO_READING
     private const val NO_WARNINGS = "Sin avisos"
-    private const val NARROW_DP = 360f
 }

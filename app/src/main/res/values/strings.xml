@@ -161,4 +161,11 @@
     <string name="settings_limit">Tope diario: %1$d peticiones</string>
     <string name="settings_limit_help">La app deja de llamar a Kia al llegar al tope; Kia no publica su límite.</string>
     <string name="settings_costs">Cuenta cada llamada a Kia: abrir una sección por primera vez en la visita, 1; «Actualizar», 1; cada día de viajes, 1; renovar la sesión, 2; iniciar sesión, unas 15; «Forzar lectura», 2. Volver a una sección ya leída, «Datos en crudo» y «Ajustes» no cuentan. Al cerrar la app o cambiar de coche se olvida lo leído, y abrir una sección vuelve a costar.</string>
+    <!-- Coche en 3D de Inicio (#27) -->
+    <string name="car_rotate_left">Girar a la izquierda</string>
+    <string name="car_rotate_right">Girar a la derecha</string>
+    <string name="car_reset_view">Vista inicial</string>
+    <string name="car_drag_hint">Desliza para girar el coche; doble toque para volver a la vista inicial.</string>
+    <string name="settings_car3d_retry">Volver a probar el coche en 3D</string>
+    <string name="settings_car3d_off">El coche en 3D está desactivado: la última vez no terminó de arrancar. Inicio muestra la silueta plana.</string>
 </resources>

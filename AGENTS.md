@@ -3,7 +3,7 @@
 Actualizado: 2026-12-21
 
 App Android nativa (Kotlin + Jetpack Compose) de **solo lectura** para ver datos de un Kia vía la API no
-oficial de Kia Connect Europa. Repo público. Estado: esqueleto (#2), parseo de respuestas (#3), almacén cifrado de secretos (#4), build release no depurable firmada en CI (#5) y login con renovación de token (#6), lectura con presupuesto diario de peticiones (#7) y pantallas de importar el perfil de firma, login y elegir vehículo (#8), pantallas de datos del coche (#9), cobertura del estado según el coche (#20) y rediseño de la interfaz de #21 (PR A: tema propio, Inicio con silueta y tarjetas, barra inferior; PR B: gráficas de barras propias en Viajes y Estadísticas, y Ubicación en tarjeta): un único permiso (`INTERNET`). La UI solo habla con `AppGateway`; tras elegir coche, `Home` ofrece siete secciones (inicio, estado con lectura forzada, ubicación, viajes, estadísticas, vista en crudo redactada y ajustes) con una barra inferior de cuatro pestañas. **Q-T1 (2026-12-19, #8) confirmó en un móvil real** el login de la región 1, la lista de vehículos y el descifrado al reabrir; **Q-T9 (2026-12-20, #9) leyó datos reales**: ubicación, viajes, estadísticas y vista en crudo bien, «Estado» en gran parte, y las capturas solo salieron de «Estado». Lo que se apoya solo en MockWebServer, vectores sintéticos y tests JVM sigue sin probar contra Kia, Q-T20 (2026-12-21) confirmó la cobertura de #20 y **todo lo visual de #21 está sin ver en dispositivo hasta Q-T21** (ver «Pruebas reales (Q-T1 hecha, Q-T9 hecha, Q-T20 hecha, Q-T21 pendiente)»). Decisión de stack y build: [`docs/adr/0001-stack-y-build.md`](docs/adr/0001-stack-y-build.md).
+oficial de Kia Connect Europa. Repo público. Estado: esqueleto (#2), parseo de respuestas (#3), almacén cifrado de secretos (#4), build release no depurable firmada en CI (#5) y login con renovación de token (#6), lectura con presupuesto diario de peticiones (#7) y pantallas de importar el perfil de firma, login y elegir vehículo (#8), pantallas de datos del coche (#9), cobertura del estado según el coche (#20) y rediseño de la interfaz de #21 (PR A: tema propio, Inicio con silueta y tarjetas, barra inferior; PR B: gráficas de barras propias en Viajes y Estadísticas, y Ubicación en tarjeta) y rediseño v2 de #27 (escala por ancho disponible, tipografía Outfit, cristal y anillos de combustible y 12 V, y el coche en 3D con el motor Filament y un modelo propio; ver «Rediseño v2 (#27)»): un único permiso (`INTERNET`). La UI solo habla con `AppGateway`; tras elegir coche, `Home` ofrece siete secciones (inicio, estado con lectura forzada, ubicación, viajes, estadísticas, vista en crudo redactada y ajustes) con una barra inferior de cuatro pestañas. **Q-T1 (2026-12-19, #8) confirmó en un móvil real** el login de la región 1, la lista de vehículos y el descifrado al reabrir; **Q-T9 (2026-12-20, #9) leyó datos reales**: ubicación, viajes, estadísticas y vista en crudo bien, «Estado» en gran parte, y las capturas solo salieron de «Estado». Lo que se apoya solo en MockWebServer, vectores sintéticos y tests JVM sigue sin probar contra Kia, Q-T20 (2026-12-21) confirmó la cobertura de #20 y **todo lo visual de #21 y de #27, incluido el motor 3D nativo, está sin ver en dispositivo hasta Q-T21 y Q-T27** (ver «Pruebas reales (Q-T1 hecha, Q-T9 hecha, Q-T20 hecha, Q-T21 pendiente, Q-T27 pendiente)»). Decisión de stack y build: [`docs/adr/0001-stack-y-build.md`](docs/adr/0001-stack-y-build.md).
 
 ## Estructura y capas
 
@@ -23,8 +23,9 @@ Módulo único `:app`, paquete `io.github.techtsantana.kiaconnect` (`app/src/mai
 | `core/read/SelectedVehicleCodec.kt` | Ficha mínima del vehículo elegido (#8): `encode`, `decode`, `minimal`; sin VIN ni `raw` | Kotlin puro |
 | `core/RawJsonRedactor.kt` | Redactor del JSON en crudo (#9): `redact(JsonElement)` y `toRedactedText`; subárboles de ubicación, claves por palabra y valores por forma | Kotlin puro. Ver «Interfaz (`ui/`)» |
 | `AppContainer.kt` / `KiaConnectApp.kt` | Instancia única de `SecureStore` y de `RequestBudget` por proceso y cableado; implementa `AppGateway`; `session`, `budget` y `reader` son `private` | `SecureStoreFactory.create` solo se llama aquí (`SingleSecureStoreTest`) |
-| `ui/` | Compose y ViewModel (#8). `AppGateway` (frontera), `AppViewModel` (`AppRoute`, `Screen`), `RouteScopes`, `KiaConnectRoot`, `SecureWindowEffect`, `UnreadableScreen`; subpaquetes `login/`, `profile/` (`BoundedTextReader`, `ProfileSources`), `vehicles/`, `home/` y `theme/` (`Theme.kt` y, desde #21, `AppColors.kt`); `AppViewModel` gana `HomeTab`. Ver «Interfaz (`ui/`)» y «Interfaz nueva (#21)» | La UI solo conoce `AppGateway`; los `*ViewModel`, `RouteScopes` y `BoundedTextReader` no importan `android.*` |
+| `ui/` | Compose y ViewModel (#8). `AppGateway` (frontera), `AppViewModel` (`AppRoute`, `Screen`), `RouteScopes`, `KiaConnectRoot`, `SecureWindowEffect`, `UnreadableScreen`; subpaquetes `login/`, `profile/` (`BoundedTextReader`, `ProfileSources`), `vehicles/`, `home/` y `theme/` (`Theme.kt`, desde #21 `AppColors.kt` y desde #27 `AppLayout.kt` y `Surfaces.kt`); `AppViewModel` gana `HomeTab`. Ver «Interfaz (`ui/`)» y «Interfaz nueva (#21)» | La UI solo conoce `AppGateway`; los `*ViewModel`, `RouteScopes` y `BoundedTextReader` no importan `android.*` |
 | `MainActivity.kt` | Punto de entrada: `KiaConnectRoot(container)` | |
+| `tools/car-model/` | Script `generate_car_glb.py` (Python, solo biblioteca estándar) que genera `app/src/main/res/raw/car_v1.glb`, y su `README.md` (#27) | Fuera de `app/`; la CI lo regenera y compara byte a byte. Ver «Rediseño v2 (#27)» |
 
 `data/` tiene `data/secure/`, `data/budget/` y `data/net/`. Tests JVM en `app/src/test/`; fixtures en
 `app/src/test/resources/fixtures/`.
@@ -140,7 +141,7 @@ Decisión y consecuencias: [ADR-0005](docs/adr/0005-presupuesto-de-peticiones.md
   y 1 cada 30 min; reserva `used + 2` con dos `PrepaidPermit`. Un permiso exime de contar, **no de un bloqueo** (S8,
   `RequestGate.isBlocked()`). Lo reservado no se devuelve. Espera de 25 s entre el despertar y `/latest`.
 - **Persistencia**: `request_limits` (Preferences DataStore, **sin cifrar**: contadores y marcas de tiempo, formato `v = 1`,
-  claves en `DataStoreLimitsStore`), fuera del backup y fuera de `logout()`. Un fichero ilegible = agotado hasta mañana.
+  claves en `DataStoreLimitsStore`), fuera del backup y fuera de `logout()`. Un fichero ilegible = agotado hasta mañana. Desde #27 no es el único fichero sin cifrar: la marca `car3d_pending` (vacía, ver «Rediseño v2 (#27)») es el otro.
   Los datos del coche siguen solo en memoria.
 - Sin trabajo en segundo plano (`WiringRulesTest.noBackgroundWork`). `LimitsStoreFactory.create` solo se llama en
   `AppContainer` (`WiringRulesTest`).
@@ -282,7 +283,8 @@ PR: el A (`feat/21-interfaz`, `Refs #21`) y el B (`feat/21-graficas`, `Closes #2
   dinámicos ni preferencia guardada; `res/values-night/themes.xml` evita el destello blanco. `StatusLevel` (`OK`, `WARNING`,
   `PROBLEM`, `INFO`, `UNKNOWN`) lleva siempre texto e icono además del color; `AppColorsTest` mide el contraste WCAG.
 - **Inicio** (`DashboardScreen.kt`; formateadores puros `DashboardFormat` y `CarDiagram`; Compose en `Cards.kt` y
-  `CarDiagramView.kt`): tres cifras, silueta cenital de 15 piezas en `Canvas` y seis tarjetas (cierres, luces, neumáticos, 12 V,
+  `CarDiagramView.kt`): tres cifras (desde #27, dos anillos y el odómetro), silueta cenital de 15 piezas en `Canvas` (desde #27, la
+  alternativa 2D del coche en 3D) y seis tarjetas (cierres, luces, neumáticos, 12 V,
   clima, avisos) que abren «Estado». **Abrir la app o Inicio no pide nada**; «Leer estado» hace la misma petición que abrir
   «Estado» (QT21-1; dos toques seguidos, una). Sin estado leído, todo en `UNKNOWN`. La 12 V solo marca «Problema» con los avisos
   del coche (QT21-3). Lo que está en `notReported` no cuenta (ni el techo).
@@ -290,7 +292,7 @@ PR: el A (`feat/21-interfaz`, `Refs #21`) y el B (`feat/21-graficas`, `Closes #2
   Viajes (con `STATS` como segmento «Viajes | Estadísticas») y Ajustes (con `RAW` como «Datos en crudo» y la cuenta). Sin
   Navigation Compose ni rutas nuevas. `back()`: `RAW` → `SETTINGS`; cualquier otra distinta de `OVERVIEW` → `OVERVIEW`.
   `SECURE_SECTIONS` no cambia.
-- **Iconos**: 25 vectores de Material Symbols (Apache-2.0) en `res/drawable/ic_*.xml`, sin `android:tint` y con comentario de
+- **Iconos**: 24 vectores (25 hasta #27, que quitó `ic_range`) de Material Symbols (Apache-2.0) en `res/drawable/ic_*.xml`, sin `android:tint` y con comentario de
   origen; licencia y tabla en `THIRD_PARTY_NOTICES.md`. Sin dependencias nuevas.
 - **Reglas sobre fuentes nuevas** (`UiRulesTest`, mensajes con ruta y patrón):
   - `iconsAreLocalVectors`: cada `res/drawable/ic_*.xml` (salvo el lanzador) lleva el comentario de origen («Material Symbols»,
@@ -328,13 +330,89 @@ PR: el A (`feat/21-interfaz`, `Refs #21`) y el B (`feat/21-graficas`, `Closes #2
   H21-1: con el consumo a 0 en ICE o HEV saldría «Sin datos para la gráfica».
 - **Pendientes nuevos**: órdenes remotas (abrir/cerrar, clima, cargar): #23. Lectura forzada de coches sin CCS2: #24.
 
-**Pendiente para #10:** pantalla «Licencias» (con los 25 iconos de Material Symbols, Apache-2.0, de `THIRD_PARTY_NOTICES.md`), README de usuario y v0.1.0 (y `versionCode` real).
+#### Rediseño v2 (#27)
+
+Decisión y alternativas: [ADR-0009](docs/adr/0009-diseno-v2-motor-3d-filament.md) (enmienda a ADR-0008). Plan, desviaciones y
+procedimiento Q-T27: `docs/superpowers/plans/2026-12-21-27-diseno-v2.md`. Un solo PR (`feat/27-diseno-v2`, `Closes #27`).
+Sin peticiones nuevas: el coche, los anillos y el giro usan el estado ya leído.
+
+- **Escala** (`ui/theme/AppLayout.kt`, puro): clase de ancho (`COMPACT` < 600, `MEDIUM` < 840, `EXPANDED`), márgenes y columnas
+  continuas según el **ancho disponible real** (`BoxWithConstraints` en `KiaConnectRoot`) y `fontScale`; la cifra de un anillo no
+  escala más de 1,3 (`heroScale`). `Typography` propia en `Theme.kt` (nada bajo 12 sp; Outfit en títulos y cifras, fuente del
+  sistema en el cuerpo). `SecureWindowEffect` sigue en la composición padre, fuera de `BoxWithConstraints`.
+- **Estilo** (`ui/theme/Surfaces.kt`, `AppColors.kt`): fondo en degradado por tema y `GlassCard` (translúcida, sin desenfoque,
+  borde en degradado, franja de nivel). Anillos de combustible (con la autonomía) y 12 V en `ui/home/Gauges.kt`
+  (`DashboardFormat.gauges`, `gaugeValueAt`, `gaugeDescription`; el valor final siempre se lee por TalkBack). Fuente Outfit
+  variable local, `res/font/outfit_variable.ttf` (OFL-1.1, SHA-256 fijado). Animaciones (cifras, arcos, entrada del coche) **solo
+  en Inicio**, nada infinito, y apagadas con «Quitar animaciones» (`rememberMotionEnabled`).
+- **Coche en 3D**: `ui/home/CarView.kt` (marcadores de Compose anclados a cada pieza, giro de entrada solo con una lectura nueva (`CarSceneModel.shouldSpin`; entrar en Inicio o volver a la pestaña no gira), giro por arrastre, doble toque a la vista
+  inicial, acciones de TalkBack «Girar a la izquierda/derecha» y «Vista inicial») sobre `CarScene.kt`, **único fichero que usa
+  Filament** (`filament-android` y `gltfio-android` 1.82.0, `TextureView`, render bajo demanda, motor creado y destruido con
+  Inicio). `CarSceneModel.kt` (cámara orbital, proyección, aspecto por pieza, giro inicial) y `CarSceneSupport.kt` (`CarViewMode`,
+  `RenderScheduler`) son puros y se prueban en JVM.
+- **Modelo**: `res/raw/car_v1.glb` (275 156 B, 12 514 triángulos), un nodo y un material por pieza, sin imágenes ni `uri`. Lo genera
+  `tools/car-model/generate_car_glb.py`; la CI ejecuta `python3 -I … --check` y exige los mismos bytes. Obra original, MIT.
+- **Alternativa 2D y marca de arranque**: `CarSceneSupport.mode` da `DIAGRAM_2D` (la silueta de #21) si no hay GLES 3.0, el móvil
+  es de poca RAM, falla el arranque del motor o la marca existe. La marca es un fichero **vacío** `car3d_pending` en
+  `noBackupFilesDir` (`CarSceneGuard`): se crea antes de `Filament.init()` y se borra solo **después de `engine.flushAndWait()` en el primer frame con el modelo** o
+  **después de `engine.destroy()`** en un cierre sin fallos, y desde Ajustes («Volver a probar el coche en 3D», solo visible si
+  existe). Garantiza que un cierre nativo al arrancar, cargar el modelo o ejecutar el primer frame deja la marca puesta (un cierre
+  y luego la silueta). **Riesgo residual:** un fallo en un frame posterior o dentro de `destroy()` ocurre con la marca ya borrada
+  y se repetiría en cada entrada a Inicio. Un fallo nativo no se captura; sin la marca, la app se cerraría en cada apertura de Inicio.
+- **Solo `arm64-v8a`** (`abiFilters`, P4) y nativas comprimidas (`useLegacyPackaging = true`): la app no se instala en móviles de
+  32 bits (lint: `ChromeOsAbiSupport`, aceptado). APK release de prueba 13,9 MB (antes 10,83 MB).
+- **Cadena de suministro**: `.github/scripts/verify-filament-aars.sh` (cada AAR una sola vez en la caché de Gradle y con su SHA-256
+  fijado) y `verify-native-libs.sh` (lista cerrada de ABI y de `.so`) antes de subir cualquier APK, en `android.yml` y en
+  `release-apk.yml`. Código C de terceros dentro de las nativas (stb_image 2.20, cgltf 1.15, Draco 1.5.7, meshoptimizer 0.18…):
+  tabla en `THIRD_PARTY_NOTICES.md`; OSV no lo cubre (riesgo residual en ADR-0009).
+- **Reglas sobre fuentes nuevas** (`UiRulesTest`, `CarModelScriptRulesTest`, `CarModelGlbTest`; mensajes con ruta y patrón):
+  - `noScreenConfigurationSizes` (sin `screenWidthDp`, `screenHeightDp` ni `LocalConfiguration` en `ui/`) y
+    `typographyOnlyInTheme` (fuera de `ui/theme/`, ni literales numéricos con `.sp` como `12.sp` ni `fontSize =`, salvo `fontSize = heroTextSize()` en `Gauges.kt`; no detecta un tamaño que llegue por otra vía, como una variable o `TextUnit(`).
+  - `animationsOnlyInOverview`: la animación solo en `DashboardScreen.kt`, `Gauges.kt` y `CarView.kt`; nada infinito;
+    `GaugeRing(` y `CarView(` solo desde `DashboardScreen.kt` y `CarScene(` solo desde `CarView.kt`. `noAnimatedSectionTransitions`
+    sigue igual.
+  - `filamentOnlyInCarScene`: `com.google.android.filament` solo en `CarScene.kt`; sin `SurfaceView`, `GLSurfaceView`,
+    `addResourceData`, `ModelViewer` ni `KTX1Loader`; `TextureView`, `DisposableEffect` y `engine.destroy()`; **una sola** llamada
+    a `createAsset(`, `openRawResource(` solo con `R.raw.car_v1` y en `CarScene.kt` ni `createInstancedAsset`, `FileInputStream`,
+    `assets.open` ni `Uri`. Su único `File(` (con límite de palabra) es el de la marca.
+  - `carSceneMarkClearedAfterDriver`: en `CarScene.kt` exactamente dos `CarSceneGuard.clear(`, cada uno justo tras `engine.flushAndWait()` y
+    `engine.destroy()` (los comentarios no cuentan); en `ui/` solo `CarScene.kt` y `SettingsScreen.kt` lo llaman.
+  - `carSceneGuardOnlyMarks`: `CarSceneGuard` solo usa `createNewFile`, `exists` y `delete`; el resto de `ui/` no escribe ficheros.
+    `carSceneCatchesInitFailures`: los `catch` de `CarScene.kt` son de `UnsatisfiedLinkError`, `IllegalStateException`, `RuntimeException` o, **solo dentro
+    de `CarSceneGuard`**, `IOException`, y no usan la excepción.
+  - `resDirsAreClosed` (`res/` solo con `drawable`, `mipmap-anydpi`, `values`, `values-night`, `xml`, `font` y `raw`; `raw/` solo
+    `car_v1.glb`; `font/` solo `outfit_variable.ttf`), `fontIsPinnedLocal` (SHA-256 de la fuente, sin fuentes descargables) y
+    `onlyPinnedNativeDependencies` (en el catálogo, el grupo Filament solo con los dos artefactos en 1.82.0; sin SceneView, fuel,
+    `filament-utils` ni `-lite`).
+  - `CarModelScriptRulesTest`: el script solo importa `struct`, `json`, `math`, `hashlib`, `argparse` y `sys`; sin red, procesos ni
+    reflexión (`sys.modules`, `getattr(`, `compile(`…); cada `open(` con modo literal `"rb"` o `"wb"`. `CarModelGlbTest`: sin `uri`,
+    imágenes ni `extras`; `extensions` solo en materiales y solo clearcoat o unlit; un solo `BIN`; nodos exactamente los del
+    contrato; ≤ 400 KB y ≤ 20 000 triángulos; un material por pieza; anclajes dentro de su pieza.
+  - Ampliadas: `viewModelsArePure` (`AppLayout.kt`, `CarSceneModel.kt`, `CarSceneSupport.kt`), `overviewShowsOnlyStatus` (los
+    ficheros de Inicio incluyen ahora `Gauges.kt`, `CarView.kt`, `CarScene.kt`, `CarSceneModel.kt` y `CarSceneSupport.kt`; el
+    literal `R.raw.car_v1` no cuenta como `.raw`, tampoco en `rawOnlyThroughRedactor`) e `iconsAreLocalVectors` (al menos 24 iconos).
+- **`FLAG_SECURE` y capturas**: el coche solo está en Inicio (`OVERVIEW`, sin protección, S5 de ADR-0008) y el `TextureView` se
+  compone dentro de la ventana; Ubicación, Viajes, Estadísticas y Crudo siguen protegidas. Que la miniatura de recientes no
+  enseñe el `TextureView` al pasar de Inicio a Crudo está razonado, **no verificado** (H4).
+- **No verificado en dispositivo** (hasta Q-T27): que Filament arranque y pinte (H6: una release de 2026-12-14, sin probar en
+  OpenGL ES en este móvil); el aspecto de los dos temas, el modo «fantasma» y que los marcadores sigan a su pieza; el arrastre
+  horizontal frente al desplazamiento vertical (H2); `FontVariation` de Outfit en API 26-27 (H1); que «100 %» quepa en un anillo de
+  132 dp con letra grande (H3); `FLAG_SECURE` con `TextureView` en la miniatura (H4); fugas al entrar y salir de Inicio muchas veces
+  (H5); calor y consumo con Inicio quieto; TalkBack y sus acciones; y la marca de arranque ante un cierre nativo real.
+  **No verificado fuera del dispositivo**: que la tabla de componentes de `third_party/` esté completa (H7; sale de los
+  `CMakeLists.txt` del tag y de marcas en las `.so`, la suficiencia legal la valida una persona) y el paso nuevo de
+  `release-apk.yml` (solo corre en `main`; el mismo camino pasó en `APK Android`).
+- **Medido en CI** (run 50887788673): 540 tests, 0 fallos; lint 0 errores y 7 avisos (sin `ConfigurationScreenWidthHeight`; con
+  `ChromeOsAbiSupport`); permisos y componentes del manifiesto iguales a `main`; el grafo `releaseRuntimeClasspath` solo ganó
+  `filament-android` y `gltfio-android` 1.82.0.
+
+**Pendiente para #10:** pantalla «Licencias» (con los 24 iconos de Material Symbols, Apache-2.0, y Filament y Outfit, de `THIRD_PARTY_NOTICES.md`), README de usuario y v0.1.0 (y `versionCode` real).
 
 **Q-T1, hecha (2026-12-19):** #8 cerrada por Tomás; lo confirmado en dispositivo está en ADR-0002, ADR-0003 y ADR-0005.
 **Q-T9, hecha (2026-12-20):** resultado anotado en #9 (Tomás la cierra; el PR lleva `Refs #9`). **Pendiente:** pasar lo confirmado
 contra Kia (formatos, cuota, hora de reinicio) a ADR-0005 y a este fichero; lo hace el documenter de #10.
 
-### Pruebas reales (Q-T1 hecha, Q-T9 hecha, Q-T20 hecha, Q-T21 pendiente)
+### Pruebas reales (Q-T1 hecha, Q-T9 hecha, Q-T20 hecha, Q-T21 pendiente, Q-T27 pendiente)
 
 - **Q-T1 (#8), hecha el 2026-12-19 y superada**: login de la región 1 a la primera, lista de vehículos y reapertura sin carga.
   Procedimiento en la sección «Primera prueba con la cuenta real (Q-T1)» del plan
@@ -354,6 +432,14 @@ contra Kia (formatos, cuota, hora de reinicio) a ADR-0005 y a este fichero; lo h
   TalkBack, letra al 200 %, capturas por sección, miniaturas de recientes y gráficas) en «Prueba manual Q-T21» del plan
   `docs/superpowers/plans/2026-12-21-21-interfaz.md`. Pausar la copia de fotos en la nube; si sale una captura de una sección
   protegida, se borra y se anota solo la sección; en la issue, sin valores del coche.
+- **Q-T27 (#27), pendiente hasta el merge**: con el APK release de `main`, instalado encima, sin desinstalar y sin «Forzar
+  lectura». **Paso 0: comprobar que el móvil es de 64 bits** (el APK solo lleva `arm64-v8a`; si no se instala, anotarlo y parar).
+  Coste previsto: 1 petición (3 con renovación). Procedimiento (12 pasos tras el 0: coche en 3D y la silueta 2D de reserva, temas,
+  «Leer estado» (el coche gira solo aquí, no al abrir la app), arrastre y doble toque, Inicio quieto un minuto, ciclo de vida, «Quitar animaciones», letra al 200 %, TalkBack,
+  miniaturas de recientes) en «Prueba manual Q-T27» del plan `docs/superpowers/plans/2026-12-21-27-diseno-v2.md`. Sin capturas ni
+  vídeos en la issue (solo «bien / mal», paso y pantalla). Si la app **se cierra al abrir Inicio**: reabrir **una sola vez** (debe
+  salir la silueta 2D por la marca de arranque), anotar «cierre», **no borrar datos, no reinstalar** y no usar «Volver a probar el
+  coche en 3D» hasta la revisión. Al terminar: letra al 100 %, TalkBack apagado y animaciones activadas.
 - Reglas comunes que no deben perderse: no borrar datos de la app ni reinstalar para «resetear» (pone a cero el contador de
   ADR-0005); un paso cada vez y parar ante un código de límite; nada de datos, capturas ni coordenadas en la issue.
 
@@ -408,6 +494,11 @@ triplete (`kia-fingerprint-triplet`) **no dependen del nombre del campo**.
   `VehicleDataViewModelTest` (`overviewMakesNoReadRequests`, `readStatusFromOverviewLoadsOnce`); `core/UiRulesTest` con las tres
   reglas nuevas. Último run verde (469 tests, 0 fallos; lint sin errores; permisos y componentes del manifiesto sin cambios)
   sobre el código de `4ccfe27`: https://github.com/techtsantana/kia-connect-android/actions/runs/50775783634
+- #27, `ui/theme/`: `AppLayoutTest` (nuevo), `AppColorsTest` (ampliado); `ui/home/`: `CarSceneModelTest`, `CarSceneSupportTest` y
+  `CarModelGlbTest` (nuevos), `DashboardFormatTest` y `CarDiagramTest` ampliados; `core/`: `CarModelScriptRulesTest` (nuevo) y las
+  reglas de «Rediseño v2 (#27)» en `UiRulesTest`. Último run verde (540 tests, 0 fallos; lint 0 errores y 7 avisos; permisos y
+  componentes del manifiesto sin cambios) sobre el código de `12a074a`:
+  https://github.com/techtsantana/kia-connect-android/actions/runs/50887788673
 - #21 (PR B), `ui/`: `ui/home/ChartFormatTest` (12 casos) y `ui/theme/AppColorsTest` (`markerMeetsGraphicContrast`); `core/UiRulesTest`
   con `ChartFormat.kt` en `viewModelsArePure`. Último run verde (482 tests, 0 fallos; lint sin errores; permisos y
   componentes del manifiesto sin cambios) sobre el código de `6547dad`:
@@ -448,6 +539,8 @@ el APK sale en `app/build/outputs/apk/debug/app-debug.apk`. No verificado en est
 | kotlinx-coroutines-core | 1.11.0 | `implementation` (#6), declarada explícita: sube la 1.9.0 que traía DataStore |
 | lifecycle-viewmodel-compose, lifecycle-runtime-compose | 2.11.1 | `implementation` (#8), ambas con `lifecycleRuntimeKtx`. `minCompileSdk` 37, AGP mínimo 9.1.0. `ViewModel`, `viewModelScope` y `ViewModelStore` propio funcionan en tests JVM con `Dispatchers.setMain` (sin Robolectric) |
 | kotlinx-coroutines-test | 1.11.0 | `testImplementation` (#8), misma versión que coroutines-core |
+| `filament-android`, `gltfio-android` | 1.82.0 (Apache-2.0) | `implementation` (#27, ADR-0009). Primeras dependencias nativas propias; arrastran `androidx.annotation` 1.10.0 y `kotlin-stdlib`, sin permisos ni componentes. Huellas SHA-256 de los AAR fijadas en `verify-filament-aars.sh` y en `THIRD_PARTY_NOTICES.md`. Sin `filament-utils` ni SceneView |
+| ABI y empaquetado | solo `arm64-v8a`, `useLegacyPackaging = true` | `app/build.gradle.kts` (#27, P4): nativas comprimidas, sin instalación en móviles de 32 bits |
 
 Las versiones están fijadas en el catálogo y se actualizan a mano (no hay Dependabot todavía).
 
@@ -468,6 +561,12 @@ secretos, acciones fijadas por SHA de commit, `persist-credentials: false` en am
   fusionado; no falla por el contenido, solo si no puede leerlo. Lista actual (igual antes y después de las dependencias de
   #8): `PreviewActivity` (de `ui-tooling`, solo debug), `MainActivity`, `InitializationProvider` y `ProfileInstallReceiver`.
   Un componente nuevo en esa lista es una señal para revisar.
+  Desde #27, además: «Modelo del coche reproducible» (`python3 -I tools/car-model/generate_car_glb.py --check …`, antes de
+  Gradle), «Grafo de dependencias release» (escribe `app/build/reports/dependencies-release.txt`, que sube con `informes`),
+  «Librerías nativas del APK debug» (y la misma comprobación sobre el APK release de prueba) con
+  `.github/scripts/verify-native-libs.sh <apk> arm64-v8a` (falla ante otro ABI o un `.so` fuera de la lista cerrada de cuatro;
+  `libfilament-jni.so` y `libgltfio-jni.so` son obligatorias) y «Huellas de Filament»
+  (`.github/scripts/verify-filament-aars.sh`), **antes de «Subir APK debug»**.
 - Job `secrets-scan`: gitleaks 8.30.1 (binario verificado por SHA-256) sobre todo el historial con
   `--config .gitleaks.toml`, y el canario de esas reglas; falla si encuentra algo.
 - Lint: `abortOnError = true`. No hay tests instrumentados ni emulador en CI.
@@ -479,7 +578,9 @@ Decisión y consecuencias: [`docs/adr/0004-firma-del-apk-release.md`](docs/adr/0
 - Solo `push` a `main` y `workflow_dispatch`; nunca `pull_request`. Los dos jobs llevan `if: github.ref ==
   'refs/heads/main'`. Misma política de acciones fijadas por SHA; añade `actions/download-artifact` v8.0.2.
 - Job `build-unsigned`: sin secretos, `./gradlew assembleRelease`, artefacto intermedio `kia-connect-release-unsigned`
-  (1 día) y su SHA-256 como salida.
+  (1 día) y su SHA-256 como salida. Desde #27, el paso «Huellas de Filament y librerías nativas» (los dos scripts de arriba,
+  sobre el APK sin firmar) va **antes de «Subir APK sin firmar (intermedio)»**: si falla, no hay artefacto que firmar. **No
+  verificado**: este paso solo corre en `main`; el mismo camino pasó en `APK Android`.
 - Job `sign`: **sin Gradle**; `environment: release` (rama `main` + revisor obligatorio: Tomás). Falla con «Faltan
   secretos de firma» si no existen `KIA_RELEASE_KEYSTORE_BASE64` y `KIA_RELEASE_STORE_PASSWORD` (secretos del
   environment, nunca valores aquí). Comprueba el SHA-256, `zipalign`, `apksigner sign`, comprobación con `apksigner`,
@@ -525,8 +626,8 @@ Decisión y consecuencias: [`docs/adr/0004-firma-del-apk-release.md`](docs/adr/0
   P1 = A (decidido el 2026-12-16, #1): el usuario importa un perfil de firma en la app y se guarda cifrado en
   `SecureStore` (`SIGNING_PROFILE`); nunca en el repo ni en el APK. La validación del perfil la hace
   `SigningProfileParser` (#6); la pantalla de importación es de #8 (`ui/profile/`).
-- **`request_limits`** (#7): único fichero que **no** va cifrado, a propósito (contadores y marcas de tiempo, sin datos del
-  coche ni de la cuenta; ver ADR-0005). Fuera del backup. No añadir ahí nada que sea secreto o dato personal.
+- **`request_limits`** (#7) y la marca de arranque `car3d_pending` (#27, fichero vacío en `noBackupFilesDir`): los **dos únicos** ficheros que **no** van cifrados, a propósito (`request_limits`: contadores y marcas de tiempo, sin datos del
+  coche ni de la cuenta, ADR-0005; la marca: vacía, ADR-0009). Fuera del backup. No añadir ahí nada que sea secreto o dato personal.
 - **Datos del coche** (estado, ubicación, viajes, estadísticas): solo en memoria del llamante; en el lector solo un
   `BatterySnapshot` (nivel, avisos y hora). Los `toString` de esos modelos van redactados (S11) y `ParkLocation.raw` solo
   lleva el objeto de ubicación (S10).
@@ -549,5 +650,5 @@ Señal de problema: el workflow `APK Android` en rojo en `main`, o un APK que no
 
 ## Todavía no existe
 
-Copiar la vista en crudo, mapa embebido (descartado en #21), órdenes remotas (#23), interruptor de tema en la app, pantalla «Licencias», README de usuario y v0.1.0 (#10), lectura forzada de vehículos sin CCS2 (`GET …/status` en formato antiguo, con su mapper; fuera de alcance de #7 y #20, #24) y `GET …/location` (fuera de alcance de #7), caché en disco de los datos del coche, trabajo en segundo plano, desglose del contador por tipo de petición, la prueba real de la interfaz de #21 en dispositivo (Q-T21), tests de UI de Compose (ADR-0006) e instrumentados, *certificate pinning*, Releases de GitHub y `versionCode` real (#10), R8 en release, Dependabot,
-`gradle/verification-metadata.xml` (incluida la dependencia kotlinx-serialization), secret scanning/push protection de GitHub (configuración del repo).
+Copiar la vista en crudo, mapa embebido (descartado en #21), órdenes remotas (#23), interruptor de tema en la app, pantalla «Licencias», README de usuario y v0.1.0 (#10), lectura forzada de vehículos sin CCS2 (`GET …/status` en formato antiguo, con su mapper; fuera de alcance de #7 y #20, #24) y `GET …/location` (fuera de alcance de #7), caché en disco de los datos del coche, trabajo en segundo plano, desglose del contador por tipo de petición, la prueba real de la interfaz de #21 y del coche en 3D de #27 en dispositivo (Q-T21, Q-T27), instalación en móviles de 32 bits (solo `arm64-v8a`), emulador o tests instrumentados para el motor 3D, carrocería según el coche (SUV, berlina…), puertas que se abren animadas, tests de UI de Compose (ADR-0006) e instrumentados, *certificate pinning*, Releases de GitHub y `versionCode` real (#10), R8 en release, Dependabot,
+`gradle/verification-metadata.xml` (incluidas kotlinx-serialization y Filament: de Filament solo hay huellas por CI), secret scanning/push protection de GitHub (configuración del repo).

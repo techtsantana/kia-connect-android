@@ -44,7 +44,7 @@ internal fun CarDiagramView(states: Map<CarPart, PartState>, modifier: Modifier 
     ) {
         Canvas(
             modifier = Modifier
-                .widthIn(max = 280.dp)
+                .widthIn(max = 200.dp)
                 .fillMaxWidth()
                 .aspectRatio(0.5f)
                 .semantics { contentDescription = description },

@@ -42,10 +42,24 @@ jobs:
       # Sin Build Scans ni Develocity (apagados por defecto).
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
+      # El modelo del coche (#27, S14/S16) se regenera con el script del repo y tiene que salir idéntico al fichero.
+      # python3 -I: sin el directorio del script ni variables PYTHON* en la ruta de módulos.
+      - name: Modelo del coche reproducible
+        run: python3 -I tools/car-model/generate_car_glb.py --check app/src/main/res/raw/car_v1.glb
+
       - name: Tests, lint y APK debug
         run: |
           chmod +x gradlew
           ./gradlew testDebugUnitTest lintDebug assembleDebug --stacktrace
+
+      # Grafo resuelto de las dependencias del APK release (#27, S12). Sale con «informes»: el PR compara el de su rama
+      # con el de la base para ver que solo entran las dependencias esperadas y que ninguna versión sube.
+      - name: Grafo de dependencias release
+        run: |
+          set -euo pipefail
+          mkdir -p app/build/reports
+          ./gradlew :app:dependencies --configuration releaseRuntimeClasspath > app/build/reports/dependencies-release.txt
+          grep -c -- '---' app/build/reports/dependencies-release.txt
 
       # El APK debug solo pide INTERNET (#6) y el permiso propio que añade androidx.core. Imprime los nombres de
       # permiso (no son secretos) y falla ante cualquier otro.
@@ -90,6 +104,10 @@ jobs:
           [ "${#componentes[@]}" -gt 0 ] || { echo "::error::No se ha podido leer ningún componente del manifiesto"; exit 1; }
           printf 'Componente: %s\n' "${componentes[@]}"
 
+      # Solo arm64-v8a (#27, P4) y solo la lista cerrada de librerías nativas; imprime cada una y el tamaño.
+      - name: Librerías nativas del APK debug
+        run: bash .github/scripts/verify-native-libs.sh app/build/outputs/apk/debug/app-debug.apk arm64-v8a
+
       # Prueba el mismo camino que release-apk.yml sin secretos: APK release sin firmar, keystore de usar y tirar
       # creado aquí, firma con apksigner y comprobación. No se sube nada. Las pruebas en negativo no escriben en
       # el resumen del run (GITHUB_STEP_SUMMARY vacío).
@@ -116,6 +134,8 @@ jobs:
           grep -q "FALLO firma" "$RUNNER_TEMP/sinfirma.log" || { cat "$RUNNER_TEMP/sinfirma.log"; echo "::error::Falta FALLO firma con el APK sin firmar"; exit 1; }
           bash .github/scripts/sign-release-apk.sh "${apks[0]}" "$firmado" "$ks" kiaconnect-ci-efimera
           bash .github/scripts/verify-release-apk.sh "$firmado" "$ks" kiaconnect-ci-efimera
+          # Nativas del release (#27) y su tamaño firmado.
+          bash .github/scripts/verify-native-libs.sh "$firmado" arm64-v8a
           # Autotest: el APK debug tiene que suspender (depurable y con el certificado de debug).
           if GITHUB_STEP_SUMMARY='' bash .github/scripts/verify-release-apk.sh app/build/outputs/apk/debug/app-debug.apk "$ks" kiaconnect-ci-efimera > "$RUNNER_TEMP/autotest.log" 2>&1; then
             echo "::error::La comprobación dio por bueno el APK debug"; exit 1
@@ -123,6 +143,10 @@ jobs:
           for motivo in "FALLO debuggable" "FALLO certificado"; do
             grep -q "$motivo" "$RUNNER_TEMP/autotest.log" || { cat "$RUNNER_TEMP/autotest.log"; echo "::error::Falta $motivo con el APK debug"; exit 1; }
           done
+
+      # Huella de los AAR de Filament descargados (#27, ADR-0009): si Maven sirviera otro fichero, falla.
+      - name: Huellas de Filament
+        run: bash .github/scripts/verify-filament-aars.sh
 
       - name: Subir APK debug
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository

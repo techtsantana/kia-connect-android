@@ -16,7 +16,7 @@ quiere nada de la app oficial ni de la marca Kia. Inicio admite capturas (QT9-1,
   `isSystemInDarkTheme()`, sin colores dinámicos ni preferencia guardada. Los niveles de estado (`StatusLevel`: `OK`,
   `WARNING`, `PROBLEM`, `INFO`, `UNKNOWN`) llevan siempre texto e icono además del color. `AppColorsTest` mide el contraste
   WCAG: texto ≥ 4,5:1 en las dos paletas.
-- **Iconos locales**: 25 vectores de Material Symbols (Apache-2.0) en `res/drawable/ic_*.xml`, copiados de un commit fijado,
+- **Iconos locales**: 25 vectores (24 desde #27, que quitó `ic_range`) de Material Symbols (Apache-2.0) en `res/drawable/ic_*.xml`, copiados de un commit fijado,
   sin `android:tint` y con comentario de origen. Licencia y tabla en `THIRD_PARTY_NOTICES.md`. Sin dependencia nueva.
   `UiRulesTest.iconsAreLocalVectors` exige comentario de origen, solo `<vector>` y `<path>` y ningún `android:tint`. No busca URL: eso lo cubre `noBrowser` sobre todo `res/`.
 - **Barra inferior** con cuatro pestañas (Inicio, Ubicación, Viajes, Ajustes) sobre el `HomeSection` actual
@@ -41,7 +41,7 @@ quiere nada de la app oficial ni de la marca Kia. Inicio admite capturas (QT9-1,
 | **Tema fijo, según el sistema** | Identidad propia, contraste garantizado y medible; sin almacenamiento | Sin interruptor propio |
 | Colores dinámicos (Material You) | Sin diseño de paleta | Depende del fondo de pantalla; no se puede garantizar el contraste de los estados — descartada |
 | Interruptor claro/oscuro en Ajustes | Control del usuario | Exige un fichero nuevo (`request_limits` no admite más, ADR-0005) — descartada; issue aparte si se pide |
-| **Material Symbols copiados** | 25 vectores de 1-3 KB, sin dependencia | Licencia Apache-2.0 que atribuir; «Licencias» (#10) debe incluirlos |
+| **Material Symbols copiados** | 24 vectores de 1-3 KB (25 al decidir), sin dependencia | Licencia Apache-2.0 que atribuir; «Licencias» (#10) debe incluirlos |
 | `material-icons-extended` | Catálogo completo | 35,7 MB de AAR sin R8, congelado en 1.7.8 — descartada |
 | `material-icons-core` | Ligera | Le faltan los iconos del coche — descartada |
 | Iconos dibujados a mano | Sin licencia | Más trabajo, peor calidad — descartada |
@@ -70,3 +70,9 @@ quiere nada de la app oficial ni de la marca Kia. Inicio admite capturas (QT9-1,
   etiquetas con 31 barras, letra al 200 %, TalkBack sobre el `Canvas`), tarjeta de Ubicación, barra con los gestos del
   sistema, TalkBack, letra al 200 %, `FLAG_SECURE` al cambiar de pestaña y miniaturas de recientes.
 - Fuera de aquí: órdenes remotas (#23) y lectura forzada sin CCS2 (#24).
+
+## Enmienda (#27, 2026-12-21; ver [ADR-0009](0009-diseno-v2-motor-3d-filament.md))
+La decisión sigue en pie salvo el coche de Inicio: **la silueta cenital 2D en `Canvas` (`CarDiagramView`) pasa de pieza principal
+a vista alternativa**, que se usa cuando no hay GLES 3.0, el móvil es de poca RAM, falla el motor o la marca de arranque indica
+que el arranque anterior no terminó. La vista principal es el coche en 3D con Filament. El resto (tema fijo, iconos, barra
+inferior, gráficas, `FLAG_SECURE` y S5) no cambia; el tema gana degradado, cristal y tipografía propia.
