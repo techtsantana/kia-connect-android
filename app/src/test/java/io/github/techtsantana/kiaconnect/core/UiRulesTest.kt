@@ -220,7 +220,8 @@ class UiRulesTest {
     fun iconsAreLocalVectors() {
         val root = javaRoot()
         assertEquals(emptyList<String>(), filesContaining(root, "androidx.compose.material.icons"))
-        val project = mainDir().parentFile.parentFile.parentFile
+        val project = mainDir().parentFile?.parentFile?.parentFile
+            ?: throw AssertionError("No se encuentra la raíz del proyecto desde $PROPERTY")
         for (path in listOf("app/build.gradle.kts", "gradle/libs.versions.toml")) {
             val file = File(project, path)
             assertTrue("No existe $path", file.isFile)
