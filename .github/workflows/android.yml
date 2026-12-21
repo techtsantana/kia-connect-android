@@ -47,6 +47,15 @@ jobs:
           chmod +x gradlew
           ./gradlew testDebugUnitTest lintDebug assembleDebug --stacktrace
 
+      # Grafo resuelto de las dependencias del APK release (#27, S12). Sale con «informes»: el PR compara el de su rama
+      # con el de la base para ver que solo entran las dependencias esperadas y que ninguna versión sube.
+      - name: Grafo de dependencias release
+        run: |
+          set -euo pipefail
+          mkdir -p app/build/reports
+          ./gradlew :app:dependencies --configuration releaseRuntimeClasspath > app/build/reports/dependencies-release.txt
+          grep -c -- '---' app/build/reports/dependencies-release.txt
+
       # El APK debug solo pide INTERNET (#6) y el permiso propio que añade androidx.core. Imprime los nombres de
       # permiso (no son secretos) y falla ante cualquier otro.
       - name: Permisos del APK debug
