@@ -89,7 +89,7 @@
     <string name="status_no_data">Kia no devuelve el estado de este coche.</string>
     <string name="status_data_time">Dato del coche: %1$s</string>
     <string name="status_force">Forzar lectura</string>
-    <string name="status_force_unsupported">Este coche no admite la lectura forzada.</string>
+    <string name="status_force_unsupported">La lectura forzada solo existe para coches con el protocolo CCS2, y este no lo tiene. Lo que ves es lo último que el coche envió a Kia.</string>
 
     <!-- Lectura forzada -->
     <string name="force_title">¿Forzar una lectura?</string>
@@ -148,4 +148,5 @@
     <string name="settings_forced">Lecturas forzadas hoy: %1$d de 2</string>
     <string name="settings_limit">Tope diario: %1$d peticiones</string>
     <string name="settings_limit_help">La app deja de llamar a Kia al llegar al tope; Kia no publica su límite.</string>
+    <string name="settings_costs">Cuenta cada llamada a Kia: abrir una sección por primera vez en la visita, 1; «Actualizar», 1; cada día de viajes, 1; renovar la sesión, 2; iniciar sesión, unas 15; «Forzar lectura», 2. Volver a una sección ya leída, «Datos en crudo» y «Ajustes» no cuentan. Al cerrar la app o cambiar de coche se olvida lo leído, y abrir una sección vuelve a costar.</string>
 </resources>

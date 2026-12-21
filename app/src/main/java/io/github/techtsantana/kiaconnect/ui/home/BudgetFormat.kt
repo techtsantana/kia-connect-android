@@ -24,6 +24,13 @@ object BudgetFormat {
         return "Quedan ${status.remaining} peticiones hoy (de ${status.dailyLimit})"
     }
 
+    /** «En esta visita: N peticiones» (#20), o null si no se sabe todavía. */
+    fun visitLine(used: Int?): String? = when (used) {
+        null -> null
+        1 -> "En esta visita: 1 petición"
+        else -> "En esta visita: $used peticiones"
+    }
+
     private val HOUR: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", SPANISH)
     private val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM", SPANISH)
 }

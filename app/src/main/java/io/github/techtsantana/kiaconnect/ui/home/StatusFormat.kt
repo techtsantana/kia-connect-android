@@ -2,7 +2,11 @@ package io.github.techtsantana.kiaconnect.ui.home
 
 import io.github.techtsantana.kiaconnect.core.api.DistanceUnit
 import io.github.techtsantana.kiaconnect.core.api.Door
+import io.github.techtsantana.kiaconnect.core.api.EngineType
+import io.github.techtsantana.kiaconnect.core.api.FuelEconomyUnit
 import io.github.techtsantana.kiaconnect.core.api.PressureUnit
+import io.github.techtsantana.kiaconnect.core.api.SeatClimate
+import io.github.techtsantana.kiaconnect.core.api.StatusField
 import io.github.techtsantana.kiaconnect.core.api.TemperatureUnit
 import io.github.techtsantana.kiaconnect.core.api.Tire
 import io.github.techtsantana.kiaconnect.core.api.VehicleStatus
@@ -24,22 +28,36 @@ data class InfoBlock(val title: String, val rows: List<InfoRow>) {
 
 /**
  * Textos del estado del coche (#9). Kotlin puro, con literales en español y la zona por parámetro, para probarlo en
- * JVM. Un dato que no se entiende (null) sale como [NO_READING], nunca como un número inventado.
+ * JVM. Un dato que llega pero no se entiende (null) sale como [NO_READING], nunca como un número inventado. Lo que el
+ * coche no envía (`VehicleStatus.notReported`) o no aplica a su motor sale de su bloque y va al bloque final
+ * [UNAVAILABLE_TITLE] (#20).
  */
 object StatusFormat {
     const val NO_READING = "sin lectura"
     const val UNKNOWN_TIME = "Hora del dato desconocida"
+    const val NOT_SENT = "No lo envía este coche"
+    const val NOT_APPLICABLE = "No aplica a este motor"
+    const val NO_WHEEL_SENSOR = "Este coche no la mide (sin sensor en cada rueda)"
+    const val UNAVAILABLE_TITLE = "No disponible en este coche"
 
-    /** Bloques en este orden: combustible, cierres, luces, neumáticos, 12 V, clima y avisos. */
-    fun blocks(status: VehicleStatus): List<InfoBlock> = listOf(
-        energy(status),
-        locks(status),
-        lights(status),
-        tires(status),
-        battery(status),
-        climate(status),
-        warnings(status),
-    )
+    /**
+     * Bloques en este orden: combustible, cierres, luces, neumáticos, 12 V, clima y avisos; y, solo si tiene filas,
+     * [UNAVAILABLE_TITLE] con lo que no llega o no aplica a [engine].
+     */
+    fun blocks(status: VehicleStatus, engine: EngineType = EngineType.UNKNOWN): List<InfoBlock> {
+        val unavailable = Unavailable(status.notReported)
+        val blocks = listOf(
+            energy(status, engine, unavailable),
+            locks(status, unavailable),
+            lights(status),
+            tires(status, unavailable),
+            battery(status, unavailable),
+            climate(status, unavailable),
+            warnings(status),
+        )
+        if (unavailable.rows.isEmpty()) return blocks
+        return blocks + InfoBlock(UNAVAILABLE_TITLE, unavailable.rows.toList())
+    }
 
     /** «19/12/2026 10:32 (hace 2 h)», o [UNKNOWN_TIME]. */
     fun dataTime(updatedAt: Instant?, nowMillis: Long, zone: ZoneId): String {
@@ -62,32 +80,81 @@ object StatusFormat {
         StatusSource.FORCED -> "Fuente: lectura forzada (se despertó el coche)"
     }
 
-    private fun energy(status: VehicleStatus): InfoBlock {
+    /** Las filas que salen de su bloque hacia [UNAVAILABLE_TITLE], en el orden en que aparecen. */
+    private class Unavailable(private val notReported: Set<StatusField>) {
+        val rows = mutableListOf<InfoRow>()
+
+        fun add(label: String, reason: String) {
+            rows += InfoRow(label, reason)
+        }
+
+        /** La fila de [build]; si [field] no llega, null y su etiqueta pasa a «No disponible» con [NOT_SENT]. */
+        fun row(field: StatusField, build: () -> InfoRow): InfoRow? {
+            val row = build()
+            if (field !in notReported) return row
+            add(row.label, NOT_SENT)
+            return null
+        }
+
+        fun reported(field: StatusField): Boolean = field !in notReported
+    }
+
+    private fun energy(status: VehicleStatus, engine: EngineType, unavailable: Unavailable): InfoBlock {
         val unit = status.range.unit
         val economy = status.fuel.averageEconomy
+        val economyUnit = economy?.unitCode
         return InfoBlock(
             "Combustible, autonomía y odómetro",
-            listOf(
+            listOfNotNull(
                 InfoRow("Combustible", percent(status.fuel.levelPercent), status.fuel.lowWarning == true),
                 InfoRow("Aviso de combustible bajo", yesNo(status.fuel.lowWarning), status.fuel.lowWarning == true),
                 InfoRow("Autonomía total", distance(status.range.total, unit)),
-                InfoRow("Autonomía eléctrica", distance(status.range.ev, unit)),
-                InfoRow("Autonomía de combustión", distance(status.range.ice, unit)),
+                evRange(status, engine, unavailable),
+                iceRange(status, engine, unavailable),
                 InfoRow("Odómetro", status.odometerKm?.let { "${number(it)} km" } ?: NO_READING),
-                InfoRow("Consumo medio acumulado", unverified(economy?.accumulated)),
-                InfoRow("Consumo medio del trayecto", unverified(economy?.drive)),
-                InfoRow("Consumo medio desde el repostaje", unverified(economy?.afterRefuel)),
+                unavailable.row(StatusField.ECONOMY_ACCUMULATED) {
+                    InfoRow("Consumo medio acumulado", economyText(economy?.accumulated, economyUnit))
+                },
+                unavailable.row(StatusField.ECONOMY_DRIVE) {
+                    InfoRow("Consumo medio del trayecto", economyText(economy?.drive, economyUnit))
+                },
+                unavailable.row(StatusField.ECONOMY_AFTER_REFUEL) {
+                    InfoRow("Consumo medio desde el repostaje", economyText(economy?.afterRefuel, economyUnit))
+                },
                 InfoRow("Listo para conducir", yesNo(status.engineRunning)),
             ),
         )
     }
 
-    private fun locks(status: VehicleStatus): InfoBlock {
+    /** EV: la autonomía total; HEV e ICE: no aplica; PHEV y motor desconocido: `DTE.EV` si llega. */
+    private fun evRange(status: VehicleStatus, engine: EngineType, unavailable: Unavailable): InfoRow? = when (engine) {
+        EngineType.EV -> InfoRow(LABEL_RANGE_EV, distance(status.range.total, status.range.unit))
+        EngineType.HEV, EngineType.ICE -> {
+            unavailable.add(LABEL_RANGE_EV, NOT_APPLICABLE)
+            null
+        }
+        EngineType.PHEV, EngineType.UNKNOWN -> unavailable.row(StatusField.RANGE_EV) {
+            InfoRow(LABEL_RANGE_EV, distance(status.range.ev, status.range.unit))
+        }
+    }
+
+    /** EV, HEV e ICE: no aplica; PHEV y motor desconocido: `DTE.ICE` si llega. */
+    private fun iceRange(status: VehicleStatus, engine: EngineType, unavailable: Unavailable): InfoRow? = when (engine) {
+        EngineType.EV, EngineType.HEV, EngineType.ICE -> {
+            unavailable.add(LABEL_RANGE_ICE, NOT_APPLICABLE)
+            null
+        }
+        EngineType.PHEV, EngineType.UNKNOWN -> unavailable.row(StatusField.RANGE_ICE) {
+            InfoRow(LABEL_RANGE_ICE, distance(status.range.ice, status.range.unit))
+        }
+    }
+
+    private fun locks(status: VehicleStatus, unavailable: Unavailable): InfoBlock {
         val doors = status.doors
         val windows = status.windows
         return InfoBlock(
             "Cierres",
-            listOf(
+            listOfNotNull(
                 InfoRow("Todas las puertas con llave", yesNo(doors.allLocked), doors.allLocked == false),
                 doorRow("Puerta delantera izquierda", doors.frontLeft),
                 doorRow("Puerta delantera derecha", doors.frontRight),
@@ -99,7 +166,7 @@ object StatusFormat {
                 openRow("Ventana trasera derecha", windows.rearRightOpen, feminine = true),
                 openRow("Capó", status.hoodOpen),
                 openRow("Maletero", status.trunkOpen),
-                openRow("Techo solar", status.sunroofOpen),
+                unavailable.row(StatusField.SUNROOF) { openRow("Techo solar", status.sunroofOpen) },
             ),
         )
     }
@@ -125,53 +192,71 @@ object StatusFormat {
         )
     }
 
-    private fun tires(status: VehicleStatus): InfoBlock {
+    /**
+     * Con unidad conocida y al menos una presión que llega, como en #9. Si no, cada rueda solo muestra su aviso y
+     * «Presión de cada rueda» va a «No disponible» ([NO_WHEEL_SENSOR] si llega un código de unidad que no es de
+     * presión, p. ej. 3; si no, [NOT_SENT]).
+     */
+    private fun tires(status: VehicleStatus, unavailable: Unavailable): InfoBlock {
         val tires = status.tires
-        return InfoBlock(
-            "Neumáticos",
-            listOf(
-                tireRow("Delantero izquierdo", tires.frontLeft, tires.unit),
-                tireRow("Delantero derecho", tires.frontRight, tires.unit),
-                tireRow("Trasero izquierdo", tires.rearLeft, tires.unit),
-                tireRow("Trasero derecho", tires.rearRight, tires.unit),
-                warningRow("Aviso de presión baja", tires.anyLowPressureWarning),
-            ),
+        val pressuresAvailable = tires.unit != null && TIRE_PRESSURE_FIELDS.any { unavailable.reported(it) }
+        val wheels = listOf(
+            "Delantero izquierdo" to tires.frontLeft,
+            "Delantero derecho" to tires.frontRight,
+            "Trasero izquierdo" to tires.rearLeft,
+            "Trasero derecho" to tires.rearRight,
         )
+        val wheelRows = if (pressuresAvailable) {
+            wheels.map { (label, tire) -> tireRow(label, tire, tires.unit) }
+        } else {
+            val reason = if (tires.pressureUnitCode != null && tires.unit == null) NO_WHEEL_SENSOR else NOT_SENT
+            unavailable.add("Presión de cada rueda", reason)
+            wheels.map { (label, tire) -> lowPressureRow(label, tire) }
+        }
+        return InfoBlock("Neumáticos", wheelRows + warningRow("Aviso de presión baja", tires.anyLowPressureWarning))
     }
 
-    private fun battery(status: VehicleStatus): InfoBlock {
+    private fun battery(status: VehicleStatus, unavailable: Unavailable): InfoBlock {
         val battery = status.battery12v
         return InfoBlock(
             "Batería de 12 V",
-            listOf(
+            listOfNotNull(
                 InfoRow("Nivel", percent(battery.percent)),
                 warningRow("Aviso de corte automático", battery.autoCutPreWarning),
-                warningRow("Aviso de fallo", battery.failWarning),
+                unavailable.row(StatusField.BATTERY_FAIL_WARNING) { warningRow("Aviso de fallo", battery.failWarning) },
             ),
         )
     }
 
-    private fun climate(status: VehicleStatus): InfoBlock {
+    private fun climate(status: VehicleStatus, unavailable: Unavailable): InfoBlock {
         val climate = status.climate
         val setpoint = climate.driverSetpoint?.let { temperature(it, climate.temperatureUnit) }
             ?: climate.driverSetpointRaw?.let(::setpointWord)
             ?: NO_READING
         return InfoBlock(
             "Clima",
-            listOf(
+            listOfNotNull(
                 InfoRow("Temperatura fijada", setpoint),
-                InfoRow(
-                    "Temperatura exterior",
-                    climate.outsideTemperature?.let { temperature(it, climate.outsideTemperatureUnit) } ?: NO_READING,
-                ),
+                unavailable.row(StatusField.OUTSIDE_TEMPERATURE) {
+                    InfoRow(
+                        "Temperatura exterior",
+                        climate.outsideTemperature?.let { temperature(it, climate.outsideTemperatureUnit) } ?: NO_READING,
+                    )
+                },
                 InfoRow("Ventilador", climate.blowerLevel?.let { "nivel $it" } ?: NO_READING),
                 InfoRow("Desempañado delantero", onOff(climate.frontDefrostOn, "Encendido", "Apagado")),
                 InfoRow("Desempañado trasero", onOff(climate.rearDefrostOn, "Encendido", "Apagado")),
                 InfoRow("Volante calefactado", onOff(climate.steeringWheelHeatOn, "Encendido", "Apagado")),
-                InfoRow("Asiento del conductor", code(climate.seatDriverCode)),
-                InfoRow("Asiento del acompañante", code(climate.seatPassengerCode)),
-                InfoRow("Asiento trasero izquierdo", code(climate.seatRearLeftCode)),
-                InfoRow("Asiento trasero derecho", code(climate.seatRearRightCode)),
+                unavailable.row(StatusField.SEAT_DRIVER) { InfoRow("Asiento del conductor", seat(climate.seatDriverCode)) },
+                unavailable.row(StatusField.SEAT_PASSENGER) {
+                    InfoRow("Asiento del acompañante", seat(climate.seatPassengerCode))
+                },
+                unavailable.row(StatusField.SEAT_REAR_LEFT) {
+                    InfoRow("Asiento trasero izquierdo", seat(climate.seatRearLeftCode))
+                },
+                unavailable.row(StatusField.SEAT_REAR_RIGHT) {
+                    InfoRow("Asiento trasero derecho", seat(climate.seatRearRightCode))
+                },
             ),
         )
     }
@@ -214,6 +299,10 @@ object StatusFormat {
         return InfoRow(label, value, tire.lowPressureWarning == true)
     }
 
+    /** Sin presión por rueda: solo su aviso. */
+    private fun lowPressureRow(label: String, tire: Tire): InfoRow =
+        InfoRow(label, onOff(tire.lowPressureWarning, "Presión baja", "Sin aviso"), tire.lowPressureWarning == true)
+
     private fun pressureUnit(unit: PressureUnit?): String = when (unit) {
         PressureUnit.PSI -> "psi"
         PressureUnit.KPA -> "kPa"
@@ -229,6 +318,13 @@ object StatusFormat {
             null -> UNKNOWN_UNIT
         }
         return "${number(value)} $suffix"
+    }
+
+    /** Con el símbolo de `FuelEconomyUnit`; con un código fuera de la tabla, «(unidad desconocida)». */
+    private fun economyText(value: Double?, unitCode: Int?): String {
+        if (value == null) return NO_READING
+        val unit = FuelEconomyUnit.fromCode(unitCode) ?: return "${number(value)} $UNKNOWN_UNIT"
+        return "${number(value)} ${unit.symbol}"
     }
 
     private fun temperature(value: Double, unit: TemperatureUnit?): String {
@@ -248,6 +344,22 @@ object StatusFormat {
         else -> text.filterNot { it.isISOControl() }.take(MAX_FREE_TEXT).ifEmpty { NO_READING }
     }
 
+    /** Texto de `SeatClimate`; un código fuera de la tabla, «código N»; null, [NO_READING]. */
+    private fun seat(code: Int?): String {
+        if (code == null) return NO_READING
+        return when (SeatClimate.fromCode(code)) {
+            SeatClimate.OFF -> "Apagado"
+            SeatClimate.ON -> "Encendido"
+            SeatClimate.COOL_LOW -> "Ventilación baja"
+            SeatClimate.COOL_MEDIUM -> "Ventilación media"
+            SeatClimate.COOL_HIGH -> "Ventilación alta"
+            SeatClimate.HEAT_LOW -> "Calefacción baja"
+            SeatClimate.HEAT_MEDIUM -> "Calefacción media"
+            SeatClimate.HEAT_HIGH -> "Calefacción alta"
+            null -> "código $code"
+        }
+    }
+
     private fun percent(value: Int?): String = value?.let { "$it %" } ?: NO_READING
 
     private fun yesNo(value: Boolean?): String = onOff(value, "Sí", "No")
@@ -258,10 +370,15 @@ object StatusFormat {
         null -> NO_READING
     }
 
-    private fun code(value: Int?): String = value?.let { "código $it" } ?: NO_READING
+    private val TIRE_PRESSURE_FIELDS = listOf(
+        StatusField.TIRE_PRESSURE_FRONT_LEFT,
+        StatusField.TIRE_PRESSURE_FRONT_RIGHT,
+        StatusField.TIRE_PRESSURE_REAR_LEFT,
+        StatusField.TIRE_PRESSURE_REAR_RIGHT,
+    )
 
-    private fun unverified(value: Double?): String = value?.let { "${number(it)} $UNVERIFIED" } ?: NO_READING
-
+    private const val LABEL_RANGE_EV = "Autonomía eléctrica"
+    private const val LABEL_RANGE_ICE = "Autonomía de combustión"
     private const val MINUTE = 60_000L
     private const val HOUR = 60 * MINUTE
     private const val DAY = 24 * HOUR

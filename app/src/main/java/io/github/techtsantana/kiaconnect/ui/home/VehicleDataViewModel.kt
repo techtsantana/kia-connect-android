@@ -103,6 +103,10 @@ class VehicleDataViewModel(
     private val _force = MutableStateFlow<ForceState>(ForceState.Idle)
     private val _rawEntries = MutableStateFlow<List<RawEntry>>(emptyList())
     private val _notice = MutableStateFlow<String?>(null)
+    private val _visitUsed = MutableStateFlow<Int?>(null)
+
+    /** (día, usadas) del primer contador leído en la visita; null hasta entonces. */
+    private var visitBase: Pair<LocalDate, Int>? = null
 
     // Lo ya leído en la visita (comportamiento 5): mueren con el ViewModel.
     private val monthCache = HashMap<YearMonth, Load<MonthTrips>>()
@@ -121,6 +125,9 @@ class VehicleDataViewModel(
     /** null = sin leer todavía o ilegible (ver [budgetReadable]). */
     val budget: StateFlow<BudgetStatus?> = _budget.asStateFlow()
     val budgetReadable: StateFlow<Boolean> = _budgetReadable.asStateFlow()
+
+    /** Peticiones contadas desde el primer contador leído en esta visita (#20); null hasta leerlo. Sin disco. */
+    val visitUsed: StateFlow<Int?> = _visitUsed.asStateFlow()
     val force: StateFlow<ForceState> = _force.asStateFlow()
 
     /** Bloques de la vista en crudo, ya redactados. */
@@ -298,6 +305,26 @@ class VehicleDataViewModel(
         val status = gateway.budgetStatus()
         _budget.value = status
         _budgetReadable.value = status != null
+        if (status != null) updateVisitUsed(status)
+    }
+
+    /**
+     * Peticiones de esta visita (#20), en memoria: la base es el primer contador leído en la visita; si cambia el día,
+     * la base pasa a (día nuevo, 0).
+     */
+    private fun updateVisitUsed(status: BudgetStatus) {
+        val base = visitBase
+        _visitUsed.value = when {
+            base == null -> {
+                visitBase = status.day to status.used
+                0
+            }
+            base.first == status.day -> (status.used - base.second).coerceAtLeast(0)
+            else -> {
+                visitBase = status.day to 0
+                status.used
+            }
+        }
     }
 
     /** Solo los bloques leídos en la visita, ya redactados. Único sitio de `ui/` que toca el JSON de Kia. */

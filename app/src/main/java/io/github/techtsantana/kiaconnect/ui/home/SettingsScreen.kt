@@ -27,6 +27,7 @@ import kotlin.math.roundToInt
 internal fun SettingsScreen(data: VehicleDataViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val budget by data.budget.collectAsStateWithLifecycle()
     val notice by data.notice.collectAsStateWithLifecycle()
+    val visitUsed by data.visitUsed.collectAsStateWithLifecycle()
 
     ScreenColumn(modifier) {
         BackToOverview(onBack)
@@ -35,6 +36,9 @@ internal fun SettingsScreen(data: VehicleDataViewModel, onBack: () -> Unit, modi
         val status = budget
         if (status != null) {
             Text(stringResource(R.string.settings_used, status.used, status.dailyLimit))
+        }
+        BudgetFormat.visitLine(visitUsed)?.let { Text(it) }
+        if (status != null) {
             Text(stringResource(R.string.settings_forced, status.forcedToday))
             var limit by remember(status.dailyLimit) { mutableFloatStateOf(status.dailyLimit.toFloat()) }
             val label = stringResource(R.string.settings_limit, snap(limit))
@@ -49,6 +53,7 @@ internal fun SettingsScreen(data: VehicleDataViewModel, onBack: () -> Unit, modi
             )
         }
         Text(stringResource(R.string.settings_limit_help))
+        Text(stringResource(R.string.settings_costs))
         val message = notice
         if (message != null) {
             StatusText(message, isError = true)

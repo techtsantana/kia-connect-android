@@ -2,6 +2,7 @@ package io.github.techtsantana.kiaconnect.ui.home
 
 import io.github.techtsantana.kiaconnect.core.budget.BudgetStatus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
@@ -27,5 +28,14 @@ class BudgetFormatTest {
 
         assertEquals("No se puede leer el contador de peticiones", BudgetFormat.line(null, now, ZoneOffset.UTC))
         assertEquals("Quedan 0 peticiones hoy (de 50)", BudgetFormat.line(open.copy(used = 60, dailyLimit = 50), now, ZoneOffset.UTC))
+    }
+
+    /** CA12 de #20. */
+    @Test
+    fun visitLine() {
+        assertNull(BudgetFormat.visitLine(null))
+        assertEquals("En esta visita: 0 peticiones", BudgetFormat.visitLine(0))
+        assertEquals("En esta visita: 1 petición", BudgetFormat.visitLine(1))
+        assertEquals("En esta visita: 3 peticiones", BudgetFormat.visitLine(3))
     }
 }

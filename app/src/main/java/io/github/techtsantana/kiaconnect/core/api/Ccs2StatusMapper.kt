@@ -43,8 +43,35 @@ internal object Ccs2StatusMapper {
         battery12v = battery12v(state),
         climate = climate(state),
         warnings = warnings(state),
+        notReported = notReported(state),
         raw = state,
     )
+
+    // --- Lo que no llega (#20) -----------------------------------------------------------------
+
+    /** Ruta de cada campo opcional, relativa a `state.Vehicle`. */
+    private val FIELD_PATHS: Map<StatusField, String> = mapOf(
+        StatusField.RANGE_EV to "Drivetrain.FuelSystem.DTE.EV",
+        StatusField.RANGE_ICE to "Drivetrain.FuelSystem.DTE.ICE",
+        StatusField.ECONOMY_ACCUMULATED to "Drivetrain.FuelSystem.AverageFuelEconomy.Accumulated",
+        StatusField.ECONOMY_DRIVE to "Drivetrain.FuelSystem.AverageFuelEconomy.Drive",
+        StatusField.ECONOMY_AFTER_REFUEL to "Drivetrain.FuelSystem.AverageFuelEconomy.AfterRefuel",
+        StatusField.SUNROOF to "Body.Sunroof.Glass.Open",
+        StatusField.TIRE_PRESSURE_FRONT_LEFT to "Chassis.Axle.Row1.Left.Tire.Pressure",
+        StatusField.TIRE_PRESSURE_FRONT_RIGHT to "Chassis.Axle.Row1.Right.Tire.Pressure",
+        StatusField.TIRE_PRESSURE_REAR_LEFT to "Chassis.Axle.Row2.Left.Tire.Pressure",
+        StatusField.TIRE_PRESSURE_REAR_RIGHT to "Chassis.Axle.Row2.Right.Tire.Pressure",
+        StatusField.BATTERY_FAIL_WARNING to "Electronics.Battery.Auxiliary.FailWarning",
+        StatusField.OUTSIDE_TEMPERATURE to "Cabin.HVAC.OutsideTemperature.Value",
+        StatusField.SEAT_DRIVER to "Cabin.Seat.Row1.Driver.Climate.State",
+        StatusField.SEAT_PASSENGER to "Cabin.Seat.Row1.Passenger.Climate.State",
+        StatusField.SEAT_REAR_LEFT to "Cabin.Seat.Row2.Left.Climate.State",
+        StatusField.SEAT_REAR_RIGHT to "Cabin.Seat.Row2.Right.Climate.State",
+    )
+
+    /** Campos cuya ruta no existe o vale `JsonNull`. Un valor presente pero ilegible no cuenta. */
+    private fun notReported(state: JsonObject): Set<StatusField> =
+        FIELD_PATHS.filterValues { path -> state.at(path).let { it == null || it is JsonNull } }.keys.toSet()
 
     // --- Fecha ---------------------------------------------------------------------------------
 
@@ -211,6 +238,7 @@ internal object Ccs2StatusMapper {
             rearRight = tire("Row2.Right"),
             anyLowPressureWarning = state.bool("Chassis.Axle.Tire.PressureLow"),
             unit = unit,
+            pressureUnitCode = unitCode,
         )
     }
 

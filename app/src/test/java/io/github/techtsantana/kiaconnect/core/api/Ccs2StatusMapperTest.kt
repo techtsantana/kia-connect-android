@@ -204,13 +204,85 @@ class Ccs2StatusMapperTest {
             trunkOpen = null,
             sunroofOpen = null,
             lights = Lights(null, null, null, null, null, null, null, null, null, null, null, null),
-            tires = Tires(noTire, noTire, noTire, noTire, null, null),
+            tires = Tires(noTire, noTire, noTire, noTire, null, null, pressureUnitCode = null),
             battery12v = Battery12V(null, null, null),
             climate = Climate(null, null, null, null, null, null, null, null, null, null, null, null, null),
             warnings = Warnings(null, null, null, null),
+            notReported = StatusField.entries.toSet(),
             raw = JsonObject(emptyMap()),
         )
         assertEquals(expected, s)
+    }
+
+    /** CA1 y CA14 de #20. */
+    @Test
+    fun noCcs2FixtureReportsMissingFields() {
+        val s = status("carstatus_latest_no_ccs2.json")
+
+        val expected = setOf(
+            StatusField.RANGE_EV, StatusField.RANGE_ICE,
+            StatusField.ECONOMY_ACCUMULATED, StatusField.ECONOMY_DRIVE, StatusField.ECONOMY_AFTER_REFUEL,
+            StatusField.SUNROOF,
+            StatusField.TIRE_PRESSURE_FRONT_LEFT, StatusField.TIRE_PRESSURE_FRONT_RIGHT,
+            StatusField.TIRE_PRESSURE_REAR_LEFT, StatusField.TIRE_PRESSURE_REAR_RIGHT,
+            StatusField.BATTERY_FAIL_WARNING,
+            StatusField.OUTSIDE_TEMPERATURE,
+        )
+        assertEquals(expected, s.notReported)
+        // Lo que sí llega se sigue leyendo.
+        assertEquals(35, s.fuel.levelPercent)
+        assertEquals(DrivingRange(420.0, null, null, DistanceUnit.KM), s.range)
+        assertEquals(2, s.climate.seatDriverCode)
+
+        val text = s.toString()
+        val list = Regex("""notReported=\[([^\]]*)]""").find(text)?.groupValues?.get(1)
+        assertTrue("notReported en el toString", list != null)
+        val names = list!!.split(", ").toSet()
+        assertEquals(expected.map { it.name }.toSet(), names)
+        assertTrue(names.all { name -> StatusField.entries.any { it.name == name } })
+        assertTrue(text.endsWith("raw=<omitido>)"))
+        assertTrue(text.contains("fuel=Fuel(levelPercent=35"))
+    }
+
+    /** CA2 de #20. */
+    @Test
+    fun fullFixturesReportOnlyMissingRanges() {
+        for (fixture in listOf("carstatus_latest_hev.json", "carstatus_latest_ice.json")) {
+            assertEquals(fixture, setOf(StatusField.RANGE_EV, StatusField.RANGE_ICE), status(fixture).notReported)
+        }
+    }
+
+    /** CA3 de #20: una clave con `null` cuenta como «no llega». */
+    @Test
+    fun jsonNullCountsAsNotReported() {
+        val s = Ccs2StatusMapper.map(state("""{"Cabin":{"HVAC":{"OutsideTemperature":{"Value":null}}}}"""))
+        assertTrue(StatusField.OUTSIDE_TEMPERATURE in s.notReported)
+        assertNull(s.climate.outsideTemperature)
+    }
+
+    /** CA3 de #20: una clave presente con un valor que no se entiende no está en `notReported`. */
+    @Test
+    fun unreadableValueIsReported() {
+        val s = Ccs2StatusMapper.map(state("""{"Cabin":{"HVAC":{"OutsideTemperature":{"Value":"abc"}}}}"""))
+        assertTrue(StatusField.OUTSIDE_TEMPERATURE !in s.notReported)
+        assertNull(s.climate.outsideTemperature)
+
+        val sentinels = status("carstatus_latest_sentinels.json")
+        assertTrue(StatusField.TIRE_PRESSURE_FRONT_LEFT !in sentinels.notReported)
+        assertTrue(StatusField.RANGE_EV !in sentinels.notReported)
+        assertTrue(StatusField.SUNROOF !in sentinels.notReported)
+    }
+
+    /** CA4 de #20. */
+    @Test
+    fun pressureUnitCodeIsKept() {
+        val indirect = status("carstatus_latest_no_ccs2.json")
+        assertNull(indirect.tires.unit)
+        assertEquals(3, indirect.tires.pressureUnitCode)
+
+        val bar = status("carstatus_latest_hev.json")
+        assertEquals(PressureUnit.BAR, bar.tires.unit)
+        assertEquals(2, bar.tires.pressureUnitCode)
     }
 
     @Test

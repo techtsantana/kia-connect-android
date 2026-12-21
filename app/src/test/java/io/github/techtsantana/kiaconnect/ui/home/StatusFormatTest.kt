@@ -1,11 +1,16 @@
 package io.github.techtsantana.kiaconnect.ui.home
 
 import io.github.techtsantana.kiaconnect.core.api.ApiResult
+import io.github.techtsantana.kiaconnect.core.api.Ccs2StatusMapper
+import io.github.techtsantana.kiaconnect.core.api.EngineType
 import io.github.techtsantana.kiaconnect.core.api.Fixtures
 import io.github.techtsantana.kiaconnect.core.api.KiaResponseParser
 import io.github.techtsantana.kiaconnect.core.api.VehicleStatus
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
@@ -14,9 +19,10 @@ import java.time.ZoneOffset
 /** CA5, CA6 y CA19 (InfoRow, InfoBlock) de #9: StatusFormat con las fixtures sintéticas. */
 class StatusFormatTest {
 
+    /** CA10 de #20: con PHEV, los centinelas siguen dando «sin lectura». */
     @Test
     fun sentinelsShowNoReading() {
-        val blocks = StatusFormat.blocks(status("carstatus_latest_sentinels.json"))
+        val blocks = StatusFormat.blocks(status("carstatus_latest_sentinels.json"), EngineType.PHEV)
         val rows = blocks.flatMap { it.rows }
 
         for (row in rows) {
@@ -34,23 +40,31 @@ class StatusFormatTest {
 
     @Test
     fun blocksInOrderWithUnits() {
-        val blocks = StatusFormat.blocks(status("carstatus_latest_hev.json"))
+        val blocks = StatusFormat.blocks(status("carstatus_latest_hev.json"), EngineType.HEV)
 
         assertEquals(
             listOf("Combustible, autonomía y odómetro", "Cierres", "Luces", "Neumáticos") +
-                listOf("Batería de 12 V", "Clima", "Avisos"),
+                listOf("Batería de 12 V", "Clima", "Avisos", StatusFormat.UNAVAILABLE_TITLE),
             blocks.map { it.title },
+        )
+        assertEquals(
+            listOf(
+                InfoRow("Autonomía eléctrica", StatusFormat.NOT_APPLICABLE),
+                InfoRow("Autonomía de combustión", StatusFormat.NOT_APPLICABLE),
+            ),
+            blocks.last().rows,
         )
         assertEquals("80 %", value(blocks, "Combustible"))
         assertEquals("600 km", value(blocks, "Autonomía total"))
         assertTrue(value(blocks, "Odómetro").endsWith(" km"))
-        assertTrue(value(blocks, "Consumo medio acumulado").endsWith(UNVERIFIED))
+        assertEquals("5,2 L/100 km", value(blocks, "Consumo medio acumulado"))
+        assertFalse(blocks.flatMap { it.rows }.any { it.value.contains(UNVERIFIED) })
         assertEquals("2,4 bar", value(blocks, "Delantero izquierdo"))
         assertEquals("2,7 bar", value(blocks, "Trasero derecho"))
         assertEquals("90 %", value(blocks, "Nivel"))
         assertEquals("15 °C", value(blocks, "Temperatura exterior"))
         assertEquals("Apagado", value(blocks, "Temperatura fijada"))
-        assertEquals("código 2", value(blocks, "Asiento del conductor"))
+        assertEquals("Apagado", value(blocks, "Asiento del conductor"))
         assertEquals("Encendido", value(blocks, "Desempañado trasero"))
         assertEquals("Abierta", value(blocks, "Ventana delantera derecha"))
         assertEquals("Cerrado", value(blocks, "Capó"))
@@ -92,8 +106,160 @@ class StatusFormatTest {
         for (value in listOf("600", "90 %", "bar")) assertFalse(hev.contains(value))
     }
 
+    /** CA5 de #20: lo que el coche no envía, o no aplica a su motor, va al bloque final y no sale como «sin lectura». */
+    @Test
+    fun notSentFieldsGoToUnavailableBlock() {
+        val blocks = StatusFormat.blocks(status("carstatus_latest_no_ccs2.json"), EngineType.ICE)
+
+        assertEquals(8, blocks.size)
+        val last = blocks.last()
+        assertEquals(StatusFormat.UNAVAILABLE_TITLE, last.title)
+        val unavailable = last.rows.associate { it.label to it.value }
+        val expected = mapOf(
+            "Autonomía eléctrica" to StatusFormat.NOT_APPLICABLE,
+            "Autonomía de combustión" to StatusFormat.NOT_APPLICABLE,
+            "Consumo medio acumulado" to StatusFormat.NOT_SENT,
+            "Consumo medio del trayecto" to StatusFormat.NOT_SENT,
+            "Consumo medio desde el repostaje" to StatusFormat.NOT_SENT,
+            "Techo solar" to StatusFormat.NOT_SENT,
+            "Aviso de fallo" to StatusFormat.NOT_SENT,
+            "Temperatura exterior" to StatusFormat.NOT_SENT,
+            "Presión de cada rueda" to StatusFormat.NO_WHEEL_SENSOR,
+        )
+        assertEquals(expected, unavailable)
+        assertFalse(last.rows.any { it.warning })
+
+        val mainRows = blocks.dropLast(1).flatMap { it.rows }
+        for (label in expected.keys) {
+            assertFalse("$label sigue en su bloque", mainRows.any { it.label == label })
+        }
+        // Lo que sí llega sigue en su sitio, y los asientos con texto.
+        assertEquals("35 %", value(blocks, "Combustible"))
+        assertEquals("420 km", value(blocks, "Autonomía total"))
+        assertEquals("65 %", value(blocks, "Nivel"))
+        assertEquals("Apagado", value(blocks, "Asiento trasero derecho"))
+        assertEquals("Sin aviso", value(blocks, "Delantero izquierdo"))
+    }
+
+    /** CA6 de #20. */
+    @Test
+    fun rangesFollowEngineType() {
+        val s = map("""{"Drivetrain":{"FuelSystem":{"DTE":{"Total":500,"Unit":1,"EV":40,"ICE":460}}}}""")
+
+        val ev = StatusFormat.blocks(s, EngineType.EV)
+        assertEquals("500 km", mainValue(ev, "Autonomía eléctrica"))
+        assertNull(mainRow(ev, "Autonomía de combustión"))
+        assertEquals(StatusFormat.NOT_APPLICABLE, unavailableValue(ev, "Autonomía de combustión"))
+        assertNull(unavailableRow(ev, "Autonomía eléctrica"))
+
+        val phev = StatusFormat.blocks(s, EngineType.PHEV)
+        assertEquals("40 km", mainValue(phev, "Autonomía eléctrica"))
+        assertEquals("460 km", mainValue(phev, "Autonomía de combustión"))
+        assertNull(unavailableRow(phev, "Autonomía eléctrica"))
+        assertNull(unavailableRow(phev, "Autonomía de combustión"))
+
+        for (engine in listOf(EngineType.HEV, EngineType.ICE)) {
+            val blocks = StatusFormat.blocks(s, engine)
+            for (label in listOf("Autonomía eléctrica", "Autonomía de combustión")) {
+                assertNull("$engine $label", mainRow(blocks, label))
+                assertEquals("$engine $label", StatusFormat.NOT_APPLICABLE, unavailableValue(blocks, label))
+            }
+        }
+
+        // Motor desconocido sin DTE.EV ni DTE.ICE: «No lo envía este coche».
+        val unknown = StatusFormat.blocks(status("carstatus_latest_hev.json"))
+        assertEquals(StatusFormat.NOT_SENT, unavailableValue(unknown, "Autonomía eléctrica"))
+        assertEquals(StatusFormat.NOT_SENT, unavailableValue(unknown, "Autonomía de combustión"))
+    }
+
+    /** CA7 de #20: sin sensor por rueda, cada rueda solo muestra su aviso. */
+    @Test
+    fun indirectTpmsShowsWarningsOnly() {
+        val wheels = """"Row1":{"Left":{"Tire":{"PressureLow":1,"Pressure":30}},"Right":{"Tire":{"PressureLow":0,"Pressure":30}}},""" +
+            """"Row2":{"Left":{"Tire":{"PressureLow":0,"Pressure":30}},"Right":{"Tire":{"PressureLow":0,"Pressure":30}}}"""
+        val s = map("""{"Chassis":{"Axle":{$wheels,"Tire":{"PressureLow":1,"PressureUnit":3}}}}""")
+        val blocks = StatusFormat.blocks(s, EngineType.ICE)
+
+        val tires = blocks.single { it.title == "Neumáticos" }.rows
+        assertEquals(InfoRow("Delantero izquierdo", "Presión baja", warning = true), tires[0])
+        assertEquals(InfoRow("Delantero derecho", "Sin aviso"), tires[1])
+        assertEquals(InfoRow("Trasero izquierdo", "Sin aviso"), tires[2])
+        assertEquals(InfoRow("Trasero derecho", "Sin aviso"), tires[3])
+        assertEquals(InfoRow("Aviso de presión baja", "Aviso", warning = true), tires[4])
+        for (row in blocks.flatMap { it.rows }) {
+            for (unit in listOf("psi", "kPa", "bar")) assertFalse("${row.label}: unidad", row.value.contains(unit))
+        }
+        assertEquals(StatusFormat.NO_WHEEL_SENSOR, unavailableValue(blocks, "Presión de cada rueda"))
+
+        // Sin código de unidad ni presiones: «No lo envía este coche».
+        val none = StatusFormat.blocks(map("""{"Chassis":{"Axle":{"Row1":{"Left":{"Tire":{"PressureLow":0}}}}}}"""))
+        assertEquals(StatusFormat.NOT_SENT, unavailableValue(none, "Presión de cada rueda"))
+        assertEquals("Sin aviso", mainValue(none, "Delantero izquierdo"))
+        assertEquals(StatusFormat.NO_READING, mainValue(none, "Delantero derecho"))
+    }
+
+    /** CA8 de #20. */
+    @Test
+    fun seatsShowText() {
+        val first = StatusFormat.blocks(map(seats(driver = 0, passenger = 2, rearLeft = 1, rearRight = 6)))
+        assertEquals("Apagado", mainValue(first, "Asiento del conductor"))
+        assertEquals("Apagado", mainValue(first, "Asiento del acompañante"))
+        assertEquals("Encendido", mainValue(first, "Asiento trasero izquierdo"))
+        assertEquals("Calefacción baja", mainValue(first, "Asiento trasero derecho"))
+
+        val second = StatusFormat.blocks(map(seats(driver = 5, passenger = 42, rearLeft = 3, rearRight = 8)))
+        assertEquals("Ventilación alta", mainValue(second, "Asiento del conductor"))
+        assertEquals("código 42", mainValue(second, "Asiento del acompañante"))
+        assertEquals("Ventilación baja", mainValue(second, "Asiento trasero izquierdo"))
+        assertEquals("Calefacción alta", mainValue(second, "Asiento trasero derecho"))
+
+        // Asiento que no llega: a «No disponible».
+        val missing = StatusFormat.blocks(map("""{"Cabin":{"Seat":{"Row1":{"Driver":{"Climate":{"State":7}}}}}}"""))
+        assertEquals("Calefacción media", mainValue(missing, "Asiento del conductor"))
+        assertEquals(StatusFormat.NOT_SENT, unavailableValue(missing, "Asiento del acompañante"))
+        assertNull(mainRow(missing, "Asiento del acompañante"))
+    }
+
+    /** CA9 de #20. */
+    @Test
+    fun economyShowsUnit() {
+        val hev = StatusFormat.blocks(status("carstatus_latest_hev.json"), EngineType.HEV)
+        assertEquals("5,2 L/100 km", mainValue(hev, "Consumo medio acumulado"))
+        assertEquals("4,8 L/100 km", mainValue(hev, "Consumo medio del trayecto"))
+        assertEquals("5 L/100 km", mainValue(hev, "Consumo medio desde el repostaje"))
+
+        val unknownUnit = StatusFormat.blocks(
+            map("""{"Drivetrain":{"FuelSystem":{"AverageFuelEconomy":{"Accumulated":5.2,"Drive":"x","Unit":99}}}}"""),
+        )
+        assertEquals("5,2 (unidad desconocida)", mainValue(unknownUnit, "Consumo medio acumulado"))
+        assertEquals(StatusFormat.NO_READING, mainValue(unknownUnit, "Consumo medio del trayecto"))
+        assertEquals(StatusFormat.NOT_SENT, unavailableValue(unknownUnit, "Consumo medio desde el repostaje"))
+
+        val kmPerLitre = StatusFormat.blocks(
+            map("""{"Drivetrain":{"FuelSystem":{"AverageFuelEconomy":{"Accumulated":18.5,"Unit":0}}}}"""),
+        )
+        assertEquals("18,5 km/L", mainValue(kmPerLitre, "Consumo medio acumulado"))
+    }
+
     private fun value(blocks: List<InfoBlock>, label: String): String =
         blocks.flatMap { it.rows }.first { it.label == label }.value
+
+    private fun mainRow(blocks: List<InfoBlock>, label: String): InfoRow? =
+        blocks.filter { it.title != StatusFormat.UNAVAILABLE_TITLE }.flatMap { it.rows }.firstOrNull { it.label == label }
+
+    private fun mainValue(blocks: List<InfoBlock>, label: String): String? = mainRow(blocks, label)?.value
+
+    private fun unavailableRow(blocks: List<InfoBlock>, label: String): InfoRow? =
+        blocks.singleOrNull { it.title == StatusFormat.UNAVAILABLE_TITLE }?.rows?.firstOrNull { it.label == label }
+
+    private fun unavailableValue(blocks: List<InfoBlock>, label: String): String? = unavailableRow(blocks, label)?.value
+
+    private fun seats(driver: Int, passenger: Int, rearLeft: Int, rearRight: Int): String =
+        """{"Cabin":{"Seat":{""" +
+            """"Row1":{"Driver":{"Climate":{"State":$driver}},"Passenger":{"Climate":{"State":$passenger}}},""" +
+            """"Row2":{"Left":{"Climate":{"State":$rearLeft}},"Right":{"Climate":{"State":$rearRight}}}}}}"""
+
+    private fun map(vehicle: String): VehicleStatus = Ccs2StatusMapper.map(Json.parseToJsonElement(vehicle) as JsonObject)
 
     private fun status(name: String): VehicleStatus =
         (KiaResponseParser.parseCarStatus(Fixtures.read(name)) as ApiResult.Success).value
