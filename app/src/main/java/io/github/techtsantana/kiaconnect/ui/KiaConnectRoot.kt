@@ -22,6 +22,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.techtsantana.kiaconnect.R
+import io.github.techtsantana.kiaconnect.ui.home.HomeNavigationBar
 import io.github.techtsantana.kiaconnect.ui.home.VehicleDataViewModel
 import io.github.techtsantana.kiaconnect.ui.home.VehicleHomeScreen
 import io.github.techtsantana.kiaconnect.ui.login.LoginScreen
@@ -36,6 +37,7 @@ import io.github.techtsantana.kiaconnect.ui.vehicles.VehiclesViewModel
  * ViewModel de pantalla se crea en el dueño de la visita a su ruta (`Screen.owner`, S1), que se vacía al salir de ella.
  * La ventana sin capturas se decide en `AppViewModel` (por ruta y, en `Home`, por sección) y se aplica aquí, en un solo
  * efecto (S6). Cambiar de sección de `Home` no cambia de ruta: el `VehicleDataViewModel` de la visita se conserva (#9).
+ * El cambio de sección no se anima (S1 de #21): la marca se aplica en la misma composición que pinta la sección nueva.
  */
 @Composable
 fun KiaConnectRoot(gateway: AppGateway) {
@@ -59,7 +61,14 @@ fun KiaConnectRoot(gateway: AppGateway) {
         app.dismissNotice()
     }
 
-    Scaffold(modifier = Modifier.fillMaxSize(), snackbarHost = { SnackbarHost(snackbar) }) { padding ->
+    // La barra inferior solo en `Home` (#21): la snackbar queda encima y el Scaffold reparte los márgenes del sistema.
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = {
+            if (route is AppRoute.Home) HomeNavigationBar(HomeTab.of(screen.section)) { app.openSection(it.root) }
+        },
+    ) { padding ->
         val content = Modifier
             .padding(padding)
             .consumeWindowInsets(padding)

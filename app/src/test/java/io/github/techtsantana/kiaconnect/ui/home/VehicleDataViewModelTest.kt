@@ -85,6 +85,50 @@ class VehicleDataViewModelTest {
         assertEquals(listOf("budgetStatus", "budgetStatus"), gateway.calls.toList())
     }
 
+    /** CA3 de #21: abrir Inicio (también varias veces) solo relee el contador local; nada a Kia. */
+    @Test
+    fun overviewMakesNoReadRequests() {
+        programAll()
+        val vm = newVm()
+
+        repeat(3) { vm.onSectionOpened(HomeSection.OVERVIEW) }
+
+        assertEquals(0, gateway.count("cachedStatus"))
+        // Nunca tres nombres alfanuméricos seguidos: la regla kia-fingerprint-triplet de gitleaks los marcaría.
+        assertEquals(listOf("budgetStatus", "budgetStatus") + "budgetStatus", gateway.calls.toList())
+        assertEquals(Load.Idle, vm.status.value)
+    }
+
+    /**
+     * CA4 de #21 (S2): «Leer estado» pulsado dos veces mientras la primera lectura sigue en marcha hace UNA petición, y
+     * abrir «Estado» después no repite. La puerta retiene la respuesta: sin ella, el primer toque acabaría en Loaded y el
+     * segundo sería un «Actualizar» legítimo. «Actualizar» desde Loaded sí cuesta 1: es un gesto.
+     */
+    @Test
+    fun readStatusFromOverviewLoadsOnce() {
+        programAll()
+        val gate = CompletableDeferred<ReadResult<VehicleStatus>>()
+        gateway.statusGate = gate
+        val vm = newVm()
+        vm.onSectionOpened(HomeSection.OVERVIEW)
+        assertEquals(Load.Idle, vm.status.value)
+
+        vm.refreshStatus()
+        vm.refreshStatus()
+        assertEquals(Load.Loading, vm.status.value)
+        assertEquals(1, gateway.count("cachedStatus"))
+
+        gate.complete(ReadResult.Success(status))
+        assertTrue(vm.status.value is Load.Loaded)
+        vm.onSectionOpened(HomeSection.STATUS)
+        vm.onSectionOpened(HomeSection.OVERVIEW)
+        assertEquals(1, gateway.count("cachedStatus"))
+
+        gateway.statusGate = null
+        vm.refreshStatus()
+        assertEquals(2, gateway.count("cachedStatus"))
+    }
+
     /** CA11: abrir una sección dos veces hace una sola petición, también tras un error. */
     @Test
     fun sectionLoadsOncePerVisit() {

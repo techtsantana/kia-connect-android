@@ -39,6 +39,28 @@ enum class LoginReason { SIGN_IN, NEEDS_PASSWORD }
 enum class HomeSection { OVERVIEW, STATUS, LOCATION, TRIPS, STATS, RAW, SETTINGS }
 
 /**
+ * Pestañas de la barra inferior de `Home` (#21). Cada una abre su sección raíz con `openSection`: la barra no cambia de
+ * ruta ni decide `FLAG_SECURE`.
+ */
+enum class HomeTab(val root: HomeSection) {
+    HOME(HomeSection.OVERVIEW),
+    LOCATION(HomeSection.LOCATION),
+    TRIPS(HomeSection.TRIPS),
+    SETTINGS(HomeSection.SETTINGS),
+    ;
+
+    companion object {
+        /** OVERVIEW, STATUS → HOME; LOCATION → LOCATION; TRIPS, STATS → TRIPS; SETTINGS, RAW → SETTINGS. */
+        fun of(section: HomeSection): HomeTab = when (section) {
+            HomeSection.OVERVIEW, HomeSection.STATUS -> HOME
+            HomeSection.LOCATION -> LOCATION
+            HomeSection.TRIPS, HomeSection.STATS -> TRIPS
+            HomeSection.SETTINGS, HomeSection.RAW -> SETTINGS
+        }
+    }
+}
+
+/**
  * Lo que pinta KiaConnectRoot: la ruta, el dueño de los ViewModel de esa visita, si la ventana va sin capturas y, en
  * `Home`, la sección.
  */
@@ -169,12 +191,17 @@ class AppViewModel(private val gateway: AppGateway) : ViewModel() {
     }
 
     /**
-     * Atrás: desde una sección de `Home` vuelve a «Resumen»; desde «Actualizar perfil», a la ruta que toque; en el
-     * resto, false (sale la Activity).
+     * Atrás: en `Home`, a la sección padre (#21): desde «Datos en crudo», a «Ajustes»; desde cualquier otra sección, a
+     * Inicio. Desde «Actualizar perfil», a la ruta que toque; en el resto, false (sale la Activity).
      */
     fun back(): Boolean {
         val route = _screen.value.route
-        if (route is AppRoute.Home && _screen.value.section != HomeSection.OVERVIEW) {
+        val section = _screen.value.section
+        if (route is AppRoute.Home && section == HomeSection.RAW) {
+            openSection(HomeSection.SETTINGS)
+            return true
+        }
+        if (route is AppRoute.Home && section != HomeSection.OVERVIEW) {
             openSection(HomeSection.OVERVIEW)
             return true
         }

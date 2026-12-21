@@ -268,6 +268,66 @@ class AppViewModelTest {
         assertFalse(vm.back())
     }
 
+    /** CA9 de #21: la pestaña de cada sección. */
+    @Test
+    fun homeTabOfEverySection() {
+        val expected = mapOf(
+            HomeSection.OVERVIEW to HomeTab.HOME,
+            HomeSection.STATUS to HomeTab.HOME,
+            HomeSection.LOCATION to HomeTab.LOCATION,
+            HomeSection.TRIPS to HomeTab.TRIPS,
+            HomeSection.STATS to HomeTab.TRIPS,
+            HomeSection.SETTINGS to HomeTab.SETTINGS,
+            HomeSection.RAW to HomeTab.SETTINGS,
+        )
+        assertEquals(HomeSection.entries.toSet(), expected.keys)
+        for ((section, tab) in expected) assertEquals(section.name, tab, HomeTab.of(section))
+    }
+
+    /** CA9 de #21: la raíz de cada pestaña es una sección de esa pestaña, y no se repite. */
+    @Test
+    fun tabRootsAreTabSections() {
+        for (tab in HomeTab.entries) assertEquals(tab.name, tab, HomeTab.of(tab.root))
+        assertEquals(HomeTab.entries.size, HomeTab.entries.map { it.root }.toSet().size)
+        assertEquals(HomeSection.OVERVIEW, HomeTab.HOME.root)
+    }
+
+    /** CA9 de #21: Atrás desde «Datos en crudo» va a «Ajustes» (sin FLAG_SECURE y con el mismo dueño), y de ahí a Inicio. */
+    @Test
+    fun backFromRawGoesToSettings() {
+        gateway.sessionState = SessionState.SignedIn
+        gateway.selected = SelectedVehicleCodec.minimal(FakeAppGateway.vehicle())
+        val vm = AppViewModel(gateway)
+        val owner = vm.screen.value.owner
+        vm.openSection(HomeSection.RAW)
+        assertTrue(vm.screen.value.secureWindow)
+
+        assertTrue(vm.back())
+        assertEquals(HomeSection.SETTINGS, vm.screen.value.section)
+        assertFalse(vm.screen.value.secureWindow)
+        assertSame(owner, vm.screen.value.owner)
+
+        assertTrue(vm.back())
+        assertEquals(HomeSection.OVERVIEW, vm.screen.value.section)
+        assertFalse(vm.back())
+    }
+
+    /** CA9 de #21: Atrás desde «Estadísticas» (sub-sección de «Viajes») va a Inicio. */
+    @Test
+    fun backFromStatsGoesToOverview() {
+        gateway.sessionState = SessionState.SignedIn
+        gateway.selected = SelectedVehicleCodec.minimal(FakeAppGateway.vehicle())
+        val vm = AppViewModel(gateway)
+        val owner = vm.screen.value.owner
+        vm.openSection(HomeSection.STATS)
+        assertTrue(vm.screen.value.secureWindow)
+
+        assertTrue(vm.back())
+        assertEquals(HomeSection.OVERVIEW, vm.screen.value.section)
+        assertFalse(vm.screen.value.secureWindow)
+        assertSame(owner, vm.screen.value.owner)
+    }
+
     /** CA23 de #9 (M1 de #8): si no se puede olvidar la selección, se navega igual y se avisa. */
     @Test
     fun changeVehicleWarnsIfNotForgotten() {

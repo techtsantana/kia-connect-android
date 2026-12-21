@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.techtsantana.kiaconnect.R
 import io.github.techtsantana.kiaconnect.core.api.DrivingPeriod
+import io.github.techtsantana.kiaconnect.ui.HomeSection
 import io.github.techtsantana.kiaconnect.ui.ScreenColumn
 import io.github.techtsantana.kiaconnect.ui.ScreenTitle
 import io.github.techtsantana.kiaconnect.ui.StatusText
@@ -21,13 +22,13 @@ import java.time.ZoneId
 
 /**
  * «Estadísticas» (#9): «Últimos 30 días» (se pide al abrir) y «Desde siempre» (al tocarlo), cada periodo una vez por
- * visita. Sin capturas (QT9-1 = a).
+ * visita. Sin capturas (QT9-1 = a). Segmento de la pestaña «Viajes» (#21).
  */
 @Composable
 internal fun StatsScreen(
     data: VehicleDataViewModel,
     callbacks: DataCallbacks,
-    onBack: () -> Unit,
+    onOpenSection: (HomeSection) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val period by data.historyPeriod.collectAsStateWithLifecycle()
@@ -36,7 +37,7 @@ internal fun StatsScreen(
     val loading = history == Load.Loading
 
     ScreenColumn(modifier) {
-        BackToOverview(onBack)
+        TripsStatsSwitch(HomeSection.STATS, onOpenSection)
         ScreenTitle(stringResource(R.string.stats_title))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
@@ -61,7 +62,7 @@ internal fun StatsScreen(
             is Load.Loaded -> {
                 val blocks = TripsFormat.history(state.value)
                 if (blocks.isEmpty()) StatusText(stringResource(R.string.stats_none))
-                blocks.forEach { InfoBlockView(it) }
+                blocks.forEach { InfoBlockCard(it) }
                 Text(stringResource(R.string.home_fetched, clockTime(state.fetchedAtMillis, zone)))
                 OutlinedWideButton(R.string.home_refresh, onClick = data::refreshHistory)
             }

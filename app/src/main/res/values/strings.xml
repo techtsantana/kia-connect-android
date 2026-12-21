@@ -66,18 +66,27 @@
     <string name="engine_ev">Eléctrico</string>
     <string name="engine_unknown">Motor desconocido</string>
 
-    <!-- Resumen del coche (#9). Ninguna sección pide nada hasta que se abre. -->
+    <!-- Barra inferior (#21) -->
+    <string name="nav_home">Inicio</string>
+    <string name="nav_location">Ubicación</string>
+    <string name="nav_trips">Viajes</string>
+    <string name="nav_settings">Ajustes</string>
+
+    <!-- Inicio del coche (#9, #21). Ninguna sección pide nada hasta que se abre; Inicio, solo con «Leer estado». -->
+    <string name="home_not_read">Aún no se ha leído el estado en esta visita.</string>
+    <string name="home_read_status">Leer estado</string>
+    <string name="home_read_cost">Cuesta 1 petición; 3 si hay que renovar la sesión.</string>
+    <string name="home_all_data">Ver todos los datos</string>
+    <string name="card_open_detail">Ver el detalle del estado</string>
     <string name="home_change_vehicle">Cambiar de vehículo</string>
     <string name="home_update_profile">Actualizar perfil de firma</string>
     <string name="home_forget_password">Olvidar contraseña</string>
-    <string name="home_status">Estado</string>
-    <string name="home_location">Ubicación</string>
     <string name="home_trips">Viajes</string>
     <string name="home_stats">Estadísticas</string>
     <string name="home_raw">Datos en crudo</string>
-    <string name="home_settings">Ajustes</string>
     <string name="home_account">Cuenta</string>
-    <string name="home_back_overview">Volver al resumen</string>
+    <string name="home_back_overview">Volver al inicio</string>
+    <string name="home_back_settings">Volver a Ajustes</string>
     <string name="home_refresh">Actualizar</string>
     <string name="home_login">Iniciar sesión</string>
     <string name="home_budget_loading">Leyendo el contador de peticiones…</string>

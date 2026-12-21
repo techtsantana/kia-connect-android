@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Modo oscuro (#21): la ventana no destella en blanco antes de que Compose pinte KiaConnectTheme. -->
+    <style name="Theme.KiaConnect" parent="android:Theme.Material.NoActionBar" />
+</resources>
