@@ -112,6 +112,7 @@ private fun VehicleRow(item: VehicleItem, onSelect: () -> Unit) {
     OutlinedCard(
         colors = CardDefaults.outlinedCardColors(
             containerColor = MaterialTheme.colorScheme.surface.copy(alpha = LocalPalette.current.glassAlpha),
+            contentColor = MaterialTheme.colorScheme.onSurface,
         ),
         shape = RoundedCornerShape(20.dp),
         modifier = Modifier.fillMaxWidth(),

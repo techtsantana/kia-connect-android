@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.techtsantana.kiaconnect.R
 import io.github.techtsantana.kiaconnect.ui.HomeTab
+import io.github.techtsantana.kiaconnect.ui.theme.LocalPalette
 
 /**
  * Barra inferior de `Home` (#21): cuatro pestañas sobre `HomeSection`, sin rutas nuevas. Tocar la pestaña ya elegida
@@ -21,8 +22,11 @@ import io.github.techtsantana.kiaconnect.ui.HomeTab
  */
 @Composable
 internal fun HomeNavigationBar(selected: HomeTab, onSelect: (HomeTab) -> Unit) {
-    // Translúcida sobre el degradado (#27).
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = BAR_ALPHA)) {
+    // Translúcida sobre el degradado (#27), con su color de contenido explícito (#29).
+    NavigationBar(
+        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = LocalPalette.current.barAlpha),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
         for (tab in HomeTab.entries) {
             NavigationBarItem(
                 selected = tab == selected,
@@ -50,5 +54,3 @@ private fun tabLabel(tab: HomeTab): Int = when (tab) {
     HomeTab.TRIPS -> R.string.nav_trips
     HomeTab.SETTINGS -> R.string.nav_settings
 }
-
-private const val BAR_ALPHA = 0.92f

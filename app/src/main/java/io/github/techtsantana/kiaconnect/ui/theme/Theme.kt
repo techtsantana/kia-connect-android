@@ -2,6 +2,7 @@ package io.github.techtsantana.kiaconnect.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -76,7 +77,11 @@ fun KiaConnectTheme(content: @Composable () -> Unit) {
     val palette = if (dark) AppColors.Dark else AppColors.Light
     val scheme = if (dark) darkScheme(palette) else lightScheme(palette)
     CompositionLocalProvider(LocalPalette provides palette) {
-        MaterialTheme(colorScheme = scheme, typography = AppTypography, content = content)
+        MaterialTheme(colorScheme = scheme, typography = AppTypography) {
+            // #29: red de seguridad. Sobre un fondo que no está en el esquema (transparente o de cristal), el texto sin
+            // color propio heredaba el negro por defecto de Compose; ahora hereda `onSurface`.
+            CompositionLocalProvider(LocalContentColor provides Color(AppColors.contentColor(palette)), content = content)
+        }
     }
 }
 
@@ -84,6 +89,11 @@ fun KiaConnectTheme(content: @Composable () -> Unit) {
 @Composable
 @ReadOnlyComposable
 fun statusColor(level: StatusLevel): Color = Color(AppColors.statusColor(LocalPalette.current, level))
+
+/** El color del escalón [band] en la paleta en uso (#29). Siempre acompañado de su texto. */
+@Composable
+@ReadOnlyComposable
+fun bandColor(band: LevelBand): Color = Color(AppColors.bandColor(LocalPalette.current, band))
 
 /**
  * Tamaño de las cifras de los anillos (#27): 30 dp con la escala de letra del sistema hasta [AppLayout.HERO_FONT_CAP].
