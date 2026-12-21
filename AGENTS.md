@@ -413,7 +413,7 @@ medidos y procedimiento Q-T29: `docs/superpowers/plans/2026-12-21-29-mejoras-v3.
 `Closes #29`). Sin peticiones, dependencias, permisos, iconos ni ficheros en disco nuevos.
 
 - **Color de contenido**: una superficie con fondo transparente o translúcido **declara siempre su `contentColor`**; sin él, el texto
-  heredaba el negro por defecto de Compose (causa del fallo de Q-T27). Además `KiaConnectTheme` fija `LocalContentColor` en
+  heredaba el negro por defecto de Compose (causa del fallo de Q-T27, confirmada por el código; H29-4 pendiente de Q-T29). Además `KiaConnectTheme` fija `LocalContentColor` en
   `onSurface`. Los colores salen de la paleta (`AppColors`), nunca literales fuera de `ui/theme/`.
 - **Escalones** (`LevelBand` en `AppColors.kt`; umbrales y textos en `ui/home/LevelBands.kt`, puro; `bandColor`; `BandBadge` en
   `Cards.kt`): `CRITICAL` rojo, `LOW` naranja (`caution`), `MEDIUM` ámbar y `HIGH` verde, siempre con texto e icono. Límites
@@ -430,8 +430,8 @@ medidos y procedimiento Q-T29: `docs/superpowers/plans/2026-12-21-29-mejoras-v3.
 - **Reglas sobre fuentes nuevas** (`UiRulesTest`, mensajes con ruta y patrón):
   - `surfacesDeclareContentColor`: en `ui/`, `Scaffold(`, `Card(`, `OutlinedCard(`, `ElevatedCard(`, `Surface(` y `NavigationBar(` con
     `containerColor` llevan `contentColor`. **Huecos**: no ve `Surface(color = …)` (S4), unos `colors` definidos fuera de la
-    llamada, ni `AlertDialog`, `ModalBottomSheet`, `TopAppBar` o `BottomAppBar`; un `contentColor` en un comentario o en una lambda
-    pasada como argumento la da por buena. En la práctica lo cubre `LocalContentColor`.
+    llamada, ni `AlertDialog`, `ModalBottomSheet`, `TopAppBar` o `BottomAppBar`; tampoco un `Modifier.background(…)`; un `contentColor` en un comentario o en una lambda
+    pasada como argumento la da por buena. La lista no es exhaustiva. En la práctica lo cubre `LocalContentColor`.
   - `themeProvidesContentColor`: `Theme.kt` contiene `LocalContentColor provides` (también valdría en un comentario).
   - `noHardcodedColorsOutsideTheme`: fuera de `ui/theme/`, ni `Color(0x` ni `Color.Black`, `White`, `Gray`, `DarkGray` o `LightGray`.
     **Huecos**: otros nombres (`Color.Red`), `Color(255, …)` y `Color.hsl(`.
@@ -624,8 +624,8 @@ Decisión y consecuencias: [`docs/adr/0004-firma-del-apk-release.md`](docs/adr/0
   'refs/heads/main'`. Misma política de acciones fijadas por SHA; añade `actions/download-artifact` v8.0.2.
 - Job `build-unsigned`: sin secretos, `./gradlew assembleRelease`, artefacto intermedio `kia-connect-release-unsigned`
   (1 día) y su SHA-256 como salida. Desde #27, el paso «Huellas de Filament y librerías nativas» (los dos scripts de arriba,
-  sobre el APK sin firmar) va **antes de «Subir APK sin firmar (intermedio)»**: si falla, no hay artefacto que firmar. **No
-  verificado**: este paso solo corre en `main`; el mismo camino pasó en `APK Android`.
+  sobre el APK sin firmar) va **antes de «Subir APK sin firmar (intermedio)»**: si falla, no hay artefacto que firmar. Pasó en
+  `main` en el [run 50896831942](https://github.com/techtsantana/kia-connect-android/actions/runs/50896831942) (`a247a59`).
 - Job `sign`: **sin Gradle**; `environment: release` (rama `main` + revisor obligatorio: Tomás). Falla con «Faltan
   secretos de firma» si no existen `KIA_RELEASE_KEYSTORE_BASE64` y `KIA_RELEASE_STORE_PASSWORD` (secretos del
   environment, nunca valores aquí). Comprueba el SHA-256, `zipalign`, `apksigner sign`, comprobación con `apksigner`,
@@ -637,9 +637,9 @@ Decisión y consecuencias: [`docs/adr/0004-firma-del-apk-release.md`](docs/adr/0
   (`pending_deployments`). Solo Tomás, y solo de commits que reconozca.
 - La clave es de Tomás y su copia de seguridad también; perderla obliga a desinstalar la app. Creación del
   environment, keystore y secretos: plan de #5, apartado «Lo que hace Tomás».
-- **No verificado**: el job `sign` con la clave real (el workflow no se puede lanzar antes de estar en `main`); se
-  verifica tras el merge con el primer run aprobado y la huella coincidente. Antes del merge solo está probado el
-  mismo camino con keystore efímero en `APK Android`.
+- **Verificado en `main`** ([run 50896831942](https://github.com/techtsantana/kia-connect-android/actions/runs/50896831942), `a247a59`): el job `sign`
+  terminó en verde con el keystore del environment, con la firma, la alineación y el «no depurable» comprobados y la huella del
+  certificado del APK igual a la del keystore. Antes de un merge solo se prueba el mismo camino con keystore efímero en `APK Android`.
 
 ## Distribución del APK (reglas)
 

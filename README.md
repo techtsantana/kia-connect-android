@@ -29,8 +29,8 @@ esa aprobación nadie más obtiene este APK ([ADR-0004](docs/adr/0004-firma-del-
 
 Los pasos para crear la clave, el environment `release` y los secretos, y su copia de seguridad, están en el
 [plan de #5](docs/superpowers/plans/2026-12-17-5-apk-release-firmado.md), apartado «Lo que hace Tomás». **Perder la
-clave obliga a desinstalar la app.** Hasta el primer run con la clave real (verificación posterior al merge) este
-camino no está probado de extremo a extremo.
+clave obliga a desinstalar la app.** La compilación, la firma con esa clave y las comprobaciones del APK pasaron
+en `main` en el [run 50896831942](https://github.com/techtsantana/kia-connect-android/actions/runs/50896831942).
 
 El modelo del coche (`app/src/main/res/raw/car_v1.glb`) se regenera con `python tools/car-model/generate_car_glb.py --out <ruta>` (ver `tools/car-model/README.md`); la CI comprueba que el fichero del repo coincide byte a byte.
 

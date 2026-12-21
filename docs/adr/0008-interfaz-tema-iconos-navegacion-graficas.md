@@ -81,7 +81,8 @@ inferior, gráficas, `FLAG_SECURE` y S5) no cambia; el tema gana degradado, cris
 La decisión sigue en pie; se añaden una regla de color y los escalones. Plan y medidas:
 [`2026-12-21-29-mejoras-v3.md`](../superpowers/plans/2026-12-21-29-mejoras-v3.md).
 
-- **Texto negro en modo oscuro (visto en Q-T27), causa**: #27 dejó cuatro superficies transparentes o translúcidas (`Scaffold`,
+- **Texto negro en modo oscuro (visto en Q-T27), causa** (confirmada por el código; el comportamiento de `contentColorFor` en el
+  BOM 2026.12.00, H29-4, pendiente de Q-T29): #27 dejó cuatro superficies transparentes o translúcidas (`Scaffold`,
   `GlassCard`, `NavigationBar` y la fila de vehículo) sin `contentColor`. Ese fondo no está en el esquema, `contentColorFor` no
   encuentra pareja y el texto hereda `LocalContentColor`, negro por defecto y que nadie fijaba. Los tests de contraste medían la
   paleta, no el color que de verdad llegaba al texto.
