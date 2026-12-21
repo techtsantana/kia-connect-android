@@ -63,10 +63,16 @@ data class DashboardCard(
     override fun toString(): String = "DashboardCard(kind=$kind, level=$level)"
 }
 
-/** Aviso de combustible bajo de Inicio (#29). `toString` sin el texto (S6). */
-data class FuelAlert(val level: StatusLevel, val text: String) {
+/**
+ * Aviso de combustible bajo de Inicio (#29): [title] «Combustible bajo», o «Autonomía baja» si solo falla la autonomía;
+ * [text] las cifras, sin repetir el título. `toString` sin título ni texto (S6).
+ */
+data class FuelAlert(val level: StatusLevel, val title: String, val text: String) {
     override fun toString(): String = "FuelAlert(level=$level)"
 }
+
+/** Qué insignia va bajo un anillo (#29, segunda ronda). */
+enum class GaugeBadge { NONE, LEVEL, BAND }
 
 /** Antigüedad del dato del coche (#29): «hace 12 min» y la fecha y hora, o null. `toString` sin valores (S6). */
 data class Freshness(val age: String, val at: String?) {
@@ -156,26 +162,42 @@ object DashboardFormat {
 
     /**
      * Aviso de combustible bajo de Inicio (#29): solo con el aviso del coche o con el depósito o la autonomía en CRITICAL.
-     * PROBLEM con algún CRITICAL; si no, WARNING. Solo lee `fuel` y `range`; las partes sin lectura se omiten.
+     * PROBLEM con algún CRITICAL; si no, WARNING. Título «Autonomía baja» si lo único que falla es la autonomía (sin aviso
+     * del coche y con el depósito fuera de CRITICAL); si no, «Combustible bajo». El texto no repite el título: «Depósito:
+     * 12 % · autonomía: 45 km», más « (aviso del coche)». Solo lee `fuel` y `range`; las partes sin lectura se omiten.
      */
     fun fuelAlert(status: VehicleStatus?): FuelAlert? {
         if (status == null) return null
         val percent = status.fuel.levelPercent
         val total = status.range.total
         val carWarning = status.fuel.lowWarning == true
-        val critical = LevelBands.fuel(percent) == LevelBand.CRITICAL ||
-            LevelBands.range(total, status.range.unit) == LevelBand.CRITICAL
-        if (!carWarning && !critical) return null
+        val fuelCritical = LevelBands.fuel(percent) == LevelBand.CRITICAL
+        val rangeCritical = LevelBands.range(total, status.range.unit) == LevelBand.CRITICAL
+        if (!carWarning && !fuelCritical && !rangeCritical) return null
+        val title = if (rangeCritical && !fuelCritical && !carWarning) RANGE_ALERT else FUEL_ALERT
         val parts = listOfNotNull(
-            percent?.let { StatusFormat.percent(it) },
-            total?.let { "autonomía ${StatusFormat.distance(it, status.range.unit)}" },
+            percent?.let { "depósito: ${StatusFormat.percent(it)}" },
+            total?.let { "autonomía: ${StatusFormat.distance(it, status.range.unit)}" },
         )
-        val text = buildString {
-            append(FUEL_ALERT)
-            if (parts.isNotEmpty()) append(": ").append(parts.joinToString(" · "))
-            if (carWarning) append(" (aviso del coche)")
-        }
-        return FuelAlert(if (critical) StatusLevel.PROBLEM else StatusLevel.WARNING, text)
+        val text = when {
+            parts.isEmpty() -> "Aviso del coche"
+            carWarning -> parts.joinToString(" · ") + " (aviso del coche)"
+            else -> parts.joinToString(" · ")
+        }.replaceFirstChar { it.titlecase(Locale.ROOT) }
+        val level = if (fuelCritical || rangeCritical) StatusLevel.PROBLEM else StatusLevel.WARNING
+        return FuelAlert(level, title, text)
+    }
+
+    /**
+     * La insignia bajo un anillo (#29, segunda ronda): con PROBLEM, siempre el nivel; con escalón (y su texto), el escalón,
+     * también en WARNING (el arco va en el color del escalón y la tarjeta del aviso ya dice que hay aviso); sin escalón, el
+     * nivel si es WARNING; si no, ninguna.
+     */
+    fun gaugeBadge(gauge: Gauge): GaugeBadge = when {
+        gauge.level == StatusLevel.PROBLEM -> GaugeBadge.LEVEL
+        gauge.band != null && gauge.bandText != null -> GaugeBadge.BAND
+        gauge.level == StatusLevel.WARNING -> GaugeBadge.LEVEL
+        else -> GaugeBadge.NONE
     }
 
     /** «hace 12 min» y «21/12/2026 10:32» (#29); sin hora, [StatusFormat.UNKNOWN_TIME] y null. */
@@ -359,4 +381,5 @@ object DashboardFormat {
     private const val NO_READING = StatusFormat.NO_READING
     private const val NO_WARNINGS = "Sin avisos"
     private const val FUEL_ALERT = "Combustible bajo"
+    private const val RANGE_ALERT = "Autonomía baja"
 }

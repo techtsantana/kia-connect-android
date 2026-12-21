@@ -157,26 +157,72 @@ class DashboardFormatTest {
 
         val car = DashboardFormat.fuelAlert(s.copy(fuel = s.fuel.copy(levelPercent = 60, lowWarning = true)))!!
         assertEquals(StatusLevel.WARNING, car.level)
-        assertEquals("Combustible bajo: 60 % · autonomía 540 km (aviso del coche)", car.text)
+        assertEquals(FUEL_TITLE, car.title)
+        assertEquals("Depósito: 60 % · autonomía: 540 km (aviso del coche)", car.text)
 
         val byPercent = DashboardFormat.fuelAlert(s.copy(fuel = s.fuel.copy(levelPercent = 12), range = s.range.copy(total = 300.0)))!!
         assertEquals(StatusLevel.PROBLEM, byPercent.level)
-        assertEquals("Combustible bajo: 12 % · autonomía 300 km", byPercent.text)
-
-        val byRange = DashboardFormat.fuelAlert(s.copy(range = s.range.copy(total = 40.0)))!!
-        assertEquals(StatusLevel.PROBLEM, byRange.level)
-        assertEquals("Combustible bajo: 62 % · autonomía 40 km", byRange.text)
+        assertEquals(FUEL_TITLE, byPercent.title)
+        assertEquals("Depósito: 12 % · autonomía: 300 km", byPercent.text)
 
         val bothCritical = DashboardFormat.fuelAlert(
             s.copy(fuel = s.fuel.copy(levelPercent = 8, lowWarning = true), range = s.range.copy(total = 30.0)),
         )!!
         assertEquals(StatusLevel.PROBLEM, bothCritical.level)
-        assertEquals("Combustible bajo: 8 % · autonomía 30 km (aviso del coche)", bothCritical.text)
+        assertEquals(FUEL_TITLE, bothCritical.title)
+        assertEquals("Depósito: 8 % · autonomía: 30 km (aviso del coche)", bothCritical.text)
 
         val blind = s.copy(fuel = s.fuel.copy(levelPercent = null, lowWarning = true), range = s.range.copy(total = null))
-        assertEquals(FuelAlert(StatusLevel.WARNING, "Combustible bajo (aviso del coche)"), DashboardFormat.fuelAlert(blind))
-        val onlyRange = s.copy(fuel = s.fuel.copy(levelPercent = null), range = s.range.copy(total = 20.0))
-        assertEquals("Combustible bajo: autonomía 20 km", DashboardFormat.fuelAlert(onlyRange)!!.text)
+        assertEquals(FuelAlert(StatusLevel.WARNING, FUEL_TITLE, "Aviso del coche"), DashboardFormat.fuelAlert(blind))
+
+        // Ningún texto repite el título.
+        for (alert in listOf(car, byPercent, bothCritical)) assertFalse(alert.text.contains(alert.title))
+    }
+
+    /** Segunda ronda de #29 (menor 3 del reviewer): si solo falla la autonomía, el aviso se titula «Autonomía baja». */
+    @Test
+    fun fuelAlertRangeOnlyTitle() {
+        val s = ice.copy(fuel = ice.fuel.copy(levelPercent = 62, lowWarning = false), range = ice.range.copy(total = 40.0))
+        val byRange = DashboardFormat.fuelAlert(s)!!
+        assertEquals(StatusLevel.PROBLEM, byRange.level)
+        assertEquals(RANGE_TITLE, byRange.title)
+        assertEquals("Depósito: 62 % · autonomía: 40 km", byRange.text)
+        assertFalse(byRange.text.contains(RANGE_TITLE))
+
+        val noPercent = DashboardFormat.fuelAlert(s.copy(fuel = s.fuel.copy(levelPercent = null), range = s.range.copy(total = 20.0)))!!
+        assertEquals(RANGE_TITLE, noPercent.title)
+        assertEquals("Autonomía: 20 km", noPercent.text)
+
+        // Con el aviso del coche o con el depósito también en CRITICAL, el título vuelve a «Combustible bajo».
+        assertEquals(FUEL_TITLE, DashboardFormat.fuelAlert(s.copy(fuel = s.fuel.copy(lowWarning = true)))!!.title)
+        assertEquals(FUEL_TITLE, DashboardFormat.fuelAlert(s.copy(fuel = s.fuel.copy(levelPercent = 10)))!!.title)
+    }
+
+    /** Segunda ronda de #29 (importante 1 del reviewer): con aviso y escalón, la insignia es la del escalón. */
+    @Test
+    fun gaugeBadgeChoice() {
+        val base = ice.copy(range = ice.range.copy(total = 540.0))
+        val warnCritical = DashboardFormat.gauges(base.copy(fuel = base.fuel.copy(levelPercent = 12, lowWarning = true)))[0]
+        assertEquals(StatusLevel.WARNING, warnCritical.level)
+        assertEquals(LevelBand.CRITICAL, warnCritical.band)
+        assertEquals(GaugeBadge.BAND, DashboardFormat.gaugeBadge(warnCritical))
+        assertEquals("Reserva", warnCritical.bandText)
+
+        val warnLow = DashboardFormat.gauges(base.copy(fuel = base.fuel.copy(levelPercent = 20, lowWarning = true)))[0]
+        assertEquals(StatusLevel.WARNING, warnLow.level)
+        assertEquals(LevelBand.LOW, warnLow.band)
+        assertEquals(GaugeBadge.BAND, DashboardFormat.gaugeBadge(warnLow))
+        assertEquals("Depósito bajo", warnLow.bandText)
+
+        // Problema: siempre el nivel (la 12 V con aviso del coche no tiene escalón).
+        assertEquals(GaugeBadge.LEVEL, DashboardFormat.gaugeBadge(DashboardFormat.gauges(ice)[1]))
+        val forcedProblem = warnLow.copy(level = StatusLevel.PROBLEM)
+        assertEquals(GaugeBadge.LEVEL, DashboardFormat.gaugeBadge(forcedProblem))
+        // Aviso sin escalón: el nivel. OK con escalón: el escalón. Sin nada: ninguna.
+        assertEquals(GaugeBadge.LEVEL, DashboardFormat.gaugeBadge(warnLow.copy(band = null, bandText = null)))
+        val ok = DashboardFormat.gauges(base.copy(fuel = base.fuel.copy(levelPercent = 62, lowWarning = false)))[0]
+        assertEquals(GaugeBadge.BAND, DashboardFormat.gaugeBadge(ok))
+        assertEquals(GaugeBadge.NONE, DashboardFormat.gaugeBadge(DashboardFormat.gauges(null)[0]))
     }
 
     @Test
@@ -484,6 +530,9 @@ class DashboardFormatTest {
         (KiaResponseParser.parseCarStatus(Fixtures.read(name)) as ApiResult.Success).value
 
     private companion object {
+        const val FUEL_TITLE = "Combustible bajo"
+        const val RANGE_TITLE = "Autonomía baja"
+
         val CARD_ORDER = listOf(BlockKind.LOCKS, BlockKind.LIGHTS) + listOf(BlockKind.TIRES, BlockKind.BATTERY_12V) +
             listOf(BlockKind.CLIMATE, BlockKind.WARNINGS)
     }

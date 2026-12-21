@@ -125,7 +125,7 @@ internal fun DashboardScreen(
                         tint = statusColor(alert.level),
                         modifier = Modifier.size(24.dp),
                     )
-                    BlockTitle(stringResource(R.string.fuel_alert_title))
+                    BlockTitle(alert.title)
                 }
                 LevelBadge(alert.level)
                 Text(alert.text, style = MaterialTheme.typography.bodyMedium)

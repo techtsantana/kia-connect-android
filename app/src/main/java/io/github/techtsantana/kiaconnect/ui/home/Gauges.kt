@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,8 +39,10 @@ import io.github.techtsantana.kiaconnect.ui.theme.statusColor
 
 /**
  * Un anillo de Inicio (#27): arco de 270° con el porcentaje de [gauge] y la etiqueta en el centro (la autonomía es una
- * cifra propia desde #29). Sin lectura, la pista va discontinua; con aviso o problema, debajo sale el nivel con su
- * icono; si no, el escalón (#29) con su icono y su texto, en el color del arco (el color nunca es la única señal). Con [animate], el arco se llena y la cifra cuenta una vez, en 700 ms; si no, se pinta directamente el valor
+ * cifra propia desde #29). Sin lectura, la pista va discontinua. Debajo, una insignia ([DashboardFormat.gaugeBadge]):
+ * con problema, el nivel; con escalón (#29), el escalón con su icono y su texto en el color del arco, también con aviso
+ * (la tarjeta del aviso de combustible ya lo dice); con aviso y sin escalón, el nivel. El color nunca es la única señal.
+ * La columna mide lo que el diámetro: la insignia parte línea. Con [animate], el arco se llena y la cifra cuenta una vez, en 700 ms; si no, se pinta directamente el valor
  * final. TalkBack lee siempre el valor final ([DashboardFormat.gaugeDescription]). Solo lo llama `DashboardScreen.kt`.
  */
 @Composable
@@ -66,7 +69,9 @@ internal fun GaugeRing(gauge: Gauge, diameter: Dp, animate: Boolean, modifier: M
     val description = DashboardFormat.gaugeDescription(gauge)
 
     Column(
-        modifier = modifier.clearAndSetSemantics { contentDescription = description },
+        // Ancho fijado al diámetro (#29, segunda ronda): una insignia larga parte línea y no ensancha la columna, así los
+        // dos anillos quedan redondos e iguales.
+        modifier = modifier.width(diameter).clearAndSetSemantics { contentDescription = description },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -143,10 +148,10 @@ internal fun GaugeRing(gauge: Gauge, diameter: Dp, animate: Boolean, modifier: M
             }
         }
         val bandText = gauge.bandText
-        if (level == StatusLevel.WARNING || level == StatusLevel.PROBLEM) {
-            LevelBadge(level)
-        } else if (band != null && bandText != null) {
-            BandBadge(band, bandText)
+        when (DashboardFormat.gaugeBadge(gauge)) {
+            GaugeBadge.LEVEL -> LevelBadge(level)
+            GaugeBadge.BAND -> if (band != null && bandText != null) BandBadge(band, bandText)
+            GaugeBadge.NONE -> Unit
         }
     }
 }

@@ -93,7 +93,6 @@
     <string name="home_fetched">Leído por la app: %1$s</string>
     <string name="home_freshness_label">Dato del coche</string>
     <string name="home_freshness_at">Del %1$s</string>
-    <string name="fuel_alert_title">Combustible bajo</string>
 
     <!-- Estado -->
     <string name="status_title">Estado del coche</string>
