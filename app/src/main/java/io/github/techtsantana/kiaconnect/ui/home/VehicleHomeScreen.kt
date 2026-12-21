@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -17,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -28,6 +31,9 @@ import io.github.techtsantana.kiaconnect.ui.BusyIndicator
 import io.github.techtsantana.kiaconnect.ui.HomeSection
 import io.github.techtsantana.kiaconnect.ui.LogoutConfirmDialog
 import io.github.techtsantana.kiaconnect.ui.StatusText
+import io.github.techtsantana.kiaconnect.ui.theme.GlassCard
+import io.github.techtsantana.kiaconnect.ui.theme.StatusLevel
+import io.github.techtsantana.kiaconnect.ui.theme.statusColor
 import java.time.ZoneId
 
 /** Lo que una pantalla de datos ofrece tras un error de cuenta (las acciones de `DataAction`). */
@@ -119,6 +125,12 @@ internal fun BlockTitle(text: String) {
     Text(text = text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
 }
 
+/** Texto secundario (#29): ayudas, avisos y «Leído por la app», en pequeño y en `onSurfaceVariant`. */
+@Composable
+internal fun SecondaryText(text: String) {
+    Text(text = text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
 @Composable
 internal fun LoadingRow(text: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -127,17 +139,30 @@ internal fun LoadingRow(text: String) {
     }
 }
 
-/** El error de una lectura y la acción que ofrece; «Cerrar sesión» pide confirmación. */
+/**
+ * El error de una lectura y la acción que ofrece, en una tarjeta con la franja y el icono de problema (#29); el texto
+ * lo dice también. «Cerrar sesión» pide confirmación.
+ */
 @Composable
 internal fun LoadFailure(failed: Load.Failed, onRetry: () -> Unit, callbacks: DataCallbacks) {
     var confirmLogout by remember { mutableStateOf(false) }
-    StatusText(failed.message, isError = true)
-    when (failed.action) {
-        DataAction.RETRY -> WideButton(R.string.retry, onClick = onRetry)
-        DataAction.LOGIN -> WideButton(R.string.home_login, onClick = callbacks.onLogin)
-        DataAction.IMPORT_PROFILE -> WideButton(R.string.login_import_profile, onClick = callbacks.onImportProfile)
-        DataAction.LOGOUT -> WideButton(R.string.logout) { confirmLogout = true }
-        DataAction.NONE -> Unit
+    GlassCard(modifier = Modifier.fillMaxWidth(), accent = statusColor(StatusLevel.PROBLEM)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(
+                painter = painterResource(R.drawable.ic_level_problem),
+                contentDescription = null,
+                tint = statusColor(StatusLevel.PROBLEM),
+                modifier = Modifier.size(24.dp),
+            )
+            StatusText(failed.message, isError = true)
+        }
+        when (failed.action) {
+            DataAction.RETRY -> WideButton(R.string.retry, onClick = onRetry)
+            DataAction.LOGIN -> WideButton(R.string.home_login, onClick = callbacks.onLogin)
+            DataAction.IMPORT_PROFILE -> WideButton(R.string.login_import_profile, onClick = callbacks.onImportProfile)
+            DataAction.LOGOUT -> WideButton(R.string.logout) { confirmLogout = true }
+            DataAction.NONE -> Unit
+        }
     }
     if (confirmLogout) {
         LogoutConfirmDialog(

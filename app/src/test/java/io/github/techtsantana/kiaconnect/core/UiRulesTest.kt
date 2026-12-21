@@ -62,7 +62,8 @@ class UiRulesTest {
         val ui = File(javaRoot(), UI)
         val named = setOf("RouteScopes.kt", "BoundedTextReader.kt") + setOf("StatusFormat.kt", "TripsFormat.kt") +
             setOf("BudgetFormat.kt", "ForcePreview.kt") + "GeoUri.kt" + setOf("AppColors.kt", "DashboardFormat.kt") +
-            setOf("CarDiagram.kt", "ChartFormat.kt") + "AppLayout.kt" + setOf("CarSceneModel.kt", "CarSceneSupport.kt")
+            setOf("CarDiagram.kt", "ChartFormat.kt") + "AppLayout.kt" + setOf("CarSceneModel.kt", "CarSceneSupport.kt") +
+            "LevelBands.kt"
         val pure = sources(ui).filter { it.name.endsWith("ViewModel.kt") || it.name in named }
         assertTrue("Faltan ViewModels o formateadores en ui/", pure.size >= 11)
         assertTrue("Faltan formateadores en ui/", pure.map { it.name }.containsAll(named))
@@ -201,7 +202,7 @@ class UiRulesTest {
         val home = File(javaRoot(), "$UI/home")
         val files = listOf("DashboardScreen.kt", "Cards.kt") + listOf("CarDiagramView.kt", "DashboardFormat.kt") +
             listOf("CarDiagram.kt", "HomeNavigationBar.kt") + "Gauges.kt" + listOf("CarView.kt", "CarScene.kt") +
-            listOf("CarSceneModel.kt", "CarSceneSupport.kt")
+            listOf("CarSceneModel.kt", "CarSceneSupport.kt") + "LevelBands.kt"
         // Nunca tres nombres alfanuméricos seguidos: la regla kia-fingerprint-triplet de gitleaks los marcaría.
         val forbidden = listOf(".location", ".monthTrips") + listOf(".dayTrips", ".history") +
             listOf(".rawEntries", "openInMaps(") + listOf(".raw", "ParkLocation") + listOf("MonthTrips", "DayTrips") +
@@ -466,6 +467,58 @@ class UiRulesTest {
             for (pattern in listOf("ui-text-google-fonts", "GoogleFont")) assertTrue("$path: $pattern", !text.contains(pattern))
         }
         assertEquals(emptyList<String>(), filesContaining(File(javaRoot(), UI), "GoogleFont"))
+    }
+
+    /**
+     * CA1 de #29 (causa raíz del texto negro de Q-T27): una superficie con `containerColor` propio declara también su
+     * `contentColor`. Con un fondo que no está en el esquema (transparente o translúcido), `contentColorFor` no encuentra
+     * pareja y el texto hereda el `LocalContentColor` de fuera. El nombre va con límite por la izquierda: `GlassCard(` no
+     * cuenta como `Card(`. Hueco conocido: un `Surface(color = …)` sin `containerColor` no se mira (lo cubre la red de
+     * [themeProvidesContentColor]).
+     */
+    @Test
+    fun surfacesDeclareContentColor() {
+        val ui = File(javaRoot(), UI)
+        // Nunca tres nombres alfanuméricos seguidos: la regla kia-fingerprint-triplet de gitleaks los marcaría.
+        val names = listOf("Scaffold", "Card") + listOf("OutlinedCard", "ElevatedCard") + listOf("Surface", "NavigationBar")
+        var withContainer = 0
+        val hits = sources(ui).flatMap { file ->
+            val text = file.readText(Charsets.UTF_8)
+            val path = file.relativeTo(ui).invariantSeparatorsPath
+            names.flatMap { name ->
+                Regex("""(?<![A-Za-z0-9_])$name\(""").findAll(text)
+                    .map { callsOf(text.substring(it.range.first), "$name(").first() }
+                    .filter { "containerColor" in it }
+                    .onEach { withContainer++ }
+                    .filter { "contentColor" !in it }
+                    .map { "$path: $name(" }
+                    .toList()
+            }
+        }
+        assertEquals(emptyList<String>(), hits)
+        // Que la regla no pase en vacío: hoy hay cuatro superficies con fondo propio (Scaffold, la tarjeta de cristal, la
+        // barra inferior y la fila de vehículo).
+        assertTrue("surfacesDeclareContentColor no encuentra superficies", withContainer >= 4)
+    }
+
+    /** CA2 de #29: el tema fija el color de contenido por defecto; ningún texto hereda el negro de Compose. */
+    @Test
+    fun themeProvidesContentColor() {
+        val theme = read(File(javaRoot(), UI), "theme/Theme.kt")
+        assertTrue("theme/Theme.kt sin LocalContentColor provides", theme.contains("LocalContentColor provides"))
+    }
+
+    /** CA11 de #29: ningún color literal en `ui/` fuera de `ui/theme/`; los colores salen de la paleta. */
+    @Test
+    fun noHardcodedColorsOutsideTheme() {
+        val ui = File(javaRoot(), UI)
+        val forbidden = listOf("Color(0x", "Color.Black") + listOf("Color.White", "Color.Gray") +
+            listOf("Color.DarkGray", "Color.LightGray")
+        val hits = sources(ui).filterNot { it.relativeTo(ui).invariantSeparatorsPath.startsWith("theme/") }.flatMap { file ->
+            val text = file.readText(Charsets.UTF_8)
+            forbidden.filter { it in text }.map { "${file.relativeTo(ui).invariantSeparatorsPath}: $it" }
+        }
+        assertEquals(emptyList<String>(), hits)
     }
 
     private fun count(text: String, needle: String): Int = text.split(needle).size - 1

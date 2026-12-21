@@ -76,3 +76,35 @@ La decisión sigue en pie salvo el coche de Inicio: **la silueta cenital 2D en `
 a vista alternativa**, que se usa cuando no hay GLES 3.0, el móvil es de poca RAM, falla el motor o la marca de arranque indica
 que el arranque anterior no terminó. La vista principal es el coche en 3D con Filament. El resto (tema fijo, iconos, barra
 inferior, gráficas, `FLAG_SECURE` y S5) no cambia; el tema gana degradado, cristal y tipografía propia.
+
+## Enmienda (#29, 2026-12-21)
+La decisión sigue en pie; se añaden una regla de color y los escalones. Plan y medidas:
+[`2026-12-21-29-mejoras-v3.md`](../superpowers/plans/2026-12-21-29-mejoras-v3.md).
+
+- **Texto negro en modo oscuro (visto en Q-T27), causa** (confirmada por el código; el comportamiento de `contentColorFor` en el
+  BOM 2026.12.00, H29-4, pendiente de Q-T29): #27 dejó cuatro superficies transparentes o translúcidas (`Scaffold`,
+  `GlassCard`, `NavigationBar` y la fila de vehículo) sin `contentColor`. Ese fondo no está en el esquema, `contentColorFor` no
+  encuentra pareja y el texto hereda `LocalContentColor`, negro por defecto y que nadie fijaba. Los tests de contraste medían la
+  paleta, no el color que de verdad llegaba al texto.
+- **Arreglo en tres capas**: `KiaConnectTheme` fija `LocalContentColor` en `onSurface`; las cuatro superficies declaran su
+  `contentColor`; y `UiRulesTest.surfacesDeclareContentColor` y `themeProvidesContentColor` lo vigilan. El fondo oscuro no cambia.
+- **Escalones** (`LevelBand`, `ui/home/LevelBands.kt`): rojo, naranja (`caution`, nuevo), ámbar y verde, siempre con texto e icono.
+  Descartado interpolar el color: un tono continuo no tiene texto que lo acompañe ni un contraste fácil de garantizar.
+
+| Dato | `CRITICAL` | `LOW` | `MEDIUM` | `HIGH` |
+|---|---|---|---|---|
+| Combustible | < 15 % | < 25 % | < 50 % | ≥ 50 % |
+| Autonomía | < 50 km | < 100 km | < 200 km | ≥ 200 km |
+| 12 V (orientativo) | < 50 % | < 70 % | < 80 % | ≥ 80 % |
+
+- Los umbrales son hipótesis razonadas, no datos del coche. El anillo de combustible lleva el peor entre depósito y autonomía, y con
+  el aviso del coche, `LOW` como mínimo. Bajo el anillo va la insignia del escalón, también con el aviso del coche (que tiene su
+  propia tarjeta); con «Problema», la del nivel (`DashboardFormat.gaugeBadge`): el texto dice siempre lo mismo que el color. Presiones y consumo no llevan escalón: falta una referencia del coche.
+- **12 V, sin tocar QT21-3**: `StatusLevel` solo es «Problema» con los avisos del coche; con cualquiera de ellos el escalón
+  desaparece. `BATTERY_LOW_BELOW` es `Battery12VPolicy.MIN_PERCENT` ([ADR-0005](0005-presupuesto-de-peticiones.md)), y
+  `LevelBandsTest.batteryLowFollowsForcePolicy` los ata: por debajo del mínimo para forzar nunca sale `MEDIUM` ni `HIGH`. El
+  escalón es solo presentación y **no debe usarse para habilitar ni ocultar «Forzar lectura»**: con 70 % o más también se deniega si
+  el dato tiene más de 24 h, y eso lo decide `VehicleReader`.
+- **Inicio**: la autonomía sale del anillo de combustible y es una cifra propia junto al odómetro. No hay datos nuevos en las
+  capturas de Inicio (S5) ni peticiones nuevas.
+- **No verificado en dispositivo** (Q-T29): que el texto se lea en modo oscuro y que los escalones se distingan en los dos temas.

@@ -1,10 +1,13 @@
 package io.github.techtsantana.kiaconnect.ui.home
 
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,13 +31,15 @@ import io.github.techtsantana.kiaconnect.ui.LogoutConfirmDialog
 import io.github.techtsantana.kiaconnect.ui.ScreenColumn
 import io.github.techtsantana.kiaconnect.ui.ScreenTitle
 import io.github.techtsantana.kiaconnect.ui.StatusText
+import io.github.techtsantana.kiaconnect.ui.theme.GlassCard
+import io.github.techtsantana.kiaconnect.ui.theme.bandColor
 import kotlin.math.roundToInt
 
 /**
  * «Ajustes» (#9): peticiones usadas hoy, bloqueo, lecturas forzadas y el tope diario (de 50 a 150 en saltos de 10),
  * que se guarda al soltar el control. Desde #21 es la raíz de su pestaña y lleva también la cuenta (cambiar de vehículo,
- * perfil, contraseña y cerrar sesión, con confirmación) y «Datos en crudo». Lectura local, sin peticiones a Kia. Admite
- * capturas.
+ * perfil, contraseña y cerrar sesión, con confirmación) y «Datos en crudo». Desde #29, en tres tarjetas (peticiones con
+ * su barra por escalón, vista del coche si hace falta y cuenta). Lectura local, sin peticiones a Kia. Admite capturas.
  */
 @Composable
 internal fun SettingsScreen(
@@ -56,28 +61,40 @@ internal fun SettingsScreen(
 
     ScreenColumn(modifier) {
         ScreenTitle(stringResource(R.string.settings_title))
-        BudgetLine(data)
-        val status = budget
-        if (status != null) {
-            Text(stringResource(R.string.settings_used, status.used, status.dailyLimit))
+
+        // 1. Peticiones de hoy (#29): la barra va en el color de su escalón y la línea de arriba lo dice con texto.
+        GlassCard(modifier = Modifier.fillMaxWidth()) {
+            BlockTitle(stringResource(R.string.settings_requests_title))
+            BudgetLine(data)
+            val status = budget
+            if (status != null) {
+                val now = System.currentTimeMillis()
+                LinearProgressIndicator(
+                    progress = { BudgetFormat.remainingFraction(status, now) },
+                    color = bandColor(BudgetFormat.remainingBand(status, now)),
+                    trackColor = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(stringResource(R.string.settings_used, status.used, status.dailyLimit))
+            }
+            BudgetFormat.visitLine(visitUsed)?.let { Text(it) }
+            if (status != null) {
+                Text(stringResource(R.string.settings_forced, status.forcedToday))
+                var limit by remember(status.dailyLimit) { mutableFloatStateOf(status.dailyLimit.toFloat()) }
+                val label = stringResource(R.string.settings_limit, snap(limit))
+                Text(label)
+                Slider(
+                    value = limit,
+                    onValueChange = { limit = it },
+                    valueRange = MIN_LIMIT..MAX_LIMIT,
+                    steps = STEPS,
+                    onValueChangeFinished = { data.setDailyLimit(snap(limit)) },
+                    modifier = Modifier.semantics { contentDescription = label },
+                )
+            }
+            SecondaryText(stringResource(R.string.settings_limit_help))
+            SecondaryText(stringResource(R.string.settings_costs))
         }
-        BudgetFormat.visitLine(visitUsed)?.let { Text(it) }
-        if (status != null) {
-            Text(stringResource(R.string.settings_forced, status.forcedToday))
-            var limit by remember(status.dailyLimit) { mutableFloatStateOf(status.dailyLimit.toFloat()) }
-            val label = stringResource(R.string.settings_limit, snap(limit))
-            Text(label)
-            Slider(
-                value = limit,
-                onValueChange = { limit = it },
-                valueRange = MIN_LIMIT..MAX_LIMIT,
-                steps = STEPS,
-                onValueChangeFinished = { data.setDailyLimit(snap(limit)) },
-                modifier = Modifier.semantics { contentDescription = label },
-            )
-        }
-        Text(stringResource(R.string.settings_limit_help))
-        Text(stringResource(R.string.settings_costs))
         val message = notice
         if (message != null) {
             StatusText(message, isError = true)
@@ -86,23 +103,29 @@ internal fun SettingsScreen(
 
         OutlinedIconWideButton(R.string.home_raw, R.drawable.ic_raw) { onOpenSection(HomeSection.RAW) }
 
-        // Solo si la marca de arranque del coche en 3D quedó puesta (#27): borrarla no pide nada a Kia.
+        // 2. Vista del coche: solo si la marca de arranque del coche en 3D quedó puesta (#27): borrarla no pide nada a Kia.
         if (car3dOff) {
-            Text(stringResource(R.string.settings_car3d_off))
-            OutlinedIconWideButton(R.string.settings_car3d_retry, R.drawable.ic_car) {
-                CarSceneGuard.clear(context)
-                car3dOff = false
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                BlockTitle(stringResource(R.string.settings_car_title))
+                Text(stringResource(R.string.settings_car3d_off))
+                OutlinedIconWideButton(R.string.settings_car3d_retry, R.drawable.ic_car) {
+                    CarSceneGuard.clear(context)
+                    car3dOff = false
+                }
             }
         }
 
-        BlockTitle(stringResource(R.string.home_account))
-        OutlinedIconWideButton(R.string.home_change_vehicle, R.drawable.ic_swap, enabled = !busy, onClick = onChangeVehicle)
-        OutlinedWideButton(R.string.home_update_profile, enabled = !busy, onClick = onUpdateProfile)
-        OutlinedWideButton(R.string.home_forget_password, enabled = !busy, onClick = onForgetPassword)
-        TextButton(onClick = { confirmLogout = true }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
-            Icon(painterResource(R.drawable.ic_logout), contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.logout))
+        // 3. Cuenta.
+        GlassCard(modifier = Modifier.fillMaxWidth()) {
+            BlockTitle(stringResource(R.string.home_account))
+            OutlinedIconWideButton(R.string.home_change_vehicle, R.drawable.ic_swap, enabled = !busy, onClick = onChangeVehicle)
+            OutlinedWideButton(R.string.home_update_profile, enabled = !busy, onClick = onUpdateProfile)
+            OutlinedWideButton(R.string.home_forget_password, enabled = !busy, onClick = onForgetPassword)
+            TextButton(onClick = { confirmLogout = true }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
+                Icon(painterResource(R.drawable.ic_logout), contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.logout))
+            }
         }
     }
     if (confirmLogout) {

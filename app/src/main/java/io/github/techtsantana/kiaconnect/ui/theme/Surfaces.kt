@@ -66,6 +66,8 @@ internal fun GlassCard(
     Card(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface.copy(alpha = palette.glassAlpha),
+            // #29: el fondo translúcido no está en el esquema; sin esto el texto heredaba el negro de fuera.
+            contentColor = MaterialTheme.colorScheme.onSurface,
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         shape = shape,
