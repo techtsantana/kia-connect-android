@@ -101,9 +101,37 @@ class StatusFormatTest {
 
         assertFalse(row.toString().contains("78"))
         assertEquals("InfoRow(label=Nivel, value=<redactado>)", row.toString())
-        assertEquals("InfoBlock(title=Batería de 12 V, rows=2)", block.toString())
+        assertEquals("InfoBlock(title=Batería de 12 V, kind=null, rows=2)", block.toString())
+        assertEquals(
+            "InfoBlock(title=Batería de 12 V, kind=BATTERY_12V, rows=2)",
+            block.copy(kind = BlockKind.BATTERY_12V).toString(),
+        )
         val hev = StatusFormat.blocks(status("carstatus_latest_hev.json")).joinToString { it.toString() + it.rows }
         for (value in listOf("600", "90 %", "bar")) assertFalse(hev.contains(value))
+    }
+
+    /** CA14 de #21: cada bloque de «Estado» lleva su tipo, en el mismo orden; «No disponible» solo si tiene filas. */
+    @Test
+    fun blocksHaveKinds() {
+        val noCcs2 = StatusFormat.blocks(status("carstatus_latest_no_ccs2.json"), EngineType.ICE)
+        assertEquals(
+            listOf(BlockKind.ENERGY, BlockKind.LOCKS, BlockKind.LIGHTS, BlockKind.TIRES) +
+                listOf(BlockKind.BATTERY_12V, BlockKind.CLIMATE, BlockKind.WARNINGS, BlockKind.UNAVAILABLE),
+            noCcs2.map { it.kind },
+        )
+        assertEquals(StatusFormat.UNAVAILABLE_TITLE, noCcs2.single { it.kind == BlockKind.UNAVAILABLE }.title)
+
+        // El ICE con DTE.EV y DTE.ICE, leído como PHEV: llega todo y no hay bloque «No disponible».
+        val everything = (
+            KiaResponseParser.parseCarStatus(
+                Fixtures.read("carstatus_latest_ice.json")
+                    .replace("\"DTE\": { \"Total\": 420, \"Unit\": 1 }", "\"DTE\": { \"Total\": 420, \"Unit\": 1, \"EV\": 0, \"ICE\": 420 }"),
+            ) as ApiResult.Success
+            ).value
+        assertTrue(everything.notReported.isEmpty())
+        val all = StatusFormat.blocks(everything, EngineType.PHEV)
+        assertEquals(7, all.size)
+        assertEquals(BlockKind.entries - BlockKind.UNAVAILABLE, all.map { it.kind })
     }
 
     /** CA5 de #20: lo que el coche no envía, o no aplica a su motor, va al bloque final y no sale como «sin lectura». */

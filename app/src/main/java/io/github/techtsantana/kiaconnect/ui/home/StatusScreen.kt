@@ -15,7 +15,7 @@ import java.time.ZoneId
 
 /**
  * «Estado» (#9): hora del dato, fuente, «Leído por la app», los siete bloques (más «No disponible en este coche» si hay
- * algo que no llega o no aplica al motor, #20), «Actualizar» y «Forzar lectura» (solo con el estado ya leído en la visita
+ * algo que no llega o no aplica al motor, #20), en tarjetas (#21), «Actualizar» y «Forzar lectura» (solo con el estado ya leído en la visita
  * y si el coche es CCS2). Admite capturas: no lleva la posición (QT9-1 = a).
  */
 @Composable
@@ -32,7 +32,7 @@ internal fun StatusScreen(
     val forceSupported = support != null && support != 0
 
     ScreenColumn(modifier) {
-        BackToOverview(onBack)
+        BackTo(R.string.home_back_overview, onBack)
         ScreenTitle(stringResource(R.string.status_title))
         when (val current = status) {
             Load.Idle, Load.Loading -> LoadingRow(stringResource(R.string.status_loading))
@@ -55,7 +55,7 @@ internal fun StatusScreen(
                 } else {
                     Text(stringResource(R.string.status_force_unsupported))
                 }
-                StatusFormat.blocks(view.status, data.vehicle.engineType).forEach { InfoBlockView(it) }
+                StatusFormat.blocks(view.status, data.vehicle.engineType).forEach { InfoBlockCard(it) }
             }
         }
     }

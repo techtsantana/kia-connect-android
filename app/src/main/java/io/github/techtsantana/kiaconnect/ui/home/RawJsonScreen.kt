@@ -37,7 +37,7 @@ internal fun RawJsonScreen(data: VehicleDataViewModel, onBack: () -> Unit, modif
         contentPadding = PaddingValues(24.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        item { BackToOverview(onBack) }
+        item { BackTo(R.string.home_back_settings, onBack) }
         item { ScreenTitle(stringResource(R.string.raw_title)) }
         item { StatusText(stringResource(R.string.raw_header)) }
         if (entries.isEmpty()) item { Text(stringResource(R.string.raw_empty)) }

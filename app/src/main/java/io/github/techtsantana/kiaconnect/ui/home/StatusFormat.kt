@@ -1,5 +1,6 @@
 package io.github.techtsantana.kiaconnect.ui.home
 
+import io.github.techtsantana.kiaconnect.core.api.Climate
 import io.github.techtsantana.kiaconnect.core.api.DistanceUnit
 import io.github.techtsantana.kiaconnect.core.api.Door
 import io.github.techtsantana.kiaconnect.core.api.EngineType
@@ -21,10 +22,13 @@ data class InfoRow(val label: String, val value: String, val warning: Boolean = 
     override fun toString(): String = "InfoRow(label=$label, value=<redactado>)"
 }
 
-/** Un bloque con título. `toString`: el título y el número de filas (S7). */
-data class InfoBlock(val title: String, val rows: List<InfoRow>) {
-    override fun toString(): String = "InfoBlock(title=$title, rows=${rows.size})"
+/** Un bloque con título y, en los de «Estado», su [kind] (#21). `toString`: título, tipo y número de filas (S7). */
+data class InfoBlock(val title: String, val rows: List<InfoRow>, val kind: BlockKind? = null) {
+    override fun toString(): String = "InfoBlock(title=$title, kind=$kind, rows=${rows.size})"
 }
+
+/** Qué bloque de «Estado» es (#21): elige su icono y su tarjeta en Inicio. */
+enum class BlockKind { ENERGY, LOCKS, LIGHTS, TIRES, BATTERY_12V, CLIMATE, WARNINGS, UNAVAILABLE }
 
 /**
  * Textos del estado del coche (#9). Kotlin puro, con literales en español y la zona por parámetro, para probarlo en
@@ -56,7 +60,7 @@ object StatusFormat {
             warnings(status),
         )
         if (unavailable.rows.isEmpty()) return blocks
-        return blocks + InfoBlock(UNAVAILABLE_TITLE, unavailable.rows.toList())
+        return blocks + InfoBlock(UNAVAILABLE_TITLE, unavailable.rows.toList(), BlockKind.UNAVAILABLE)
     }
 
     /** «19/12/2026 10:32 (hace 2 h)», o [UNKNOWN_TIME]. */
@@ -123,6 +127,7 @@ object StatusFormat {
                 },
                 InfoRow("Listo para conducir", yesNo(status.engineRunning)),
             ),
+            BlockKind.ENERGY,
         )
     }
 
@@ -168,6 +173,7 @@ object StatusFormat {
                 openRow("Maletero", status.trunkOpen),
                 unavailable.row(StatusField.SUNROOF) { openRow("Techo solar", status.sunroofOpen) },
             ),
+            BlockKind.LOCKS,
         )
     }
 
@@ -189,6 +195,7 @@ object StatusFormat {
                 warningRow("Intermitente trasero derecho", lights.turnSignalRearRightWarning),
                 InfoRow("Luces de emergencia", onOff(lights.hazardOn, "Encendidas", "Apagadas")),
             ),
+            BlockKind.LIGHTS,
         )
     }
 
@@ -213,7 +220,11 @@ object StatusFormat {
             unavailable.add("Presión de cada rueda", reason)
             wheels.map { (label, tire) -> lowPressureRow(label, tire) }
         }
-        return InfoBlock("Neumáticos", wheelRows + warningRow("Aviso de presión baja", tires.anyLowPressureWarning))
+        return InfoBlock(
+            "Neumáticos",
+            wheelRows + warningRow("Aviso de presión baja", tires.anyLowPressureWarning),
+            BlockKind.TIRES,
+        )
     }
 
     private fun battery(status: VehicleStatus, unavailable: Unavailable): InfoBlock {
@@ -225,14 +236,13 @@ object StatusFormat {
                 warningRow("Aviso de corte automático", battery.autoCutPreWarning),
                 unavailable.row(StatusField.BATTERY_FAIL_WARNING) { warningRow("Aviso de fallo", battery.failWarning) },
             ),
+            BlockKind.BATTERY_12V,
         )
     }
 
     private fun climate(status: VehicleStatus, unavailable: Unavailable): InfoBlock {
         val climate = status.climate
-        val setpoint = climate.driverSetpoint?.let { temperature(it, climate.temperatureUnit) }
-            ?: climate.driverSetpointRaw?.let(::setpointWord)
-            ?: NO_READING
+        val setpoint = setpoint(climate)
         return InfoBlock(
             "Clima",
             listOfNotNull(
@@ -258,8 +268,15 @@ object StatusFormat {
                     InfoRow("Asiento trasero derecho", seat(climate.seatRearRightCode))
                 },
             ),
+            BlockKind.CLIMATE,
         )
     }
+
+    /** La temperatura fijada con su unidad, «Apagado», «Mínima (LO)»… o [NO_READING]. También la usa Inicio (#21). */
+    internal fun setpoint(climate: Climate): String =
+        climate.driverSetpoint?.let { temperature(it, climate.temperatureUnit) }
+            ?: climate.driverSetpointRaw?.let(::setpointWord)
+            ?: NO_READING
 
     private fun warnings(status: VehicleStatus): InfoBlock {
         val warnings = status.warnings
@@ -271,6 +288,7 @@ object StatusFormat {
                 warningRow("Nivel de aceite", warnings.oilLevel),
                 warningRow("Pila de la llave baja", warnings.smartKeyBatteryLow),
             ),
+            BlockKind.WARNINGS,
         )
     }
 
@@ -310,7 +328,7 @@ object StatusFormat {
         null -> UNKNOWN_UNIT
     }
 
-    private fun distance(value: Double?, unit: DistanceUnit?): String {
+    internal fun distance(value: Double?, unit: DistanceUnit?): String {
         if (value == null) return NO_READING
         val suffix = when (unit) {
             DistanceUnit.KM -> "km"
@@ -360,7 +378,7 @@ object StatusFormat {
         }
     }
 
-    private fun percent(value: Int?): String = value?.let { "$it %" } ?: NO_READING
+    internal fun percent(value: Int?): String = value?.let { "$it %" } ?: NO_READING
 
     private fun yesNo(value: Boolean?): String = onOff(value, "Sí", "No")
 

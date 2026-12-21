@@ -55,12 +55,13 @@ class UiRulesTest {
         }
     }
 
-    /** Los ViewModel, RouteScopes, BoundedTextReader y los formateadores de #9 se prueban en JVM: sin `android.*`. */
+    /** Los ViewModel, RouteScopes, BoundedTextReader y los formateadores de #9 y #21 se prueban en JVM: sin `android.*`. */
     @Test
     fun viewModelsArePure() {
         val ui = File(javaRoot(), UI)
         val named = setOf("RouteScopes.kt", "BoundedTextReader.kt") + setOf("StatusFormat.kt", "TripsFormat.kt") +
-            setOf("BudgetFormat.kt", "ForcePreview.kt") + "GeoUri.kt"
+            setOf("BudgetFormat.kt", "ForcePreview.kt") + "GeoUri.kt" + setOf("AppColors.kt", "DashboardFormat.kt") +
+            "CarDiagram.kt"
         val pure = sources(ui).filter { it.name.endsWith("ViewModel.kt") || it.name in named }
         assertTrue("Faltan ViewModels o formateadores en ui/", pure.size >= 11)
         assertTrue("Faltan formateadores en ui/", pure.map { it.name }.containsAll(named))
@@ -187,6 +188,72 @@ class UiRulesTest {
         assertEquals(listOf(DATA_VIEW_MODEL), filesContaining(ui, "RawEntry(").map { "$UI/$it" })
         val json = filesContaining(root, "Json {").filterNot { it.startsWith(PACKAGE + "core/") }
         assertEquals(emptyList<String>(), json)
+    }
+
+    /**
+     * CA11 de #21 (S4): Inicio admite capturas, así que sus ficheros solo leen el estado del coche: ni la ubicación, ni
+     * los viajes, ni las estadísticas, ni el JSON de Kia, ni «Abrir en mapas».
+     */
+    @Test
+    fun overviewShowsOnlyStatus() {
+        val home = File(javaRoot(), "$UI/home")
+        val files = listOf("DashboardScreen.kt", "Cards.kt") + listOf("CarDiagramView.kt", "DashboardFormat.kt") +
+            listOf("CarDiagram.kt", "HomeNavigationBar.kt")
+        // Nunca tres nombres alfanuméricos seguidos: la regla kia-fingerprint-triplet de gitleaks los marcaría.
+        val forbidden = listOf(".location", ".monthTrips") + listOf(".dayTrips", ".history") +
+            listOf(".rawEntries", "openInMaps(") + listOf(".raw", "ParkLocation") + listOf("MonthTrips", "DayTrips") +
+            listOf("DrivingHistory", "RawEntry")
+        val hits = files.flatMap { name ->
+            val file = File(home, name)
+            assertTrue("No existe ui/home/$name", file.isFile)
+            val text = file.readText(Charsets.UTF_8)
+            forbidden.filter { it in text }.map { "ui/home/$name: $it" }
+        }
+        assertEquals(emptyList<String>(), hits)
+    }
+
+    /**
+     * CA12 de #21 (S3): sin librerías de iconos; cada icono es un vector local de Material Symbols con su origen, solo
+     * `<vector>` y `<path>`, y sin el atributo `android:tint`.
+     */
+    @Test
+    fun iconsAreLocalVectors() {
+        val root = javaRoot()
+        assertEquals(emptyList<String>(), filesContaining(root, "androidx.compose.material.icons"))
+        val project = mainDir().parentFile?.parentFile?.parentFile
+            ?: throw AssertionError("No se encuentra la raíz del proyecto desde $PROPERTY")
+        for (path in listOf("app/build.gradle.kts", "gradle/libs.versions.toml")) {
+            val file = File(project, path)
+            assertTrue("No existe $path", file.isFile)
+            assertTrue("$path: material-icons", !file.readText(Charsets.UTF_8).contains("material-icons"))
+        }
+
+        val drawable = File(mainDir(), "res/drawable")
+        val icons = drawable.listFiles { f -> f.name.startsWith("ic_") && f.name.endsWith(".xml") }.orEmpty()
+            .filter { it.name != "ic_launcher_foreground.xml" }
+        assertTrue("Faltan iconos en res/drawable", icons.size >= 25)
+        val element = Regex("""<\s*([A-Za-z_][\w:.-]*)""")
+        for (icon in icons) {
+            val text = icon.readText(Charsets.UTF_8)
+            for (needle in listOf("Material Symbols", "Apache-2.0")) assertTrue("${icon.name} sin $needle", text.contains(needle))
+            // El comentario de origen dice «sin android:tint»: el atributo se busca fuera de los comentarios.
+            val markup = text.replace(Regex("""<!--.*?-->""", RegexOption.DOT_MATCHES_ALL), "")
+            assertTrue("${icon.name}: android:tint", !markup.contains("android:tint"))
+            val tags = element.findAll(markup).map { it.groupValues[1] }.toSet()
+            assertEquals("${icon.name}: elementos", setOf("vector", "path"), tags)
+        }
+    }
+
+    /**
+     * S1 de #21: ninguna transición animada entre secciones en `ui/`. La marca `FLAG_SECURE` cambia en la composición que
+     * pinta la sección nueva; con una animación, el contenido protegido seguiría a la vista mientras sale.
+     */
+    @Test
+    fun noAnimatedSectionTransitions() {
+        val ui = File(javaRoot(), UI)
+        val forbidden = listOf("Crossfade", "AnimatedContent") + listOf("AnimatedVisibility", "animateContentSize")
+        val hits = forbidden.flatMap { pattern -> filesContaining(ui, pattern).map { "$it: $pattern" } }
+        assertEquals(emptyList<String>(), hits)
     }
 
     private fun count(text: String, needle: String): Int = text.split(needle).size - 1

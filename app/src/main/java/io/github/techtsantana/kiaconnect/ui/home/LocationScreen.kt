@@ -19,13 +19,12 @@ import java.time.ZoneId
 /**
  * «Ubicación» (#9): coordenadas con 6 decimales, la hora de aparcamiento y «Abrir en mapas» (`geo:`, sin
  * geocodificación propia), con el aviso de a dónde va la posición. Sin capturas (QT9-1 = a). Único llamador de
- * `openInMaps` (UiRulesTest.mapsLauncherOnlyGeo).
+ * `openInMaps` (UiRulesTest.mapsLauncherOnlyGeo). Es la raíz de su pestaña (#21): sin botón de volver.
  */
 @Composable
 internal fun LocationScreen(
     data: VehicleDataViewModel,
     callbacks: DataCallbacks,
-    onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val location by data.location.collectAsStateWithLifecycle()
@@ -34,7 +33,6 @@ internal fun LocationScreen(
     var noMaps by remember { mutableStateOf(false) }
 
     ScreenColumn(modifier) {
-        BackToOverview(onBack)
         ScreenTitle(stringResource(R.string.location_title))
         when (val current = location) {
             Load.Idle, Load.Loading -> LoadingRow(stringResource(R.string.location_loading))

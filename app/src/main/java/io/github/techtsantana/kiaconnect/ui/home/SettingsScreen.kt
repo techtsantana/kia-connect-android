@@ -1,19 +1,29 @@
 package io.github.techtsantana.kiaconnect.ui.home
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.techtsantana.kiaconnect.R
+import io.github.techtsantana.kiaconnect.ui.HomeSection
+import io.github.techtsantana.kiaconnect.ui.LogoutConfirmDialog
 import io.github.techtsantana.kiaconnect.ui.ScreenColumn
 import io.github.techtsantana.kiaconnect.ui.ScreenTitle
 import io.github.techtsantana.kiaconnect.ui.StatusText
@@ -21,16 +31,27 @@ import kotlin.math.roundToInt
 
 /**
  * «Ajustes» (#9): peticiones usadas hoy, bloqueo, lecturas forzadas y el tope diario (de 50 a 150 en saltos de 10),
- * que se guarda al soltar el control. Lectura local, sin peticiones a Kia. Admite capturas.
+ * que se guarda al soltar el control. Desde #21 es la raíz de su pestaña y lleva también la cuenta (cambiar de vehículo,
+ * perfil, contraseña y cerrar sesión, con confirmación) y «Datos en crudo». Lectura local, sin peticiones a Kia. Admite
+ * capturas.
  */
 @Composable
-internal fun SettingsScreen(data: VehicleDataViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SettingsScreen(
+    data: VehicleDataViewModel,
+    busy: Boolean,
+    onOpenSection: (HomeSection) -> Unit,
+    onChangeVehicle: () -> Unit,
+    onUpdateProfile: () -> Unit,
+    onForgetPassword: () -> Unit,
+    onLogout: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val budget by data.budget.collectAsStateWithLifecycle()
     val notice by data.notice.collectAsStateWithLifecycle()
     val visitUsed by data.visitUsed.collectAsStateWithLifecycle()
+    var confirmLogout by remember { mutableStateOf(false) }
 
     ScreenColumn(modifier) {
-        BackToOverview(onBack)
         ScreenTitle(stringResource(R.string.settings_title))
         BudgetLine(data)
         val status = budget
@@ -59,6 +80,27 @@ internal fun SettingsScreen(data: VehicleDataViewModel, onBack: () -> Unit, modi
             StatusText(message, isError = true)
             TextButton(onClick = data::dismissNotice) { Text(stringResource(R.string.force_close)) }
         }
+
+        OutlinedIconWideButton(R.string.home_raw, R.drawable.ic_raw) { onOpenSection(HomeSection.RAW) }
+
+        BlockTitle(stringResource(R.string.home_account))
+        OutlinedIconWideButton(R.string.home_change_vehicle, R.drawable.ic_swap, enabled = !busy, onClick = onChangeVehicle)
+        OutlinedWideButton(R.string.home_update_profile, enabled = !busy, onClick = onUpdateProfile)
+        OutlinedWideButton(R.string.home_forget_password, enabled = !busy, onClick = onForgetPassword)
+        TextButton(onClick = { confirmLogout = true }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
+            Icon(painterResource(R.drawable.ic_logout), contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.logout))
+        }
+    }
+    if (confirmLogout) {
+        LogoutConfirmDialog(
+            onConfirm = {
+                confirmLogout = false
+                onLogout()
+            },
+            onDismiss = { confirmLogout = false },
+        )
     }
 }
 
