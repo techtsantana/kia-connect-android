@@ -367,7 +367,7 @@ Sin peticiones nuevas: el coche, los anillos y el giro usan el estado ya leído.
   tabla en `THIRD_PARTY_NOTICES.md`; OSV no lo cubre (riesgo residual en ADR-0009).
 - **Reglas sobre fuentes nuevas** (`UiRulesTest`, `CarModelScriptRulesTest`, `CarModelGlbTest`; mensajes con ruta y patrón):
   - `noScreenConfigurationSizes` (sin `screenWidthDp`, `screenHeightDp` ni `LocalConfiguration` en `ui/`) y
-    `typographyOnlyInTheme` (sin `.sp` ni `fontSize =` fuera de `ui/theme/`, salvo `fontSize = heroTextSize()` en `Gauges.kt`).
+    `typographyOnlyInTheme` (fuera de `ui/theme/`, ni literales numéricos con `.sp` como `12.sp` ni `fontSize =`, salvo `fontSize = heroTextSize()` en `Gauges.kt`; no detecta un tamaño que llegue por otra vía, como una variable o `TextUnit(`).
   - `animationsOnlyInOverview`: la animación solo en `DashboardScreen.kt`, `Gauges.kt` y `CarView.kt`; nada infinito;
     `GaugeRing(` y `CarView(` solo desde `DashboardScreen.kt` y `CarScene(` solo desde `CarView.kt`. `noAnimatedSectionTransitions`
     sigue igual.
@@ -378,7 +378,7 @@ Sin peticiones nuevas: el coche, los anillos y el giro usan el estado ya leído.
   - `carSceneMarkClearedAfterDriver`: en `CarScene.kt` exactamente dos `CarSceneGuard.clear(`, cada uno justo tras `engine.flushAndWait()` y
     `engine.destroy()` (los comentarios no cuentan); en `ui/` solo `CarScene.kt` y `SettingsScreen.kt` lo llaman.
   - `carSceneGuardOnlyMarks`: `CarSceneGuard` solo usa `createNewFile`, `exists` y `delete`; el resto de `ui/` no escribe ficheros.
-    `carSceneCatchesInitFailures`: los `catch` de `CarScene.kt` son de `UnsatisfiedLinkError`, `RuntimeException` o, **solo dentro
+    `carSceneCatchesInitFailures`: los `catch` de `CarScene.kt` son de `UnsatisfiedLinkError`, `IllegalStateException`, `RuntimeException` o, **solo dentro
     de `CarSceneGuard`**, `IOException`, y no usan la excepción.
   - `resDirsAreClosed` (`res/` solo con `drawable`, `mipmap-anydpi`, `values`, `values-night`, `xml`, `font` y `raw`; `raw/` solo
     `car_v1.glb`; `font/` solo `outfit_variable.ttf`), `fontIsPinnedLocal` (SHA-256 de la fuente, sin fuentes descargables) y

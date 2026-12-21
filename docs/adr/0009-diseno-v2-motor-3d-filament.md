@@ -15,7 +15,7 @@ solo para OkHttp, R8 apagado, el APK lo firma un solo job ([ADR-0004](0004-firma
 ## Decisión
 - **Motor 3D**: `com.google.android.filament:filament-android` y `gltfio-android`, **1.82.0** (Apache-2.0), fijados en
   `gradle/libs.versions.toml`, solo OpenGL ES 3.0. Todo el código de Filament vive en **un fichero**, `ui/home/CarScene.kt`,
-  dentro de un `TextureView` (queda en la ventana y bajo `FLAG_SECURE`), con render bajo demanda y el motor creado y destruido
+  dentro de un `TextureView` (queda en la ventana, lo que debería dejarlo bajo `FLAG_SECURE`; **no verificado en el móvil hasta Q-T27**, H4), con render bajo demanda y el motor creado y destruido
   con Inicio. Sin `filament-utils`, sin SceneView.
 - **Modelo propio**: `app/src/main/res/raw/car_v1.glb`, generado por `tools/car-model/generate_car_glb.py` (Python con solo
   biblioteca estándar, determinista; la CI lo regenera y compara byte a byte). Un nodo y un material por pieza (las 15 de
