@@ -28,3 +28,9 @@ Kotlin + Jetpack Compose nativo, proyecto Gradle de un solo módulo `:app` (Kotl
 - Un módulo hasta que haga falta separar lógica pura; `core/` ya es Kotlin sin `android.*` para facilitarlo.
 - `compileSdk` 37.1 es una versión menor de la API: depende de que el runner traiga la plataforma
   `android-37.1` (hoy la trae `ubuntu-latest`). Revisar si cambia la imagen del runner o el BOM de Compose.
+
+## Enmienda (#27, 2026-12-21; ver [ADR-0009](0009-diseno-v2-motor-3d-filament.md))
+La decisión de stack sigue en pie. Se añaden las **primeras dependencias nativas propias**: `filament-android` y `gltfio-android`
+1.82.0. Cambios de build: `ndk { abiFilters += "arm64-v8a" }` (solo 64 bits; la app no se instala en móviles de 32 bits) y
+`packaging { jniLibs { useLegacyPackaging = true } }` (nativas comprimidas en el APK). Los workflows comprueban las huellas de
+los AAR y la lista de nativas antes de subir cualquier APK.

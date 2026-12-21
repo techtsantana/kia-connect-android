@@ -345,7 +345,7 @@ Sin peticiones nuevas: el coche, los anillos y el giro usan el estado ya leído.
   (`DashboardFormat.gauges`, `gaugeValueAt`, `gaugeDescription`; el valor final siempre se lee por TalkBack). Fuente Outfit
   variable local, `res/font/outfit_variable.ttf` (OFL-1.1, SHA-256 fijado). Animaciones (cifras, arcos, entrada del coche) **solo
   en Inicio**, nada infinito, y apagadas con «Quitar animaciones» (`rememberMotionEnabled`).
-- **Coche en 3D**: `ui/home/CarView.kt` (marcadores de Compose anclados a cada pieza, giro por arrastre, doble toque a la vista
+- **Coche en 3D**: `ui/home/CarView.kt` (marcadores de Compose anclados a cada pieza, giro de entrada solo con una lectura nueva (`CarSceneModel.shouldSpin`; entrar en Inicio o volver a la pestaña no gira), giro por arrastre, doble toque a la vista
   inicial, acciones de TalkBack «Girar a la izquierda/derecha» y «Vista inicial») sobre `CarScene.kt`, **único fichero que usa
   Filament** (`filament-android` y `gltfio-android` 1.82.0, `TextureView`, render bajo demanda, motor creado y destruido con
   Inicio). `CarSceneModel.kt` (cámara orbital, proyección, aspecto por pieza, giro inicial) y `CarSceneSupport.kt` (`CarViewMode`,
@@ -354,9 +354,11 @@ Sin peticiones nuevas: el coche, los anillos y el giro usan el estado ya leído.
   `tools/car-model/generate_car_glb.py`; la CI ejecuta `python3 -I … --check` y exige los mismos bytes. Obra original, MIT.
 - **Alternativa 2D y marca de arranque**: `CarSceneSupport.mode` da `DIAGRAM_2D` (la silueta de #21) si no hay GLES 3.0, el móvil
   es de poca RAM, falla el arranque del motor o la marca existe. La marca es un fichero **vacío** `car3d_pending` en
-  `noBackupFilesDir` (`CarSceneGuard`): se crea antes de `Filament.init()`, se borra tras el primer frame con el modelo y desde
-  Ajustes («Volver a probar el coche en 3D», solo visible si existe). Un fallo nativo no se captura; sin la marca, la app se
-  cerraría en cada apertura de Inicio.
+  `noBackupFilesDir` (`CarSceneGuard`): se crea antes de `Filament.init()` y se borra solo **después de `engine.flushAndWait()` en el primer frame con el modelo** o
+  **después de `engine.destroy()`** en un cierre sin fallos, y desde Ajustes («Volver a probar el coche en 3D», solo visible si
+  existe). Garantiza que un cierre nativo al arrancar, cargar el modelo o ejecutar el primer frame deja la marca puesta (un cierre
+  y luego la silueta). **Riesgo residual:** un fallo en un frame posterior o dentro de `destroy()` ocurre con la marca ya borrada
+  y se repetiría en cada entrada a Inicio. Un fallo nativo no se captura; sin la marca, la app se cerraría en cada apertura de Inicio.
 - **Solo `arm64-v8a`** (`abiFilters`, P4) y nativas comprimidas (`useLegacyPackaging = true`): la app no se instala en móviles de
   32 bits (lint: `ChromeOsAbiSupport`, aceptado). APK release de prueba 13,9 MB (antes 10,83 MB).
 - **Cadena de suministro**: `.github/scripts/verify-filament-aars.sh` (cada AAR una sola vez en la caché de Gradle y con su SHA-256
@@ -373,6 +375,8 @@ Sin peticiones nuevas: el coche, los anillos y el giro usan el estado ya leído.
     `addResourceData`, `ModelViewer` ni `KTX1Loader`; `TextureView`, `DisposableEffect` y `engine.destroy()`; **una sola** llamada
     a `createAsset(`, `openRawResource(` solo con `R.raw.car_v1` y en `CarScene.kt` ni `createInstancedAsset`, `FileInputStream`,
     `assets.open` ni `Uri`. Su único `File(` (con límite de palabra) es el de la marca.
+  - `carSceneMarkClearedAfterDriver`: en `CarScene.kt` exactamente dos `CarSceneGuard.clear(`, cada uno justo tras `engine.flushAndWait()` y
+    `engine.destroy()` (los comentarios no cuentan); en `ui/` solo `CarScene.kt` y `SettingsScreen.kt` lo llaman.
   - `carSceneGuardOnlyMarks`: `CarSceneGuard` solo usa `createNewFile`, `exists` y `delete`; el resto de `ui/` no escribe ficheros.
     `carSceneCatchesInitFailures`: los `catch` de `CarScene.kt` son de `UnsatisfiedLinkError`, `RuntimeException` o, **solo dentro
     de `CarSceneGuard`**, `IOException`, y no usan la excepción.
@@ -398,7 +402,7 @@ Sin peticiones nuevas: el coche, los anillos y el giro usan el estado ya leído.
   **No verificado fuera del dispositivo**: que la tabla de componentes de `third_party/` esté completa (H7; sale de los
   `CMakeLists.txt` del tag y de marcas en las `.so`, la suficiencia legal la valida una persona) y el paso nuevo de
   `release-apk.yml` (solo corre en `main`; el mismo camino pasó en `APK Android`).
-- **Medido en CI** (run 50883415885): 538 tests, 0 fallos; lint 0 errores y 7 avisos (sin `ConfigurationScreenWidthHeight`; con
+- **Medido en CI** (run 50887788673): 540 tests, 0 fallos; lint 0 errores y 7 avisos (sin `ConfigurationScreenWidthHeight`; con
   `ChromeOsAbiSupport`); permisos y componentes del manifiesto iguales a `main`; el grafo `releaseRuntimeClasspath` solo ganó
   `filament-android` y `gltfio-android` 1.82.0.
 
@@ -431,7 +435,7 @@ contra Kia (formatos, cuota, hora de reinicio) a ADR-0005 y a este fichero; lo h
 - **Q-T27 (#27), pendiente hasta el merge**: con el APK release de `main`, instalado encima, sin desinstalar y sin «Forzar
   lectura». **Paso 0: comprobar que el móvil es de 64 bits** (el APK solo lleva `arm64-v8a`; si no se instala, anotarlo y parar).
   Coste previsto: 1 petición (3 con renovación). Procedimiento (12 pasos tras el 0: coche en 3D y la silueta 2D de reserva, temas,
-  «Leer estado», arrastre y doble toque, Inicio quieto un minuto, ciclo de vida, «Quitar animaciones», letra al 200 %, TalkBack,
+  «Leer estado» (el coche gira solo aquí, no al abrir la app), arrastre y doble toque, Inicio quieto un minuto, ciclo de vida, «Quitar animaciones», letra al 200 %, TalkBack,
   miniaturas de recientes) en «Prueba manual Q-T27» del plan `docs/superpowers/plans/2026-12-21-27-diseno-v2.md`. Sin capturas ni
   vídeos en la issue (solo «bien / mal», paso y pantalla). Si la app **se cierra al abrir Inicio**: reabrir **una sola vez** (debe
   salir la silueta 2D por la marca de arranque), anotar «cierre», **no borrar datos, no reinstalar** y no usar «Volver a probar el
@@ -492,9 +496,9 @@ triplete (`kia-fingerprint-triplet`) **no dependen del nombre del campo**.
   sobre el código de `4ccfe27`: https://github.com/techtsantana/kia-connect-android/actions/runs/50775783634
 - #27, `ui/theme/`: `AppLayoutTest` (nuevo), `AppColorsTest` (ampliado); `ui/home/`: `CarSceneModelTest`, `CarSceneSupportTest` y
   `CarModelGlbTest` (nuevos), `DashboardFormatTest` y `CarDiagramTest` ampliados; `core/`: `CarModelScriptRulesTest` (nuevo) y las
-  reglas de «Rediseño v2 (#27)» en `UiRulesTest`. Último run verde (538 tests, 0 fallos; lint 0 errores y 7 avisos; permisos y
-  componentes del manifiesto sin cambios) sobre el código de `49e199c`:
-  https://github.com/techtsantana/kia-connect-android/actions/runs/50883415885
+  reglas de «Rediseño v2 (#27)» en `UiRulesTest`. Último run verde (540 tests, 0 fallos; lint 0 errores y 7 avisos; permisos y
+  componentes del manifiesto sin cambios) sobre el código de `12a074a`:
+  https://github.com/techtsantana/kia-connect-android/actions/runs/50887788673
 - #21 (PR B), `ui/`: `ui/home/ChartFormatTest` (12 casos) y `ui/theme/AppColorsTest` (`markerMeetsGraphicContrast`); `core/UiRulesTest`
   con `ChartFormat.kt` en `viewModelsArePure`. Último run verde (482 tests, 0 fallos; lint sin errores; permisos y
   componentes del manifiesto sin cambios) sobre el código de `6547dad`:

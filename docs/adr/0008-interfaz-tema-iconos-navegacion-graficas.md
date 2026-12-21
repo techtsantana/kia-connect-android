@@ -70,3 +70,9 @@ quiere nada de la app oficial ni de la marca Kia. Inicio admite capturas (QT9-1,
   etiquetas con 31 barras, letra al 200 %, TalkBack sobre el `Canvas`), tarjeta de Ubicación, barra con los gestos del
   sistema, TalkBack, letra al 200 %, `FLAG_SECURE` al cambiar de pestaña y miniaturas de recientes.
 - Fuera de aquí: órdenes remotas (#23) y lectura forzada sin CCS2 (#24).
+
+## Enmienda (#27, 2026-12-21; ver [ADR-0009](0009-diseno-v2-motor-3d-filament.md))
+La decisión sigue en pie salvo el coche de Inicio: **la silueta cenital 2D en `Canvas` (`CarDiagramView`) pasa de pieza principal
+a vista alternativa**, que se usa cuando no hay GLES 3.0, el móvil es de poca RAM, falla el motor o la marca de arranque indica
+que el arranque anterior no terminó. La vista principal es el coche en 3D con Filament. El resto (tema fijo, iconos, barra
+inferior, gráficas, `FLAG_SECURE` y S5) no cambia; el tema gana degradado, cristal y tipografía propia.

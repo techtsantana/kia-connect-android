@@ -24,8 +24,8 @@ solo para OkHttp, R8 apagado, el APK lo firma un solo job ([ADR-0004](0004-firma
   13,9 MB (hoy 10,83 MB). Los móviles de 32 bits no pueden instalarla.
 - **Alternativa 2D y marca de arranque**: la silueta 2D de ADR-0008 (`CarDiagramView`) pasa a ser la alternativa cuando no hay
   GLES 3.0, el móvil es de poca RAM, el arranque del motor falla o el arranque anterior no terminó. Esto último se sabe por un
-  fichero vacío, `car3d_pending`, en `Context.noBackupFilesDir`: se crea antes de arrancar el motor, se borra tras el primer
-  frame con el modelo cargado y desde Ajustes («Volver a probar el coche en 3D»). Un fallo nativo no se puede capturar; sin la
+  fichero vacío, `car3d_pending`, en `Context.noBackupFilesDir`: se crea antes de arrancar el motor, se borra después de
+  `engine.flushAndWait()` en el primer frame con el modelo, o después de `engine.destroy()` si el motor se cierra sin fallos, y desde Ajustes («Volver a probar el coche en 3D»). Un fallo nativo no se puede capturar; sin la
   marca, la app se cerraría cada vez que se abre Inicio hasta reinstalar.
 - **Estilo y escala** (sin cambio de arquitectura): `AppLayout` (clase de ancho y columnas continuas según el ancho disponible
   real), `Typography` propia con la fuente Outfit local, fondo en degradado y tarjetas de cristal sin desenfoque, anillos de
@@ -53,7 +53,16 @@ solo para OkHttp, R8 apagado, el APK lo firma un solo job ([ADR-0004](0004-firma
 - **Código nativo que solo se prueba en dispositivo (Q-T27).** Sin emulador ni tests instrumentados en CI, que Filament
   arranque y pinte, el aspecto, el giro, `FLAG_SECURE` con `TextureView` en la miniatura de recientes (H4), el ciclo de vida del
   motor (H5) y las regresiones de una release de hace una semana (H6) no están verificados. La marca de arranque limita el daño
-  de un fallo nativo a «una vez, y luego la silueta 2D».
+  de un fallo nativo durante el arranque a «una vez, y luego la silueta 2D».
+- **Qué garantiza exactamente la marca.** Se crea antes de `Filament.init()` (si no se puede crear, el motor no arranca) y solo se
+  borra en dos sitios, ambos **después de que el hilo del driver haya ejecutado lo enviado**: tras `engine.flushAndWait()` en el
+  primer frame con el modelo, o tras `engine.destroy()` en un cierre sin fallos (la marca se quita aunque no llegara a pintarse
+  ningún frame, para no apagar el 3D sin motivo); más el gesto «Volver a probar» de Ajustes. Un cierre nativo al arrancar el
+  motor, cargar el modelo o ejecutar el primer frame deja la marca puesta. **Riesgo residual:** un fallo en un frame posterior
+  (al girar, al cambiar de tema) o dentro de `destroy()` tras haber borrado la marca en el primer frame pasa con la marca ya
+  borrada y se repetiría en cada entrada a Inicio. Lo vigila `UiRulesTest.carSceneMarkClearedAfterDriver`: solo dos
+  `CarSceneGuard.clear(` en `CarScene.kt`, cada uno justo tras `engine.flushAndWait()` y `engine.destroy()`, y fuera solo
+  `SettingsScreen.kt`.
 - **Segundo fichero sin cifrar de la app**, tras `request_limits` ([ADR-0005](0005-presupuesto-de-peticiones.md)): `car3d_pending`,
   vacío, en `noBackupFilesDir` (fuera del backup, que además está desactivado). No lleva datos del coche ni de la cuenta, solo
   se crea, consulta y borra (`UiRulesTest.carSceneGuardOnlyMarks`), y no hace falta borrarlo en `logout()`. Además, el
