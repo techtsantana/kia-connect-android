@@ -98,6 +98,17 @@ class CarSceneModelTest {
         assertEquals(CarSceneModel.DEFAULT_YAW, CarSceneModel.initialYaw(unknown), 0f)
     }
 
+    /** Revisión de #27 (hallazgo 5): el coche gira solo con una lectura nueva, no al entrar en Inicio. */
+    @Test
+    fun spinsOnlyOnNewReading() {
+        assertFalse("Entrar sin lectura", CarSceneModel.shouldSpin(null, null, animate = true))
+        assertFalse("Entrar con la lectura que ya había", CarSceneModel.shouldSpin(1_000L, 1_000L, animate = true))
+        assertTrue("Primera lectura en Inicio", CarSceneModel.shouldSpin(null, 1_000L, animate = true))
+        assertTrue("Actualizar en Inicio", CarSceneModel.shouldSpin(1_000L, 2_000L, animate = true))
+        assertFalse("Sin animaciones", CarSceneModel.shouldSpin(null, 1_000L, animate = false))
+        assertFalse("La lectura se pierde", CarSceneModel.shouldSpin(1_000L, null, animate = true))
+    }
+
     @Test
     fun normalizeYawRange() {
         assertEquals(180f, CarSceneModel.normalizeYaw(180f), 0f)

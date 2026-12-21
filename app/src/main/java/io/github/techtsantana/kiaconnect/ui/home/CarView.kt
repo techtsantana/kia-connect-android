@@ -52,10 +52,16 @@ import kotlinx.coroutines.launch
  * 3D, cada pieza con aviso o problema brilla y lleva encima un marcador con su icono, anclado al punto de la pieza con
  * la misma cámara; las piezas sin lectura salen en «fantasma» y en la leyenda. Se gira arrastrando en horizontal y el
  * doble toque vuelve a la vista inicial. TalkBack lee la descripción y ofrece tres acciones que solo cambian el giro.
- * Con [animate], el coche entra girando una vez al leer el estado. Solo lo llama `DashboardScreen.kt`.
+ * Con [animate], el coche entra girando una vez cuando llega una lectura nueva mientras se ve Inicio ([readingKey] cambia
+ * respecto a la de la entrada); entrar en Inicio, o volver a la pestaña, no lo hace girar. Solo lo llama `DashboardScreen.kt`.
  */
 @Composable
-internal fun CarView(states: Map<CarPart, PartState>, animate: Boolean, modifier: Modifier = Modifier) {
+internal fun CarView(
+    states: Map<CarPart, PartState>,
+    readingKey: Long?,
+    animate: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val support = rememberCarViewMode()
     var failed by remember { mutableStateOf(false) }
     if (failed || support == CarViewMode.DIAGRAM_2D) {
@@ -68,8 +74,12 @@ internal fun CarView(states: Map<CarPart, PartState>, animate: Boolean, modifier
     val scope = rememberCoroutineScope()
     val initial = CarSceneModel.initialYaw(states)
     val yaw = remember { Animatable(initial) }
-    LaunchedEffect(states) {
-        if (animate) {
+    // La lectura que ya estaba al entrar no gira; solo una que llegue después.
+    var shownReading by remember { mutableStateOf(readingKey) }
+    LaunchedEffect(states, readingKey) {
+        val spin = CarSceneModel.shouldSpin(shownReading, readingKey, animate)
+        shownReading = readingKey
+        if (spin) {
             yaw.snapTo(initial + ENTRY_TURN)
             yaw.animateTo(initial, tween(durationMillis = ENTRY_MS, easing = FastOutSlowInEasing))
         } else {

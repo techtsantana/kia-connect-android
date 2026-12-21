@@ -116,7 +116,7 @@ internal fun DashboardScreen(
             }
         }
 
-        CarView(CarDiagram.states(loaded), animate = motion)
+        CarView(CarDiagram.states(loaded), readingKey = (current as? Load.Loaded<StatusView>)?.fetchedAtMillis, animate = motion)
 
         val columns = AppLayout.cardColumns(spec)
         for (row in DashboardFormat.cards(loaded, vehicle.engineType).chunked(columns)) {

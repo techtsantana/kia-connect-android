@@ -349,7 +349,7 @@ class UiRulesTest {
     }
 
     /**
-     * CA31 de #27 (S13): la marca de arranque es un fichero vacío: solo se crea, se consulta y se borra. Fuera de
+     * CA29 de #27 (S13): la marca de arranque es un fichero vacío: solo se crea, se consulta y se borra. Fuera de
      * CarScene.kt, ningún fichero de `ui/` crea ni escribe ficheros. `File(` con límite de palabra: `importFromFile(` no cuenta.
      */
     @Test
@@ -398,6 +398,24 @@ class UiRulesTest {
         for (leak in listOf("e.message", "e.toString", "printStackTrace", "throw e", "Log.") + listOf("e.cause", "(e)")) {
             assertTrue("$CAR_SCENE usa la excepción: $leak", !text.contains(leak))
         }
+    }
+
+    /**
+     * Revisión de #27 (hallazgo 1): en CarScene.kt la marca de arranque solo se borra después de que el driver haya
+     * ejecutado lo enviado. La última sentencia de código antes de cada `CarSceneGuard.clear(` es `engine.flushAndWait()`
+     * (primer frame) o `engine.destroy()` (cierre del motor, que también espera al driver).
+     */
+    @Test
+    fun carSceneMarkClearedAfterDriver() {
+        val lines = read(javaRoot(), CAR_SCENE).lines()
+        val clears = lines.withIndex().filter { it.value.contains("CarSceneGuard.clear(") }
+        assertEquals("$CAR_SCENE: CarSceneGuard.clear(", 2, clears.size)
+        val previous = clears.map { (index, _) ->
+            lines.subList(0, index).map { it.trim() }.last { it.isNotEmpty() && !it.startsWith("//") }
+        }
+        assertEquals(setOf("engine.flushAndWait()", "engine.destroy()"), previous.toSet())
+        val ui = File(javaRoot(), UI)
+        assertEquals(listOf("home/CarScene.kt", "home/SettingsScreen.kt"), filesContaining(ui, "CarSceneGuard.clear("))
     }
 
     /** CA26 de #27 (S5): `res/` solo con los directorios permitidos; `raw/` solo el modelo y `font/` solo la fuente. */

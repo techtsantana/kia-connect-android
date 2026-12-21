@@ -7,8 +7,11 @@ import android.view.Surface
 import android.view.TextureView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -50,7 +53,8 @@ import java.nio.ByteOrder
  * frames se piden solo cuando [RenderScheduler] lo dice (nada de bucle continuo) y se dejan de pedir con la app en
  * segundo plano. Solo se carga el recurso `car_v1.glb`, el modelo propio empaquetado; al motor solo le llegan colores y
  * ángulos, ningún dato del coche ni de la cuenta. Si el arranque falla con una excepción, se llama a [onFailed] y
- * Inicio pasa a la silueta 2D; la marca de arranque queda puesta.
+ * Inicio pasa a la silueta 2D; la marca de arranque queda puesta. La marca solo se borra cuando el driver ha ejecutado el
+ * primer frame con el modelo (`engine.flushAndWait()` justo antes).
  */
 @Composable
 internal fun CarScene(
@@ -63,36 +67,43 @@ internal fun CarScene(
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val failed = rememberUpdatedState(onFailed)
-    val scene = remember { CarRenderer.create(context) }
-    if (scene == null) {
-        LaunchedEffect(Unit) { failed.value() }
-        return
+    // El motor se crea en el efecto, no en la composición: solo existe si la composición se aplica, y su onDispose
+    // lo destruye siempre (revisión de #27, hallazgo 3).
+    var scene by remember { mutableStateOf<CarRenderer?>(null) }
+    DisposableEffect(Unit) {
+        val created = CarRenderer.create(context)
+        if (created == null) failed.value() else scene = created
+        onDispose {
+            scene = null
+            created?.destroy()
+        }
     }
-    DisposableEffect(scene, lifecycle) {
+    val current = scene ?: return
+    // El observador sigue al LifecycleOwner actual sin destruir el motor (hallazgo 4).
+    DisposableEffect(current, lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> scene.start()
-                Lifecycle.Event.ON_STOP -> scene.stop()
+                Lifecycle.Event.ON_START -> current.start()
+                Lifecycle.Event.ON_STOP -> current.stop()
                 else -> Unit
             }
         }
         lifecycle.addObserver(observer)
-        onDispose {
-            lifecycle.removeObserver(observer)
-            scene.destroy()
-        }
+        onDispose { lifecycle.removeObserver(observer) }
     }
-    SideEffect { scene.update(looks, camera, palette) }
-    AndroidView(
-        factory = { ctx ->
-            TextureView(ctx).apply {
-                isOpaque = false
-                importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-                scene.attach(this)
-            }
-        },
-        modifier = modifier,
-    )
+    SideEffect { current.update(looks, camera, palette) }
+    key(current) {
+        AndroidView(
+            factory = { ctx ->
+                TextureView(ctx).apply {
+                    isOpaque = false
+                    importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    current.attach(this)
+                }
+            },
+            modifier = modifier,
+        )
+    }
 }
 
 /** Silueta 2D o coche 3D según el móvil y la marca de arranque (#27). */
@@ -243,6 +254,9 @@ private class CarRenderer private constructor(
             renderer.endFrame()
             if (!firstFrame) {
                 firstFrame = true
+                // La marca solo se borra cuando el driver ha ejecutado de verdad este primer frame (compilación de los
+                // shaders y primer dibujo, en su propio hilo): flushAndWait bloquea hasta entonces, una sola vez.
+                engine.flushAndWait()
                 CarSceneGuard.clear(context)
             }
             if (scheduler.onFrameRendered()) requestFrame()
@@ -322,7 +336,8 @@ private class CarRenderer private constructor(
         engine.destroyCameraComponent(cameraEntity)
         EntityManager.get().destroy(cameraEntity)
         engine.destroy()
-        // Cerrado sin fallos: el siguiente arranque puede volver a usar el motor.
+        // engine.destroy() espera a que el driver termine todo lo enviado: si se llega aquí, el proceso no se ha caído
+        // en el motor y se puede quitar la marca (aunque no llegara a pintarse ningún frame).
         CarSceneGuard.clear(context)
     }
 

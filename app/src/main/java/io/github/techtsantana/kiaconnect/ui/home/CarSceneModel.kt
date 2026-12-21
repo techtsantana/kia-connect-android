@@ -124,6 +124,13 @@ object CarSceneModel {
         return if (right > left) -DEFAULT_YAW else DEFAULT_YAW
     }
 
+    /**
+     * Giro de entrada (#27): solo si hay animaciones y llega una lectura distinta de la que se mostraba ([previous] es la
+     * de la entrada en Inicio o la última que giró). Sin lectura, o con la misma, no gira.
+     */
+    fun shouldSpin(previous: Long?, current: Long?, animate: Boolean): Boolean =
+        animate && current != null && current != previous
+
     /** En (−180, 180]. */
     fun normalizeYaw(yaw: Float): Float {
         var y = yaw % 360f
