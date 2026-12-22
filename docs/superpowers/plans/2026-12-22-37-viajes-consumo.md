@@ -1,6 +1,6 @@
 # Plan — #37 · Resumir viajes y consumo con comparación entre meses
 
-Fecha: 2026-12-23. Estado: **plan aprobado por Tomás** (revisión 2), con la **opción (a)** de la pregunta 1: el viaje más largo sale solo de los
+Fecha: 2026-12-23. Estado: **implementado y documentado en `feat/37-viajes-consumo`; sin mergear, y con Q-T37 pendiente.** Plan aprobado por Tomás (revisión 2), con la **opción (a)** de la pregunta 1: el viaje más largo sale solo de los
 días abiertos en la visita, diciendo cuántos son. No hay botón para leer todo el mes. Lo que el código cambió está en «Desviaciones del
 implementer», al final.
 
