@@ -54,19 +54,20 @@ object CarEnvironment {
 
     /**
      * Las seis caras de un nivel, RGB float contiguas, en el orden +X, -X, +Y, -Y, +Z, -Z y por filas; la dirección de cada
-     * texel sigue la tabla de caras de OpenGL ES 3.0. Tamaño: 6 · s² · 3, con s = FACE_SIZE >> level.
+     * texel sigue la tabla de caras de OpenGL ES 3.0. Tamaño: 6 · s² · 3, con s = FACE_SIZE >> level. Cada llamada devuelve
+     * un array nuevo; los de los dos temas salen de lo ya calculado ([studio]).
      */
     fun faces(level: Int, floorScale: Float = 1f): FloatArray {
-        val size = FACE_SIZE shr level
-        val out = FloatArray(6 * size * size * 3)
-        var at = 0
+        val shades = studio(floorScale).levels[level]
+        val texels = shades.side.size
+        val out = FloatArray(6 * texels * 3)
         for (face in 0 until 6) {
-            for (row in 0 until size) {
-                for (column in 0 until size) {
-                    val value = radiance(height(face, column, row, size), level, floorScale)
-                    for (channel in value) out[at++] = channel
-                }
+            val shade = when (face) {
+                UP -> shades.up
+                DOWN -> shades.down
+                else -> shades.side
             }
+            for (i in 0 until texels) out.fill(shade[i], (face * texels + i) * 3, (face * texels + i) * 3 + 3)
         }
         return out
     }
@@ -74,9 +75,11 @@ object CarEnvironment {
     /**
      * Armónicos esféricos reales de la radiancia, 3 bandas (27 floats, orden `index(l, m) = l(l + 1) + m`), por integración
      * numérica fija de `radiance(y, 0)`. Signos de la base real habitual: el índice 1 es positivo si hay más luz arriba.
-     * Para el motor, con [toEngineBasis].
+     * Para el motor, con [toEngineBasis]. Cada llamada devuelve un array nuevo.
      */
-    fun radianceSh(floorScale: Float = 1f): FloatArray {
+    fun radianceSh(floorScale: Float = 1f): FloatArray = studio(floorScale).sh.copyOf()
+
+    private fun integrateSh(floorScale: Float): FloatArray {
         val sums = DoubleArray(9)
         val step = 2.0 / SH_STEPS
         for (i in 0 until SH_STEPS) {
@@ -133,12 +136,41 @@ object CarEnvironment {
         val t = 2f * (row + 0.5f) / size - 1f
         val length = sqrt(1f + s * s + t * t)
         val y = when (face) {
-            2 -> 1f / length
-            3 -> -1f / length
+            UP -> 1f / length
+            DOWN -> -1f / length
             else -> -t / length
         }
         return if (FLIP_Y) -y else y
     }
 
+    /** Un canal (es monocromo) de las caras de un nivel. Las cuatro laterales son iguales: su altura no depende de la cara. */
+    private class Shades(val side: FloatArray, val up: FloatArray, val down: FloatArray)
+
+    /** El entorno de un tema, calculado una vez. No sale de este fichero: fuera solo se dan copias. */
+    private class Studio(floorScale: Float) {
+        val levels = List(LEVELS) { level ->
+            Shades(shade(SIDE, level, floorScale), shade(UP, level, floorScale), shade(DOWN, level, floorScale))
+        }
+        val sh = integrateSh(floorScale)
+    }
+
+    private val darkTheme by lazy { Studio(1f) }
+    private val lightTheme by lazy { Studio(FLOOR_SCALE_LIGHT_THEME) }
+
+    /** Solo se guardan los dos temas; cualquier otra escala se calcula cada vez. */
+    private fun studio(floorScale: Float): Studio = when (floorScale) {
+        1f -> darkTheme
+        FLOOR_SCALE_LIGHT_THEME -> lightTheme
+        else -> Studio(floorScale)
+    }
+
+    private fun shade(face: Int, level: Int, floorScale: Float): FloatArray {
+        val size = FACE_SIZE shr level
+        return FloatArray(size * size) { radiance(height(face, it % size, it / size, size), level, floorScale)[0] }
+    }
+
+    private const val SIDE = 0
+    private const val UP = 2
+    private const val DOWN = 3
     private const val SH_STEPS = 4096
 }

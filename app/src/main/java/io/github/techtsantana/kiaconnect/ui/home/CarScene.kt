@@ -167,6 +167,8 @@ private class CarRenderer private constructor(
     private val assetLoader: AssetLoader,
     private val resourceLoader: ResourceLoader,
     private val asset: FilamentAsset,
+    // Dueños de memoria nativa sin otra referencia: si el recolector los finaliza durante un build(), el motor lee memoria liberada.
+    @Suppress("unused") private val nativeOwners: List<Any>,
 ) {
     private val scheduler = RenderScheduler()
     private val uiHelper = UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK)
@@ -406,12 +408,13 @@ private class CarRenderer private constructor(
         fun create(context: Context, floorScale: Float): CarRenderer? {
             if (!CarSceneGuard.markPending(context)) return null
             var engine: Engine? = null
+            val nativeOwners = mutableListOf<Any>()
             return try {
                 Filament.init()
                 Gltfio.init()
-                val built = Engine.Builder().backend(Engine.Backend.OPENGL).build()
+                val built = Engine.Builder().also { nativeOwners += it }.backend(Engine.Backend.OPENGL).build()
                 engine = built
-                build(context, built, floorScale)
+                build(context, built, floorScale, nativeOwners)
             } catch (e: UnsatisfiedLinkError) {
                 engine?.destroy()
                 null
@@ -421,7 +424,7 @@ private class CarRenderer private constructor(
             }
         }
 
-        private fun build(context: Context, engine: Engine, floorScale: Float): CarRenderer {
+        private fun build(context: Context, engine: Engine, floorScale: Float, nativeOwners: MutableList<Any>): CarRenderer {
             val renderer = engine.createRenderer()
             renderer.setClearOptions(Renderer.ClearOptions(0.0, 0.0, 0.0, 0.0, 0, true, true))
             val scene = engine.createScene()
@@ -439,19 +442,20 @@ private class CarRenderer private constructor(
             view.setMultiSampleAntiAliasingOptions(multiSample)
             // Sin sombras dinámicas: nada las recibe. La oclusión y la sombra de contacto van en el modelo.
             view.setShadowingEnabled(false)
-            val colorGrading = ColorGrading.Builder().toneMapper(ToneMapper.PBRNeutral()).build(engine)
+            val toneMapper = ToneMapper.PBRNeutral().also { nativeOwners += it }
+            val colorGrading = ColorGrading.Builder().also { nativeOwners += it }.toneMapper(toneMapper).build(engine)
             view.setColorGrading(colorGrading)
             camera.setExposure(16f, 1f / 125f, 100f)
 
             val sun = entities.create()
-            LightManager.Builder(LightManager.Type.SUN)
+            LightManager.Builder(LightManager.Type.SUN).also { nativeOwners += it }
                 .color(1f, 0.98f, 0.95f)
                 .intensity(SUN_LUX)
                 .direction(SUN_DIRECTION[0], SUN_DIRECTION[1], SUN_DIRECTION[2])
                 .castShadows(false)
                 .build(engine, sun)
             scene.addEntity(sun)
-            val reflections = Texture.Builder()
+            val reflections = Texture.Builder().also { nativeOwners += it }
                 .width(CarEnvironment.FACE_SIZE)
                 .height(CarEnvironment.FACE_SIZE)
                 .levels(CarEnvironment.LEVELS)
@@ -468,7 +472,7 @@ private class CarRenderer private constructor(
                 val pixels = Texture.PixelBufferDescriptor(texels, Texture.Format.RGB, Texture.Type.FLOAT)
                 reflections.setImage(engine, level, 0, 0, 0, side, side, 6, pixels)
             }
-            val indirectLight = IndirectLight.Builder()
+            val indirectLight = IndirectLight.Builder().also { nativeOwners += it }
                 .reflections(reflections)
                 .radiance(3, CarEnvironment.toEngineBasis(CarEnvironment.radianceSh(floorScale)))
                 .intensity(IBL_INTENSITY)
@@ -488,7 +492,7 @@ private class CarRenderer private constructor(
             scene.addEntities(asset.entities)
             return CarRenderer(
                 context, engine, renderer, scene, view, cameraEntity, camera, sun, indirectLight, reflections,
-                colorGrading, materials, assetLoader, resourceLoader, asset,
+                colorGrading, materials, assetLoader, resourceLoader, asset, nativeOwners,
             )
         }
     }

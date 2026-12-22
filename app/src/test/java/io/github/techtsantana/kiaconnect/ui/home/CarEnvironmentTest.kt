@@ -25,6 +25,53 @@ class CarEnvironmentTest {
         }
     }
 
+    /**
+     * Los cuatro laterales son iguales porque el entorno solo depende de `y`: se calcula uno y se repite. Aquí cada texel de
+     * las seis caras se compara con su dirección completa en la tabla de caras de OpenGL ES 3.0.
+     */
+    @Test
+    fun facesFollowCubemapTable() {
+        for (scale in listOf(1f, CarEnvironment.FLOOR_SCALE_LIGHT_THEME) + 0.8f) {
+            for (level in 0 until CarEnvironment.LEVELS) {
+                val size = CarEnvironment.FACE_SIZE shr level
+                val faces = CarEnvironment.faces(level, scale)
+                val face = size * size * 3
+                for (other in listOf(1, 4) + 5) {
+                    assertArrayEquals("Cara $other, nivel $level", faces.copyOfRange(0, face), faces.copyOfRange(other * face, (other + 1) * face), 0f)
+                }
+                for (i in 0 until 6 * size * size) {
+                    val s = 2f * (i % size + 0.5f) / size - 1f
+                    val t = 2f * (i / size % size + 0.5f) / size - 1f
+                    val direction = when (i / (size * size)) {
+                        0 -> floatArrayOf(1f, -t, -s)
+                        1 -> floatArrayOf(-1f, -t, s)
+                        2 -> floatArrayOf(s, 1f, t)
+                        3 -> floatArrayOf(s, -1f, -t)
+                        4 -> floatArrayOf(s, -t, 1f)
+                        else -> floatArrayOf(-s, -t, -1f)
+                    }
+                    val y = direction[1] / kotlin.math.sqrt(direction.map { it * it }.sum())
+                    val expected = CarEnvironment.radiance(y, level, scale)
+                    for (channel in 0..2) assertEquals("Nivel $level, texel $i", expected[channel], faces[3 * i + channel], 1e-4f)
+                }
+            }
+        }
+    }
+
+    /** Lo guardado por tema no se puede cambiar desde fuera. */
+    @Test
+    fun returnedArraysAreCopies() {
+        for (scale in listOf(1f, CarEnvironment.FLOOR_SCALE_LIGHT_THEME)) {
+            val faces = CarEnvironment.faces(3, scale)
+            val sh = CarEnvironment.radianceSh(scale)
+            CarEnvironment.faces(3, scale).fill(-1f)
+            CarEnvironment.radianceSh(scale).fill(-1f)
+            assertArrayEquals(faces, CarEnvironment.faces(3, scale), 0f)
+            assertArrayEquals(sh, CarEnvironment.radianceSh(scale), 0f)
+            assertTrue(faces.all { it > 0f } && sh[0] > 0f)
+        }
+    }
+
     /** La cara +Y (la tercera) es más clara que la -Y, y las filas de arriba de una cara lateral miran al cielo. */
     @Test
     fun skyBrighterThanFloor() {

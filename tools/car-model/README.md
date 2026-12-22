@@ -9,13 +9,16 @@
   un SUV compacto**; no salen de la ficha de ningún coche.
 - No se ha usado ninguna referencia, plano, foto, escaneo ni modelo 3D de ningún coche.
 
-| Cota de partida | Metros |
+| Cota nominal | Metros |
 |---|---|
-| Largo, ancho y batalla | 4,22, 1,85 y 2,65 |
+| Largo y ancho (`LENGTH` y `WIDTH`) | 4,22 y 1,85 |
+| Batalla | 2,65 |
 | Vía | 1,58 |
 | Altura libre | 0,18 |
 | Radio de rueda y de llanta | 0,375 y 0,292 |
 | **Resultado**, sin la sombra: largo, ancho con retrovisores y alto | 4,252, 2,044 y 1,614 |
+
+`LENGTH` y `WIDTH` solo dan el tamaño de la sombra: cambiarlas no mueve la carrocería, que sale de sus propias funciones.
 
 ### Sin rasgos de marca
 

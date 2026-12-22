@@ -319,6 +319,22 @@ class CarModelGlbTest {
         }
     }
 
+    /** Las cajas de los demás casos salen del `min`/`max` declarado: tiene que ser el de los vértices de verdad. */
+    @Test
+    fun declaredBoxesMatchVertices() {
+        val declared = boxes()
+        val meshes = geometry()
+        assertEquals(meshes.keys, declared.keys)
+        for ((name, mesh) in meshes) {
+            val (min, max) = declared.getValue(name)
+            for (axis in 0..2) {
+                val values = (0 until mesh.count).map { mesh.position(it)[axis] }
+                assertEquals("$name: mínimo del eje $axis", values.min(), min[axis], 1e-6)
+                assertEquals("$name: máximo del eje $axis", values.max(), max[axis], 1e-6)
+            }
+        }
+    }
+
     /** Malla de una pieza leída del BIN. */
     private class Geometry(val positions: FloatArray, val normals: FloatArray, val indices: IntArray) {
         val count = positions.size / 3

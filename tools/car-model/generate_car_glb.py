@@ -32,6 +32,7 @@ GENERATOR = "kia-connect car-model v2"
 # Cotas (m), redondas e inventadas.
 # ---------------------------------------------------------------------------------------------------------------
 
+# LENGTH y WIDTH solo dan el tamaño de la sombra: cambiarlas no mueve la carrocería, que sale de sus funciones.
 LENGTH = 4.22
 WIDTH = 1.85
 WHEEL_BASE = 2.65
