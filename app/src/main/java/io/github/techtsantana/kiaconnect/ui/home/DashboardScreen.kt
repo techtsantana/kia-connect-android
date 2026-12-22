@@ -147,6 +147,7 @@ internal fun DashboardScreen(
         // «Autonomía | Odómetro» (#29, Q5): la autonomía sale del anillo como cifra propia.
         FigureCard(DashboardFormat.figures(loaded))
 
+        DashboardFormat.carNotice(current)?.let { EmptyState(it) }
         CarView(CarDiagram.states(loaded), readingKey = (current as? Load.Loaded<StatusView>)?.fetchedAtMillis, animate = motion)
 
         val columns = AppLayout.cardColumns(spec)

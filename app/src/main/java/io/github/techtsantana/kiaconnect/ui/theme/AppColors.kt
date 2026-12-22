@@ -39,13 +39,15 @@ class Palette(
     /** Borde en degradado de las tarjetas, con alfa. */
     val glassBorderTop: Long,
     val glassBorderBottom: Long,
-    /** Coche en 3D (#27): pintura, cristal (con alfa), neumático, llanta y opacidad de las piezas sin lectura. */
+    /** Coche en 3D (#27, #30): pintura blanca, cristal del modelo (con alfa), neumático, llanta y la opacidad de #27. */
     val carPaint: Long,
     val carGlass: Long,
     val carTire: Long,
     val carRim: Long,
     val carGhostAlpha: Float,
+    /** Cuánto color del nivel lleva la pintura de una pieza con aviso o problema (#30). */
     val carStatusTint: Float,
+    /** Centro del óvalo de suelo bajo el coche en 3D (#30), con alfa; alfa 0 = no se pinta. */
     val carFloor: Long,
     /** Naranja del escalón LOW (#29), entre `problem` y `warning`. */
     val caution: Long,
@@ -76,13 +78,13 @@ object AppColors {
         glassAlpha = 0.72f,
         glassBorderTop = 0x2EFFFFFF,
         glassBorderBottom = 0x0AFFFFFF,
-        carPaint = 0xFF3D7FA6,
-        carGlass = 0x8C0B1A24,
+        carPaint = 0xFFE4E6E4,
+        carGlass = 0xC71C2126,
         carTire = 0xFF16191C,
         carRim = 0xFFB9C3CB,
         carGhostAlpha = 0.28f,
-        carStatusTint = 0f,
-        carFloor = 0L,
+        carStatusTint = 0.55f,
+        carFloor = 0x2EA7B3BD,
         caution = 0xFFFF9A4D,
         barAlpha = 0.92f,
     )
@@ -105,13 +107,13 @@ object AppColors {
         glassAlpha = 0.80f,
         glassBorderTop = 0x1F000000,
         glassBorderBottom = 0x0A000000,
-        carPaint = 0xFF2E6E95,
-        carGlass = 0x8C1B2A36,
+        carPaint = 0xFFE4E6E4,
+        carGlass = 0xC71C2126,
         carTire = 0xFF202428,
         carRim = 0xFFA9B4BD,
         carGhostAlpha = 0.30f,
-        carStatusTint = 0f,
-        carFloor = 0L,
+        carStatusTint = 0.30f,
+        carFloor = 0x00000000,
         caution = 0xFFA54A00,
         barAlpha = 0.92f,
     )
