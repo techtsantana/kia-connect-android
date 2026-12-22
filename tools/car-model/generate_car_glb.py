@@ -262,7 +262,7 @@ def f_ledge(p):
 # Relieves: (contorno, ancho de la pared, altura hacia fuera). La pared queda por dentro del contorno.
 RELIEFS = [(f_lamp_housing, 0.010, -0.024), (f_slot, 0.012, -0.010), (f_grille, 0.012, -0.030),
            (f_intake, 0.014, -0.020), (f_lamp_rear, 0.012, 0.012)]
-RIB_WIDTH, RIB_HEIGHT = 0.014, 0.008
+RIB_WIDTH, RIB_HEIGHT = 0.028, 0.008
 LEDGE_WIDTH, LEDGE_DEPTH = 0.012, 0.015
 
 
@@ -284,10 +284,16 @@ def relief(x, y, z):
     return out
 
 
+# Media anchura en la línea de carácter, anchura de la mezcla que la redondea y alto de la banda que se gira.
+CREASE_K = 0.034
+CREST = 0.9043 + CREASE_K / 6
+CREASE = 0.040
+
+
 def side_width(y, z):
     c = crease(z)
-    low = 0.906 + 0.045 * (y - c) + 0.018 * ease((0.72 - y) / 0.36)
-    return smin(low, 0.906 - 0.38 * (y - c), 0.010)
+    low = CREST + 0.045 * (y - c) + 0.018 * ease((0.72 - y) / 0.36)
+    return smin(low, CREST - 0.38 * (y - c), CREASE_K)
 
 
 def cabin_sides(x, y, z, rear):
@@ -520,7 +526,7 @@ def f_tailgate(p):
 
 def f_rear_glass(p):
     x, y, z = p
-    f = smax(x - 0.665 + 0.36 * (y - 1.17), y - 1.488 + 0.05 * x * x, 0.05)
+    f = smax(x - 0.665 + 0.36 * (y - 1.17), y - 1.488 + 0.10 * x * x, 0.05)
     return max(smax(f, 1.168 - y, 0.05), z + 1.50)
 
 
@@ -536,6 +542,16 @@ def f_crease(p):
     return p[1] - crease(p[2])
 
 
+def f_shoulder(p):
+    """Arista del costado y el frontal con la chapa superior, de la aleta delantera al faro."""
+    x, y, z = p
+    x2 = x * x
+    side = x - side_width(y, z) - PLAN(z)
+    front = z - NOSE(y) + 0.085 * x2 + 0.21 * x2 * x2 * x2
+    # Los topes en z y en y son continuos: un salto dentro de una celda dejaría una grieta.
+    return max(smax(side, front, 0.11) - (y - DECK(z) + 0.052 * x2), 0.90 - z, 0.95 - y)
+
+
 def f_floor(p):
     return p[1] - CLEARANCE - 0.006
 
@@ -545,7 +561,9 @@ def grown(f, d):
 
 
 # Todas las curvas por las que se parte la piel, en orden. Las primeras solo afilan aristas.
-CUTS = [f_floor, f_join, f_crest, grown(f_crease, -0.012), grown(f_crease, 0.012), f_arch, f_cladding, grown(f_cladding, STEP), f_daylight,
+CUTS = [f_floor, f_join, f_crest, f_shoulder, grown(f_shoulder, -0.030), grown(f_shoulder, 0.030),
+        grown(f_crease, -CREASE), f_crease, grown(f_crease, CREASE),
+        f_arch, f_cladding, grown(f_cladding, STEP), f_daylight,
         grown(f_daylight, 0.006), f_window_front, f_window_rear, f_window_quarter, f_door_front,
         grown(f_door_front, SEAM), f_door_rear, grown(f_door_rear, SEAM), f_hood, grown(f_hood, SEAM), f_cowl,
         f_windshield, grown(f_windshield, 0.012), f_roof, grown(f_roof, 0.005), f_sunroof, grown(f_sunroof, 0.010),
@@ -964,10 +982,17 @@ def build_skin(half):
         for i in range(4):
             m = middle(face[i], face[(i + 1) % 4])
             whole += [face[i], m] if m in halves else [face[i]]
+        lined = False
         for owner, poly, center in pieces(skin, whole):
             # La panza plana la pone build_underbody con cuatro caras.
             if owner is not None and center[1] > CLEARANCE + 0.006:
-                emit_skin(half, owner, [(skin.points[i], skin.normal(i)) for i in poly], center)
+                verts = [(skin.points[i], skin.normal(i)) for i in poly]
+                emit_skin(half, owner, verts, center)
+                lined = lined or needs_lining(owner, verts, center)
+        if lined:
+            # Forro oscuro que solo se ve desde dentro: a través de dos cristales no asoman ni el fondo ni el capó.
+            inside = [(skin.points[i], skin.normal(i)) for i in (skin.at(t) for t in whole)]
+            half.polygon("INTERIOR", [(offset(p, n, -0.008), (-n[0], -n[1], -n[2]), 0.7) for p, n in inside])
 
 
 def flat(verts):
@@ -1006,18 +1031,22 @@ def emit_skin(half, owner, verts, center):
     elif glass:
         half.polygon(owner, [(p, n, 1.0) for p, n in verts])
     else:
-        ao = 0.70 if owner == "HOOD" and 0 < f_rib(center) < RIB_WIDTH else 1.0
+        ao = 0.60 if owner == "HOOD" and 0 < f_rib(center) < RIB_WIDTH else 1.0
         half.polygon(owner, [(p, n, ao * occlusion(p, n)) for p, n in verts])
-    if glass and owner != "SUNROOF":
-        # Forro que solo se ve desde dentro: no asoma el fondo ni el capó a través de dos cristales.
-        half.polygon("INTERIOR", [(offset(p, n, -0.020), (-n[0], -n[1], -n[2]), 0.6) for p, n in verts])
     if owner == "REAR_WINDOW":
         # Fondo oscuro tras la luneta y las ventanillas fijas traseras.
         half.polygon("INTERIOR", [(offset(p, n, -0.010), n, 0.6) for p, n in verts])
-    if center[1] > 1.06 and -2.0 < center[2] < 1.25 and (owner == "FRAME" or normal_up(verts) < 0.92) and (
-            owner in ("BODY", "TRUNK", "FRAME", "SEAM") or owner.startswith("DOOR")):
-        # Forro interior oscuro de montantes y techo.
-        half.polygon("INTERIOR", [(offset(p, n, -0.020), (-n[0], -n[1], -n[2]), 0.8) for p, n in verts])
+
+
+def needs_lining(owner, verts, center):
+    """Cristales (salvo el techo solar), montantes y chapa de la cabina, que se verían por dentro."""
+    if owner in ("WINDSHIELD", "REAR_WINDOW", "WINDOW_FRONT", "WINDOW_REAR"):
+        return True
+    if not (center[1] > 1.06 and -2.3 < center[2] < 1.25):
+        return False
+    if owner == "FRAME":
+        return True
+    return normal_up(verts) < 0.92 and (owner in ("BODY", "TRUNK", "SEAM") or owner.startswith("DOOR"))
 
 
 def offset(p, n, d):
@@ -1318,17 +1347,18 @@ def build_underbody(half):
 
 def build_interior(half):
     up = (0.0, 1.0, 0.0)
-    deck = [(0.0, 1.16), (0.70, 1.10), (0.77, 0.80), (0.76, -1.50), (0.66, -1.95), (0.0, -2.02)]
+    deck = [(0.0, 1.18), (0.83, 1.18), (0.84, 0.80), (0.83, -1.40), (0.79, -1.60), (0.74, -1.90), (0.60, -1.99),
+            (0.0, -2.04)]
     half.polygon("INTERIOR", [((x, 1.092, z), up, 0.5) for x, z in deck])
     # Mampara: tapa el vano del motor visto desde dentro.
     half.polygon("INTERIOR", [((x, y, 1.19), (0.0, 0.0, -1.0), 0.5)
                               for x, y in ((0.0, 0.70), (0.80, 0.70), (0.80, 1.105), (0.40, 1.140), (0.0, 1.148))])
     # Techo interior (cortinilla cerrada): oscuro por las dos caras.
-    zs, xs = (0.12, -0.35, -0.80, -1.20), (0.0, 0.30, 0.62)
+    zs, xs = (0.155, -0.10, -0.45, -0.75, -1.02), (0.0, 0.25, 0.50)
     for z0, z1 in zip(zs, zs[1:]):
         for x0, x1 in zip(xs, xs[1:]):
             for side in (1.0, -1.0):
-                half.polygon("INTERIOR", [((x, ROOFLINE(z) - 0.095 * x * x - 0.045, z), (0.0, side, 0.0), 0.7)
+                half.polygon("INTERIOR", [((x, ROOFLINE(z) - 0.075 * x * x - 0.012, z), (0.0, side, 0.0), 0.7)
                                           for x, z in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))])
     rounded_block(half, "INTERIOR", (0.355, 1.10, 0.70), (0.345, 0.070, 0.16), rows=6, columns=12)
     for z, h in ((-0.25, 0.19), (-1.12, 0.16)):
