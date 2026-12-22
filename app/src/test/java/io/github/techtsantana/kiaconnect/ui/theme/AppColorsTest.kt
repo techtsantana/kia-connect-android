@@ -115,7 +115,6 @@ class AppColorsTest {
                 val ratio = AppColors.contrast(AppColors.statusColor(palette, level), palette.surface)
                 assertTrue("$name: borde de $level sobre surface = $ratio", ratio >= GRAPHIC)
             }
-            assertTrue("$name: carGhostAlpha", palette.carGhostAlpha in 0.1f..0.6f)
             for (opaque in listOf(palette.carPaint, palette.carTire) + listOf(palette.carRim)) {
                 assertEquals("$name: color del coche opaco", 0xFFL, (opaque shr 24) and 0xFF)
             }
