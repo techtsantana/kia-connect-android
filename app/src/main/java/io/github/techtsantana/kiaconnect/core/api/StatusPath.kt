@@ -7,7 +7,7 @@ package io.github.techtsantana.kiaconnect.core.api
  * «Campos sin interpretar». Solo hojas, nunca un objeto (`StatusPathTest`).
  */
 internal enum class StatusPath(val path: String) {
-    // Fecha y marcha del motor
+    // Fecha, listo para conducir y odómetro
     DATE("Date"),
     LOCATION_YEAR("Location.TimeStamp.Year"),
     LOCATION_MONTH("Location.TimeStamp.Mon"),
@@ -17,6 +17,14 @@ internal enum class StatusPath(val path: String) {
     LOCATION_SECOND("Location.TimeStamp.Sec"),
     DRIVING_READY("DrivingReady"),
     ODOMETER("Drivetrain.Odometer"),
+
+    // Marcha, modo y alimentación (#36)
+    GEAR_POSITION("Drivetrain.Transmission.GearPosition"),
+    PARKING_POSITION("Drivetrain.Transmission.ParkingPosition"),
+    DRIVING_MODE("Chassis.DrivingMode.State"),
+    ACCESSORY_POWER("Electronics.PowerSupply.Accessory"),
+    IGNITION3_POWER("Electronics.PowerSupply.Ignition3"),
+    SLEEP_MODE("RemoteControl.SleepMode"),
 
     // Combustible y autonomía
     FUEL_LEVEL("Drivetrain.FuelSystem.FuelLevel"),
@@ -96,6 +104,9 @@ internal enum class StatusPath(val path: String) {
     SEAT_PASSENGER("Cabin.Seat.Row1.Passenger.Climate.State"),
     SEAT_REAR_LEFT("Cabin.Seat.Row2.Left.Climate.State"),
     SEAT_REAR_RIGHT("Cabin.Seat.Row2.Right.Climate.State"),
+    WINDSHIELD_HEAT("Body.Windshield.Front.Heat.State"),
+    AIR_CLEANING("Cabin.HVAC.Vent.AirCleaning.Indicator"),
+    STEERING_WHEEL_HEAT_STEP("Cabin.SteeringWheel.Heat.RemoteControl.Step"),
 
     // Avisos
     WASHER_FLUID_LOW("Body.Windshield.Front.WasherFluid.LevelLow"),

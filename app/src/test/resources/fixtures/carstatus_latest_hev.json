@@ -12,7 +12,7 @@
           "Trunk": { "Open": 0 },
           "Sunroof": { "Glass": { "Open": 0 } },
           "Windshield": {
-            "Front": { "Defog": { "State": 0 }, "WasherFluid": { "LevelLow": 0 } },
+            "Front": { "Defog": { "State": 0 }, "Heat": { "State": 0 }, "WasherFluid": { "LevelLow": 0 } },
             "Rear": { "Defog": { "State": 1 } }
           },
           "Lights": {
@@ -44,9 +44,10 @@
                 "Blower": { "SpeedLevel": 3 }
               }
             },
-            "OutsideTemperature": { "Value": 15, "Unit": 0 }
+            "OutsideTemperature": { "Value": 15, "Unit": 0 },
+            "Vent": { "AirCleaning": { "Indicator": 1 } }
           },
-          "SteeringWheel": { "Heat": { "State": 0 } },
+          "SteeringWheel": { "Heat": { "State": 0, "RemoteControl": { "Step": 2 } } },
           "Seat": {
             "Row1": {
               "Driver": { "Climate": { "State": 2 } },
@@ -70,7 +71,8 @@
             },
             "Tire": { "PressureLow": 0, "PressureUnit": 2 }
           },
-          "Brake": { "Fluid": { "Warning": 0 } }
+          "Brake": { "Fluid": { "Warning": 0 } },
+          "DrivingMode": { "State": "Eco" }
         },
         "Drivetrain": {
           "Odometer": 12345.6,
@@ -80,13 +82,16 @@
             "DTE": { "Total": 600, "Unit": 1 },
             "AverageFuelEconomy": { "Accumulated": 5.2, "Drive": 4.8, "AfterRefuel": 5.0, "Unit": 1 }
           },
-          "InternalCombustionEngine": { "OilLevelWarning": 0 }
+          "InternalCombustionEngine": { "OilLevelWarning": 0 },
+          "Transmission": { "GearPosition": 0, "ParkingPosition": 1 }
         },
         "Electronics": {
           "Battery": { "Level": 90, "SensorReliability": 0, "Auxiliary": { "FailWarning": 0 } },
           "AutoCut": { "BatteryPreWarning": 0 },
-          "FOB": { "LowBattery": 0 }
+          "FOB": { "LowBattery": 0 },
+          "PowerSupply": { "Accessory": 0, "Ignition3": 1 }
         },
+        "RemoteControl": { "SleepMode": 0 },
         "Green": {
           "BatteryManagement": { "BatteryRemain": { "Ratio": 60 } }
         },

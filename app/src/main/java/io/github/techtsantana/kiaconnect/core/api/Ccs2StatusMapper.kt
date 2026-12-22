@@ -37,12 +37,13 @@ internal object Ccs2StatusMapper {
         windows = windows(state),
         hoodOpen = state.bool(StatusPath.HOOD_OPEN),
         trunkOpen = state.bool(StatusPath.TRUNK_OPEN),
-        sunroofOpen = JsonPaths.flag(state.at(StatusPath.SUNROOF_OPEN)),
+        sunroofOpen = state.flag(StatusPath.SUNROOF_OPEN),
         lights = lights(state),
         tires = tires(state),
         battery12v = battery12v(state),
         climate = climate(state),
         warnings = warnings(state),
+        drivingState = drivingState(state),
         notReported = notReported(state),
         raw = state,
     )
@@ -67,6 +68,15 @@ internal object Ccs2StatusMapper {
         StatusField.SEAT_PASSENGER to StatusPath.SEAT_PASSENGER,
         StatusField.SEAT_REAR_LEFT to StatusPath.SEAT_REAR_LEFT,
         StatusField.SEAT_REAR_RIGHT to StatusPath.SEAT_REAR_RIGHT,
+        StatusField.GEAR_POSITION to StatusPath.GEAR_POSITION,
+        StatusField.PARKING_POSITION to StatusPath.PARKING_POSITION,
+        StatusField.DRIVING_MODE to StatusPath.DRIVING_MODE,
+        StatusField.ACCESSORY_POWER to StatusPath.ACCESSORY_POWER,
+        StatusField.IGNITION3_POWER to StatusPath.IGNITION3_POWER,
+        StatusField.SLEEP_MODE to StatusPath.SLEEP_MODE,
+        StatusField.WINDSHIELD_HEAT to StatusPath.WINDSHIELD_HEAT,
+        StatusField.AIR_CLEANING to StatusPath.AIR_CLEANING,
+        StatusField.STEERING_WHEEL_HEAT_STEP to StatusPath.STEERING_WHEEL_HEAT_STEP,
     )
 
     /** Campos cuya ruta no existe o vale `JsonNull`. Un valor presente pero ilegible no cuenta. */
@@ -205,11 +215,17 @@ internal object Ccs2StatusMapper {
             if (open == null && level == null) return null
             return open == true || level == true
         }
+        fun level(openPath: StatusPath, levelPath: StatusPath): Int? =
+            state.int(levelPath)?.takeIf { it > 0 && state.bool(openPath) != true }
         return Windows(
             frontLeftOpen = isOpen(StatusPath.WINDOW_FRONT_LEFT_OPEN, StatusPath.WINDOW_FRONT_LEFT_LEVEL),
             frontRightOpen = isOpen(StatusPath.WINDOW_FRONT_RIGHT_OPEN, StatusPath.WINDOW_FRONT_RIGHT_LEVEL),
             rearLeftOpen = isOpen(StatusPath.WINDOW_REAR_LEFT_OPEN, StatusPath.WINDOW_REAR_LEFT_LEVEL),
             rearRightOpen = isOpen(StatusPath.WINDOW_REAR_RIGHT_OPEN, StatusPath.WINDOW_REAR_RIGHT_LEVEL),
+            frontLeftLevel = level(StatusPath.WINDOW_FRONT_LEFT_OPEN, StatusPath.WINDOW_FRONT_LEFT_LEVEL),
+            frontRightLevel = level(StatusPath.WINDOW_FRONT_RIGHT_OPEN, StatusPath.WINDOW_FRONT_RIGHT_LEVEL),
+            rearLeftLevel = level(StatusPath.WINDOW_REAR_LEFT_OPEN, StatusPath.WINDOW_REAR_LEFT_LEVEL),
+            rearRightLevel = level(StatusPath.WINDOW_REAR_RIGHT_OPEN, StatusPath.WINDOW_REAR_RIGHT_LEVEL),
         )
     }
 
@@ -290,6 +306,9 @@ internal object Ccs2StatusMapper {
             seatPassengerCode = state.int(StatusPath.SEAT_PASSENGER),
             seatRearLeftCode = state.int(StatusPath.SEAT_REAR_LEFT),
             seatRearRightCode = state.int(StatusPath.SEAT_REAR_RIGHT),
+            windshieldHeatOn = state.flag(StatusPath.WINDSHIELD_HEAT),
+            airCleaningIndicatorOn = state.flag(StatusPath.AIR_CLEANING),
+            steeringWheelHeatStep = state.int(StatusPath.STEERING_WHEEL_HEAT_STEP),
         )
     }
 
@@ -306,6 +325,17 @@ internal object Ccs2StatusMapper {
         smartKeyBatteryLow = state.bool(StatusPath.KEY_BATTERY_LOW),
     )
 
+    // --- Marcha y alimentación (#36) -----------------------------------------------------------
+
+    private fun drivingState(state: JsonObject) = DrivingState(
+        gearCode = state.code(StatusPath.GEAR_POSITION),
+        parkingPositionCode = state.code(StatusPath.PARKING_POSITION),
+        drivingMode = DrivingState.cleanMode(JsonPaths.string(state.at(StatusPath.DRIVING_MODE))),
+        accessoryOn = state.flag(StatusPath.ACCESSORY_POWER),
+        ignition3On = state.flag(StatusPath.IGNITION3_POWER),
+        sleepModeOn = state.flag(StatusPath.SLEEP_MODE),
+    )
+
     // --- Atajos sobre JsonPaths ----------------------------------------------------------------
 
     // Solo aceptan StatusPath: leer una ruta que no esté en la lista no compila, y StatusPathTest cierra los atajos.
@@ -316,6 +346,12 @@ internal object Ccs2StatusMapper {
     private fun JsonObject.reports(path: StatusPath): Boolean = at(path).let { it != null && it !is JsonNull }
 
     private fun JsonObject.bool(path: StatusPath): Boolean? = JsonPaths.bool(at(path))
+
+    /** Solo 0/1; cualquier otro valor, null. */
+    private fun JsonObject.flag(path: StatusPath): Boolean? = JsonPaths.flag(at(path))
+
+    /** Un código sin tabla: el entero, o un booleano como 0/1 (`int_or_none` de upstream). */
+    private fun JsonObject.code(path: StatusPath): Int? = int(path) ?: flag(path)?.let { if (it) 1 else 0 }
 
     private fun JsonObject.int(path: StatusPath): Int? = JsonPaths.int(at(path))
 

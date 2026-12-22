@@ -199,15 +199,18 @@ class Ccs2StatusMapperTest {
             fuel = Fuel(null, null, null),
             range = DrivingRange(null, null, null, null),
             doors = Doors(noDoor, noDoor, noDoor, noDoor, null),
-            windows = Windows(null, null, null, null),
+            windows = Windows(null, null, null, null, null, null, null, null),
             hoodOpen = null,
             trunkOpen = null,
             sunroofOpen = null,
             lights = Lights(null, null, null, null, null, null, null, null, null, null, null, null),
             tires = Tires(noTire, noTire, noTire, noTire, null, null, pressureUnitCode = null),
             battery12v = Battery12V(null, null, null),
-            climate = Climate(null, null, null, null, null, null, null, null, null, null, null, null, null),
+            climate = Climate(
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+            ),
             warnings = Warnings(null, null, null, null),
+            drivingState = DrivingState(null, null, null, null, null, null),
             notReported = StatusField.entries.toSet(),
             raw = JsonObject(emptyMap()),
         )
@@ -227,7 +230,7 @@ class Ccs2StatusMapperTest {
             StatusField.TIRE_PRESSURE_REAR_LEFT, StatusField.TIRE_PRESSURE_REAR_RIGHT,
             StatusField.BATTERY_FAIL_WARNING,
             StatusField.OUTSIDE_TEMPERATURE,
-        )
+        ) + NEW_FIELDS
         assertEquals(expected, s.notReported)
         // Lo que sí llega se sigue leyendo.
         assertEquals(35, s.fuel.levelPercent)
@@ -294,5 +297,109 @@ class Ccs2StatusMapperTest {
 
         val noUnit = Ccs2StatusMapper.map(state("""{"Drivetrain":{"FuelSystem":{"DTE":{"Total":500,"Unit":0,"EV":40}}}}"""))
         assertEquals(DrivingRange(null, null, null, null), noUnit.range)
+    }
+
+    /** CA3 de #36: los nueve campos nuevos, y el nivel de cada ventanilla. */
+    @Test
+    fun newFieldsAreMapped() {
+        val hev = status("carstatus_latest_hev.json")
+        assertEquals(DrivingState(0, 1, "Eco", accessoryOn = false, ignition3On = true, sleepModeOn = false), hev.drivingState)
+        assertEquals(false, hev.climate.windshieldHeatOn)
+        assertEquals(true, hev.climate.airCleaningIndicatorOn)
+        assertEquals(2, hev.climate.steeringWheelHeatStep)
+        assertNull(hev.windows.frontLeftLevel)
+        assertEquals(2, hev.windows.frontRightLevel)
+
+        // Booleanos donde otros mandan números.
+        val ice = status("carstatus_latest_ice.json")
+        assertEquals(DrivingState(3, 0, "Normal", accessoryOn = true, ignition3On = false, sleepModeOn = true), ice.drivingState)
+        assertEquals(true, ice.climate.windshieldHeatOn)
+        assertEquals(false, ice.climate.airCleaningIndicatorOn)
+        assertEquals(0, ice.climate.steeringWheelHeatStep)
+        assertNull(ice.windows.frontRightLevel)
+
+        // Con la ventanilla abierta del todo, el nivel sobra.
+        val open = Ccs2StatusMapper.map(state("""{"Cabin":{"Window":{"Row2":{"Left":{"Open":1,"OpenLevel":3}}}}}"""))
+        assertEquals(true, open.windows.rearLeftOpen)
+        assertNull(open.windows.rearLeftLevel)
+
+        for (part in listOf(hev.drivingState, hev.windows, hev.climate)) {
+            assertEquals("${part::class.simpleName}(<redactado>)", part.toString())
+        }
+        assertTrue(hev.toString().endsWith("raw=<omitido>)"))
+        assertTrue(hev.toString().contains("drivingState=DrivingState(<redactado>)"))
+    }
+
+    /** CA4 de #36: sin clave o con `null` no llegan; con un valor ilegible llegan, pero sin lectura. */
+    @Test
+    fun newFieldsMissingOrUnreadable() {
+        for (value in listOf(null, "null")) {
+            val s = if (value == null) Ccs2StatusMapper.map(state("{}")) else Ccs2StatusMapper.map(newFields(value))
+            assertTrue("valor $value", s.notReported.containsAll(NEW_FIELDS))
+            assertNoNewValues(s)
+        }
+
+        val weird = Ccs2StatusMapper.map(newFields("\"¿raro? 2020\""))
+        assertTrue(weird.notReported.none { it in NEW_FIELDS })
+        assertNoNewValues(weird)
+
+        // Un 2 no es ni encendido ni apagado en los campos de 0/1.
+        val two = Ccs2StatusMapper.map(newFields("2"))
+        assertTrue(two.notReported.none { it in NEW_FIELDS })
+        val driving = two.drivingState
+        for (flag in listOf(driving.accessoryOn, driving.ignition3On, driving.sleepModeOn) +
+            listOf(two.climate.windshieldHeatOn, two.climate.airCleaningIndicatorOn)) {
+            assertNull(flag)
+        }
+        assertEquals(2, driving.gearCode)
+        assertEquals("2", driving.drivingMode)
+    }
+
+    /** El modo de conducción solo pasa si es un nombre corto o un código de hasta tres cifras. */
+    @Test
+    fun drivingModeIsCleaned() {
+        assertEquals("Eco", DrivingState.cleanMode(" Eco "))
+        assertEquals("Sport+", DrivingState.cleanMode("Sport+"))
+        assertEquals("12", DrivingState.cleanMode("12"))
+        for (bad in listOf(null, "", "1234", "a".repeat(17), "Eco\nX", "¿Eco?", "a@b.c")) {
+            assertNull(DrivingState.cleanMode(bad))
+        }
+    }
+
+    /** Consumo sin ninguna de sus cuatro hojas: null, aunque llegue el objeto vacío. */
+    @Test
+    fun economyNeedsOneLeaf() {
+        fun economy(json: String) =
+            Ccs2StatusMapper.map(state("""{"Drivetrain":{"FuelSystem":{"AverageFuelEconomy":$json}}}""")).fuel.averageEconomy
+        assertNull(economy("{}"))
+        assertNull(economy("""{"Other":1}"""))
+        assertEquals(FuelEconomy(null, null, null, 1), economy("""{"Unit":1}"""))
+    }
+
+    /** Un estado con las nueve rutas nuevas y el mismo [value] en todas. */
+    private fun newFields(value: String): JsonObject = state(
+        """{"Drivetrain":{"Transmission":{"GearPosition":$value,"ParkingPosition":$value}},""" +
+            """"Chassis":{"DrivingMode":{"State":$value}},""" +
+            """"Electronics":{"PowerSupply":{"Accessory":$value,"Ignition3":$value}},""" +
+            """"RemoteControl":{"SleepMode":$value},""" +
+            """"Body":{"Windshield":{"Front":{"Heat":{"State":$value}}}},""" +
+            """"Cabin":{"HVAC":{"Vent":{"AirCleaning":{"Indicator":$value}}},""" +
+            """"SteeringWheel":{"Heat":{"RemoteControl":{"Step":$value}}}}}""",
+    )
+
+    private fun assertNoNewValues(s: VehicleStatus) {
+        assertEquals(DrivingState(null, null, null, null, null, null), s.drivingState)
+        assertNull(s.climate.windshieldHeatOn)
+        assertNull(s.climate.airCleaningIndicatorOn)
+        assertNull(s.climate.steeringWheelHeatStep)
+    }
+
+    private companion object {
+        /** Los campos opcionales de #36. */
+        val NEW_FIELDS = setOf(
+            StatusField.GEAR_POSITION, StatusField.PARKING_POSITION, StatusField.DRIVING_MODE,
+            StatusField.ACCESSORY_POWER, StatusField.IGNITION3_POWER, StatusField.SLEEP_MODE,
+            StatusField.WINDSHIELD_HEAT, StatusField.AIR_CLEANING, StatusField.STEERING_WHEEL_HEAT_STEP,
+        )
     }
 }

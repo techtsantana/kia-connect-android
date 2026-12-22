@@ -36,6 +36,7 @@ data class VehicleStatus(
     val battery12v: Battery12V,
     val climate: Climate,
     val warnings: Warnings,
+    val drivingState: DrivingState,
     /**
      * Campos opcionales que no llegan (#20): su ruta no existe en `state.Vehicle` o vale `null`. Una clave presente con
      * un valor que no se entiende no está aquí: es «sin lectura».
@@ -49,10 +50,11 @@ data class VehicleStatus(
         "VehicleStatus(updatedAt=$updatedAt, engineRunning=$engineRunning, odometerKm=$odometerKm, " +
             "fuel=$fuel, range=$range, doors=$doors, windows=$windows, hoodOpen=$hoodOpen, " +
             "trunkOpen=$trunkOpen, sunroofOpen=$sunroofOpen, lights=$lights, tires=$tires, " +
-            "battery12v=$battery12v, climate=$climate, warnings=$warnings, notReported=$notReported, raw=<omitido>)"
+            "battery12v=$battery12v, climate=$climate, warnings=$warnings, drivingState=$drivingState, " +
+            "notReported=$notReported, raw=<omitido>)"
 }
 
-/** Campos opcionales cuya clave puede no llegar según el coche (#20). */
+/** Campos opcionales cuya clave puede no llegar según el coche (#20, ampliados en #36). */
 enum class StatusField {
     RANGE_EV, RANGE_ICE,
     ECONOMY_ACCUMULATED, ECONOMY_DRIVE, ECONOMY_AFTER_REFUEL,
@@ -61,6 +63,37 @@ enum class StatusField {
     BATTERY_FAIL_WARNING,
     OUTSIDE_TEMPERATURE,
     SEAT_DRIVER, SEAT_PASSENGER, SEAT_REAR_LEFT, SEAT_REAR_RIGHT,
+    GEAR_POSITION, PARKING_POSITION, DRIVING_MODE,
+    ACCESSORY_POWER, IGNITION3_POWER, SLEEP_MODE,
+    WINDSHIELD_HEAT, AIR_CLEANING, STEERING_WHEEL_HEAT_STEP,
+}
+
+/**
+ * Marcha, modo de conducción y alimentación (#36). Es lo último que envió el coche: **no** dice si está frenado,
+ * inmovilizado ni apagado. Los dos códigos no tienen tabla conocida.
+ */
+data class DrivingState(
+    /** `Transmission.GearPosition`, sin tabla. */
+    val gearCode: Int?,
+    /** `Transmission.ParkingPosition`, sin tabla. Es de la transmisión, no el freno de estacionamiento. */
+    val parkingPositionCode: Int?,
+    /** El texto del coche («Eco»…) o un código de hasta tres cifras; ver [cleanMode]. */
+    val drivingMode: String?,
+    val accessoryOn: Boolean?,
+    /** Línea IGN3. No equivale a «contacto dado». */
+    val ignition3On: Boolean?,
+    val sleepModeOn: Boolean?,
+) {
+    override fun toString(): String = "DrivingState(<redactado>)"
+
+    internal companion object {
+        private val MODE_TEXT = Regex("[A-Za-z][A-Za-z0-9+ _-]{0,15}")
+        private val MODE_CODE = Regex("[0-9]{1,3}")
+
+        /** [text] recortado, si es un nombre corto o un código de hasta tres cifras; si no, null. */
+        fun cleanMode(text: String?): String? =
+            text?.trim()?.takeIf { MODE_TEXT.matches(it) || MODE_CODE.matches(it) }
+    }
 }
 
 data class Fuel(val levelPercent: Int?, val lowWarning: Boolean?, val averageEconomy: FuelEconomy?)
@@ -84,7 +117,14 @@ data class Windows(
     val frontRightOpen: Boolean?,
     val rearLeftOpen: Boolean?,
     val rearRightOpen: Boolean?,
-)
+    /** `OpenLevel` si es mayor que 0 y `Open` no dice que está abierta del todo; si no, null. Sin tabla en Europa (#36). */
+    val frontLeftLevel: Int?,
+    val frontRightLevel: Int?,
+    val rearLeftLevel: Int?,
+    val rearRightLevel: Int?,
+) {
+    override fun toString(): String = "Windows(<redactado>)"
+}
 
 data class Lights(
     val headLampSystemWarning: Boolean?,
@@ -132,7 +172,15 @@ data class Climate(
     val seatPassengerCode: Int?,
     val seatRearLeftCode: Int?,
     val seatRearRightCode: Int?,
-)
+    /** Solo 0/1 (#36). */
+    val windshieldHeatOn: Boolean?,
+    /** Indicador del purificador de aire, solo 0/1: no prueba que esté funcionando. */
+    val airCleaningIndicatorOn: Boolean?,
+    /** Nivel del volante en el clima remoto, sin tabla. [steeringWheelHeatOn] es el dato de encendido. */
+    val steeringWheelHeatStep: Int?,
+) {
+    override fun toString(): String = "Climate(<redactado>)"
+}
 
 data class Warnings(
     val washerFluidLow: Boolean?,
