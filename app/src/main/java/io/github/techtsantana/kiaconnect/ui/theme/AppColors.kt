@@ -11,6 +11,12 @@ enum class StatusLevel(val label: String) {
     UNKNOWN("Sin lectura"),
 }
 
+/**
+ * Escalón de un nivel continuo (#29), de peor a mejor. Nunca se muestra solo con color: el texto lo da `LevelBands`
+ * (ui/home) y el icono, la insignia.
+ */
+enum class LevelBand { CRITICAL, LOW, MEDIUM, HIGH }
+
 /** Colores ARGB (0xAARRGGBB). Sin Compose ni android.*: se prueban en JVM. */
 class Palette(
     val background: Long,
@@ -39,6 +45,10 @@ class Palette(
     val carTire: Long,
     val carRim: Long,
     val carGhostAlpha: Float,
+    /** Naranja del escalón LOW (#29), entre `problem` y `warning`. */
+    val caution: Long,
+    /** Opacidad de la barra inferior sobre el degradado (#29; antes una constante de HomeNavigationBar.kt). */
+    val barAlpha: Float,
 )
 
 /**
@@ -69,6 +79,8 @@ object AppColors {
         carTire = 0xFF16191C,
         carRim = 0xFFB9C3CB,
         carGhostAlpha = 0.28f,
+        caution = 0xFFFF9A4D,
+        barAlpha = 0.92f,
     )
 
     val Light = Palette(
@@ -94,6 +106,8 @@ object AppColors {
         carTire = 0xFF202428,
         carRim = 0xFFA9B4BD,
         carGhostAlpha = 0.30f,
+        caution = 0xFFA54A00,
+        barAlpha = 0.92f,
     )
 
     /** INFO → primary. */
@@ -103,6 +117,35 @@ object AppColors {
         StatusLevel.PROBLEM -> palette.problem
         StatusLevel.INFO -> palette.primary
         StatusLevel.UNKNOWN -> palette.unknown
+    }
+
+    /** CRITICAL → problem, LOW → caution, MEDIUM → warning, HIGH → ok (#29). */
+    fun bandColor(palette: Palette, band: LevelBand): Long = when (band) {
+        LevelBand.CRITICAL -> palette.problem
+        LevelBand.LOW -> palette.caution
+        LevelBand.MEDIUM -> palette.warning
+        LevelBand.HIGH -> palette.ok
+    }
+
+    /** Color de texto e iconos por defecto sobre cualquier superficie de la app: `onSurface` (#29). */
+    fun contentColor(palette: Palette): Long = palette.onSurface
+
+    /**
+     * Todos los fondos reales donde va texto (#29), opacos: los cinco de la paleta y el cristal ([Palette.glassAlpha]) y la
+     * barra inferior ([Palette.barAlpha]) compuestos sobre los dos extremos del degradado.
+     */
+    fun textBackgrounds(palette: Palette): Map<String, Long> {
+        val opaque = mapOf("background" to palette.background, "surface" to palette.surface) +
+            mapOf("surfaceHigh" to palette.surfaceHigh) +
+            mapOf("backgroundTop" to palette.backgroundTop, "backgroundBottom" to palette.backgroundBottom)
+        val stops = mapOf("backgroundTop" to palette.backgroundTop, "backgroundBottom" to palette.backgroundBottom)
+        val composed = stops.flatMap { (stop, bg) ->
+            listOf(
+                "cristal sobre $stop" to composite(palette.surface, palette.glassAlpha, bg),
+                "barra sobre $stop" to composite(palette.surface, palette.barAlpha, bg),
+            )
+        }.toMap()
+        return opaque + composed
     }
 
     /**

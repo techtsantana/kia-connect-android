@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** CA1 y CA2 de #21: contraste WCAG de las dos paletas y etiqueta de cada nivel. */
+/** CA1 y CA2 de #21: contraste WCAG de las dos paletas y etiqueta de cada nivel; CA2-CA4 de #29: contenido y escalones. */
 class AppColorsTest {
 
     @Test
@@ -140,6 +140,78 @@ class AppColorsTest {
             val colors = levels.map { AppColors.statusColor(palette, it) }
             assertEquals("$name: colores de estado distintos", colors.size, colors.toSet().size)
         }
+    }
+
+    /** CA2 de #29: el color de contenido por defecto es `onSurface`, no el negro de Compose. */
+    @Test
+    fun contentColorIsOnSurface() {
+        for ((name, palette) in palettes()) {
+            assertEquals(name, palette.onSurface, AppColors.contentColor(palette))
+            assertTrue("$name: onSurface no es negro", palette.onSurface != 0xFF000000)
+        }
+    }
+
+    /** CA3 de #29: los 8 colores de texto (con `caution`) sobre los 9 fondos reales de cada tema, ≥ 4,5:1. */
+    @Test
+    fun allTextBackgroundsMeetAA() {
+        for ((name, palette) in palettes()) {
+            val backgrounds = AppColors.textBackgrounds(palette)
+            assertEquals("$name: fondos", 9, backgrounds.size)
+            for ((background, bg) in backgrounds) assertEquals("$name: $background opaco", 0xFFL, (bg shr 24) and 0xFF)
+            val texts = texts(palette) + mapOf("caution" to palette.caution)
+            assertEquals(8, texts.size)
+            for ((text, fg) in texts) {
+                for ((background, bg) in backgrounds) {
+                    val ratio = AppColors.contrast(fg, bg)
+                    assertTrue("$name: $text sobre $background = $ratio", ratio >= AA)
+                }
+            }
+        }
+    }
+
+    /** CA3 de #29: el color de cada escalón, como texto de su insignia, sobre todos los fondos. */
+    @Test
+    fun bandColorsMeetAA() {
+        for ((name, palette) in palettes()) {
+            for (band in LevelBand.entries) {
+                val fg = AppColors.bandColor(palette, band)
+                assertEquals("$name $band opaco", 0xFFL, (fg shr 24) and 0xFF)
+                for ((background, bg) in AppColors.textBackgrounds(palette)) {
+                    val ratio = AppColors.contrast(fg, bg)
+                    assertTrue("$name: $band sobre $background = $ratio", ratio >= AA)
+                }
+            }
+        }
+    }
+
+    /** CA4 de #29: el arco de cada escalón frente a la pista del anillo (`surfaceHigh`), ≥ 3:1 (WCAG 1.4.11). */
+    @Test
+    fun bandArcsMeetGraphicContrast() {
+        for ((name, palette) in palettes()) {
+            for (band in LevelBand.entries) {
+                val ratio = AppColors.contrast(AppColors.bandColor(palette, band), palette.surfaceHigh)
+                assertTrue("$name: arco $band sobre la pista = $ratio", ratio >= GRAPHIC)
+            }
+        }
+    }
+
+    /** CA4 de #29: cuatro colores distintos, del rojo al verde, en cada paleta. */
+    @Test
+    fun bandsAreDistinct() {
+        assertEquals(4, LevelBand.entries.size)
+        for ((name, palette) in palettes()) {
+            val colors = LevelBand.entries.map { AppColors.bandColor(palette, it) }
+            assertEquals("$name: colores de escalón distintos", colors.size, colors.toSet().size)
+            assertEquals(palette.problem, AppColors.bandColor(palette, LevelBand.CRITICAL))
+            assertEquals(palette.caution, AppColors.bandColor(palette, LevelBand.LOW))
+            assertEquals(palette.warning, AppColors.bandColor(palette, LevelBand.MEDIUM))
+            assertEquals(palette.ok, AppColors.bandColor(palette, LevelBand.HIGH))
+        }
+    }
+
+    @Test
+    fun barAlphaInRange() {
+        for ((name, palette) in palettes()) assertTrue("$name: barAlpha", palette.barAlpha in 0.85f..1f)
     }
 
     private fun palettes(): List<Pair<String, Palette>> = listOf("Dark" to AppColors.Dark, "Light" to AppColors.Light)

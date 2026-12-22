@@ -2,6 +2,7 @@ package io.github.techtsantana.kiaconnect.ui.home
 
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,7 +40,7 @@ internal fun LocationScreen(
         ScreenTitle(stringResource(R.string.location_title))
         when (val current = location) {
             Load.Idle, Load.Loading -> LoadingRow(stringResource(R.string.location_loading))
-            Load.NoData -> StatusText(stringResource(R.string.location_none))
+            Load.NoData -> EmptyState(stringResource(R.string.location_none))
             is Load.Failed -> LoadFailure(current, data::refreshLocation, callbacks)
             is Load.Loaded -> {
                 val place = current.value
@@ -49,19 +50,19 @@ internal fun LocationScreen(
                 val time = place.time?.let { dateTime(it.toEpochMilli(), zone) } ?: StatusFormat.UNKNOWN_TIME
                 GlassCard(modifier = Modifier.fillMaxWidth()) {
                     if (hasPosition && latitude != null && longitude != null) {
-                        Text(stringResource(R.string.location_latitude, degrees(latitude)))
-                        Text(stringResource(R.string.location_longitude, degrees(longitude)))
+                        Text(stringResource(R.string.location_latitude, degrees(latitude)), style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(R.string.location_longitude, degrees(longitude)), style = MaterialTheme.typography.bodyLarge)
                     } else {
                         StatusText(stringResource(R.string.location_none))
                     }
-                    Text(stringResource(R.string.location_time, time))
-                    Text(stringResource(R.string.home_fetched, clockTime(current.fetchedAtMillis, zone)))
+                    Text(stringResource(R.string.location_time, time), style = MaterialTheme.typography.bodyMedium)
+                    SecondaryText(stringResource(R.string.home_fetched, clockTime(current.fetchedAtMillis, zone)))
                 }
                 if (hasPosition && activity != null) {
                     IconWideButton(R.string.location_open, R.drawable.ic_map) {
                         noMaps = !openInMaps(activity, latitude, longitude)
                     }
-                    Text(stringResource(R.string.location_warning))
+                    SecondaryText(stringResource(R.string.location_warning))
                 }
                 if (noMaps) StatusText(stringResource(R.string.location_no_maps), isError = true)
                 OutlinedWideButton(R.string.home_refresh, onClick = data::refreshLocation)
