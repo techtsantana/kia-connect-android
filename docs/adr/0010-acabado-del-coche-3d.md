@@ -13,8 +13,8 @@ material por pieza, `.glb` sin imágenes ni `uri`, Filament solo en `CarScene.kt
 ## Decisión
 - **Modelo propio nuevo**, del mismo script determinista: SUV compacto genérico; no representa ningún modelo real. Cotas redondas e
   inventadas, y una lista de rasgos de marca prohibidos en [`tools/car-model/README.md`](../../tools/car-model/README.md).
-- **Estudio de luz calculado en Kotlin puro** (`CarEnvironment.kt`): cubemap de reflejos y armónicos, creados una vez al arrancar el
-  motor. Tone mapping `PBRNeutral`, exposición fija y MSAA 4×. Oclusión y sombra de contacto van en el modelo; no hay sombras dinámicas.
+- **Estudio de luz calculado en Kotlin puro** (`CarEnvironment.kt`): cubemap de reflejos y armónicos. Se calcula una vez por
+  tema y proceso; la textura y la luz se crean con cada motor. Tone mapping `PBRNeutral`, exposición fija y MSAA 4×. Oclusión y sombra de contacto van en el modelo; no hay sombras dinámicas.
 - **Pintura blanca** en los dos temas. Una pieza con aviso lleva tinte, brillo y marcador, nunca solo color.
 - **Sin dato, gris opaco** en vez de translúcido, y solo cuando ya hay una lectura.
 - **Antes de leer, el coche se ve blanco y normal.** Riesgo aceptado por Tomás: puede parecer un coche en buen estado. La mitigación es
@@ -35,13 +35,13 @@ material por pieza, `.glb` sin imágenes ni `uri`, Filament solo en `CarScene.kt
 ## Consecuencias
 - **Límites nuevos del modelo:** 1 MiB, 40 000 triángulos y 30 nodos (antes 400 KB y 20 000). El actual usa 1 025 860 B, 36 736 y 30: no
   cabe otro nodo y quedan 22 716 B.
-- APK release de prueba de 14 152 087 B, 278 528 más que `main`. Ninguna dependencia, permiso ni nativa nueva.
+- APK release de prueba de 14 156 183 B, 282 624 más que el mismo APK de `main` (13 873 559 B). Ninguna dependencia, permiso ni nativa nueva.
 - Cambiar la luz es cambiar constantes con nombre, con pruebas en JVM. Pero la intensidad, la orientación, el quemado y el rendimiento
   **solo se validan en un móvil: sin verificar hasta Q-T30**.
 - **El rótulo es parte de la decisión:** quitarlo deja el riesgo sin cubrir. Lo vigilan `UiRulesTest.unreadCarHasNotice` y
   `DashboardFormatTest.carNoticeOnlyWithoutReading`.
 - La marca de arranque y su riesgo residual siguen como en ADR-0009.
 - Que el modelo no se parezca a ningún diseño registrado es una valoración legal que hace una persona.
-- **Revisar si** Q-T30 muestra la luz invertida, el blanco quemado, calor o que el coche sin leer confunde a pesar del rótulo.
+- **Revisar si** Q-T30 muestra la luz invertida, el blanco quemado, calor, un parón al abrir Inicio o que el coche sin leer confunde a pesar del rótulo.
 
 Detalle, medidas, desviaciones y Q-T30: [plan de #30](../superpowers/plans/2026-12-22-30-coche-3d.md).

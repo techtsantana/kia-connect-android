@@ -360,7 +360,7 @@ Sin peticiones nuevas: el coche, los anillos y el giro usan el estado ya leído.
   y luego la silueta). **Riesgo residual:** un fallo en un frame posterior o dentro de `destroy()` ocurre con la marca ya borrada
   y se repetiría en cada entrada a Inicio. Un fallo nativo no se captura; sin la marca, la app se cerraría en cada apertura de Inicio.
 - **Solo `arm64-v8a`** (`abiFilters`, P4) y nativas comprimidas (`useLegacyPackaging = true`): la app no se instala en móviles de
-  32 bits (lint: `ChromeOsAbiSupport`, aceptado). APK release de prueba 13,9 MB en #27 (antes 10,83 MB); desde #30, 14,15 MB.
+  32 bits (lint: `ChromeOsAbiSupport`, aceptado). APK release de prueba 13,9 MB en #27 (antes 10,83 MB); desde #30, 14,16 MB.
 - **Cadena de suministro**: `.github/scripts/verify-filament-aars.sh` (cada AAR una sola vez en la caché de Gradle y con su SHA-256
   fijado) y `verify-native-libs.sh` (lista cerrada de ABI y de `.so`) antes de subir cualquier APK, en `android.yml` y en
   `release-apk.yml`. Código C de terceros dentro de las nativas (stb_image 2.20, cgltf 1.15, Draco 1.5.7, meshoptimizer 0.18…):
@@ -455,10 +455,14 @@ Sin peticiones, dependencias, permisos ni ficheros en disco nuevos.
 - **Modelo** (`car_v1.glb`, generador `car-model v2`): SUV compacto genérico, no representa ningún modelo real; 1 025 860 B, 36 736
   triángulos y 30 nodos (15 `CarPart` y 15 decorativos). **Límites: 1 048 576 B, 40 000 triángulos y 30 nodos: no cabe ningún nodo más.**
   Cotas, reparto de piezas y **rasgos de marca prohibidos**: `tools/car-model/README.md`. Al cambiarlo, no se nombra ni se imita ningún coche real.
-- **Luz** (`ui/home/CarEnvironment.kt`, puro): estudio calculado, cubemap de 64 px y 7 niveles más armónicos. `toEngineBasis` cambia el
+- **Luz** (`ui/home/CarEnvironment.kt`, puro): estudio calculado, cubemap de 64 px y 7 niveles más armónicos. Se calcula
+  una vez por tema y proceso (una sola cara lateral, porque las cuatro son iguales) y `faces` y `radianceSh` devuelven copias. `toEngineBasis` cambia el
   signo de los armónicos de m impar, que es lo que espera Filament; sin él, la luz vendría de abajo. En `CarScene.kt`: `PBRNeutral`,
   exposición fija, MSAA 4×, sin sombras dinámicas (la sombra y la oclusión van en el modelo), todo creado una vez en `build(`. Las
   intensidades son un cálculo, no una medida.
+- **`nativeOwners`** (`CarRenderer`): retiene el `ToneMapper` y los `Builder` de Filament mientras vive el motor. Sin otra referencia, el
+  recolector podría finalizarlos durante un `build()` y el motor leería memoria liberada. Un `Builder` nuevo de Filament se añade ahí;
+  ninguna prueba lo vigila.
 - **Aspecto** (`CarSceneModel.looks`): pintura blanca en los dos temas. Aviso o problema: tinte (`carStatusTint`), brillo y marcador. Pieza
   sin dato **con lectura**: gris opaco (`PRIMER`), ya no translúcida. **Sin lectura**, color normal y sin marcadores; un aviso nunca se
   tapa. `applyLooks` fija siempre todos los parámetros, porque un material conserva el último valor.
@@ -477,9 +481,9 @@ Sin peticiones, dependencias, permisos ni ficheros en disco nuevos.
   obsoleta, pero `setImage` de Filament 1.82.0 la exige.
 - **No verificado en dispositivo** (hasta Q-T30): nada de lo visual ni el rendimiento. En concreto, intensidad y orientación de la luz
   (`FLIP_Y` si sale invertida), que el blanco no se queme, el brillo de los avisos (no pasa por la exposición), la sombra sobre el óvalo,
-  el calor al girar y el rótulo con letra al 200 % y TalkBack.
-- **Medido en CI** ([run 51059110818](https://github.com/techtsantana/kia-connect-android/actions/runs/51059110818)): 605 tests, 0 fallos; lint 0 errores y 7 avisos; APK release de prueba 14 152 087 B
-  (13 873 559 en `main`); permisos y componentes sin cambios.
+  el calor al girar, si se nota un parón al abrir Inicio o al volver a la pestaña, y el rótulo con letra al 200 % y TalkBack.
+- **Medido en CI** ([run 51063600183](https://github.com/techtsantana/kia-connect-android/actions/runs/51063600183)): 608 tests, 0 fallos; lint 0 errores y 7 avisos; APK release de prueba 14 156 183 B
+  (13 873 559 en `main`, mismo tipo de APK); permisos y componentes sin cambios.
 
 **Pendiente para #10:** pantalla «Licencias» (con los 24 iconos de Material Symbols, Apache-2.0, y Filament y Outfit, de `THIRD_PARTY_NOTICES.md`), README de usuario y v0.1.0 (y `versionCode` real).
 
@@ -522,7 +526,7 @@ contra Kia (formatos, cuota, hora de reinicio) a ADR-0005 y a este fichero; lo h
   pantalla. Al terminar: letra al 100 % y TalkBack apagado.
 - **Q-T30 (#30), pendiente hasta el merge**: con el APK release de `main`, instalado encima, sin desinstalar y sin «Forzar lectura».
   Coste previsto: 0 peticiones; 1 con el paso opcional «Leer estado» (3 con renovación). Procedimiento (11 pasos más el 9b: coche blanco y
-  rótulo sin lectura, luz y reflejos, forma, bordes, giro, calor, «Leer estado», tema claro, letra al 200 % y TalkBack, ciclo de vida y
+  rótulo sin lectura, luz y reflejos, forma, bordes, giro, calor, parón al abrir, «Leer estado», tema claro, letra al 200 % y TalkBack, ciclo de vida y
   miniaturas) en «Prueba manual Q-T30» del plan `docs/superpowers/plans/2026-12-22-30-coche-3d.md`. En la issue, sin capturas ni valores
   del coche. Si la app se cierra al abrir Inicio, lo mismo que en Q-T27.
 - Reglas comunes que no deben perderse: no borrar datos de la app ni reinstalar para «resetear» (pone a cero el contador de
@@ -588,10 +592,10 @@ triplete (`kia-fingerprint-triplet`) **no dependen del nombre del campo**.
   `ui/theme/AppColorsTest` (contraste sobre los 9 fondos reales y de los arcos) y `core/UiRulesTest` (tres reglas nuevas; dos de ellas
   fallan sobre el código de la base, run 50913899838). Último run verde (566 tests, 0 fallos; lint 0 errores y 7 avisos) sobre el
   código de `5de17f0`: https://github.com/techtsantana/kia-connect-android/actions/runs/50920035711
-- #30: `ui/home/CarEnvironmentTest` (nuevo, 12 casos); ampliados `CarModelGlbTest` (geometría, límites y accesores), `CarSceneModelTest`
+- #30: `ui/home/CarEnvironmentTest` (nuevo, 14 casos); ampliados `CarModelGlbTest` (geometría, límites, accesores y cajas), `CarSceneModelTest`
   (encuadre, óvalo, tintes y aspecto con lectura y sin ella), `DashboardFormatTest` (`carNoticeOnlyWithoutReading`),
-  `ui/theme/AppColorsTest` y `core/UiRulesTest` (dos reglas nuevas). Último run verde (605 tests, 0 fallos; lint 0 errores y 7 avisos)
-  sobre el código de `edfbfaa`: https://github.com/techtsantana/kia-connect-android/actions/runs/51059110818
+  `ui/theme/AppColorsTest` y `core/UiRulesTest` (dos reglas nuevas). Último run verde (608 tests, 0 fallos; lint 0 errores y 7 avisos)
+  sobre el código de `cdf7503`: https://github.com/techtsantana/kia-connect-android/actions/runs/51063600183
 - #21 (PR B), `ui/`: `ui/home/ChartFormatTest` (12 casos) y `ui/theme/AppColorsTest` (`markerMeetsGraphicContrast`); `core/UiRulesTest`
   con `ChartFormat.kt` en `viewModelsArePure`. Último run verde (482 tests, 0 fallos; lint sin errores; permisos y
   componentes del manifiesto sin cambios) sobre el código de `6547dad`:

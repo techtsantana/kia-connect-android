@@ -92,4 +92,4 @@ solo para OkHttp, R8 apagado, el APK lo firma un solo job ([ADR-0004](0004-firma
 [ADR-0010](0010-acabado-del-coche-3d.md) cambia el acabado del coche: modelo nuevo (con otros límites de tamaño), luz de estudio calculada
 por código, sin sombras dinámicas, y pieza sin dato en gris opaco en vez de translúcida. Siguen en pie el motor, `CarScene.kt` como único
 fichero con Filament, el modelo propio sin imágenes ni `uri`, solo `arm64-v8a`, la marca de arranque con su riesgo residual y las
-comprobaciones de la cadena de suministro. El APK release de prueba pasa a 14 152 087 B.
+comprobaciones de la cadena de suministro. El APK release de prueba pasa a 14 156 183 B.
