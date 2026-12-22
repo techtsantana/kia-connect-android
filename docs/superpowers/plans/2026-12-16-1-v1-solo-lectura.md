@@ -23,7 +23,7 @@ CA1b nuevo y Verificación.
 ## Contexto
 
 **Qué se pide (resumen propio).** Una app Android nativa (Kotlin + Jetpack Compose), solo lectura, que inicia sesión
-en Kia Connect Europa (cuenta española, coche de combustión/HEV), lista los vehículos, deja elegir uno y muestra todo
+en Kia Connect Europa (coches de combustión o híbridos), lista los vehículos, deja elegir uno y muestra todo
 lo que devuelve la API (estado, ubicación, odómetro, avisos, viajes, estadísticas y una vista JSON en crudo). Lectura
 cacheada por defecto; lectura forzada solo bajo petición y con aviso; respeta el límite diario. APK debug compilado en
 GitHub Actions con tests JVM del parseo sobre fixtures anonimizadas. Coincide con el cuerpo de #1; sin discrepancias.
@@ -82,13 +82,13 @@ GitHub/Google/Gradle en lectura.
 | Punto | Qué dice el explorador | Fuente primaria | Conclusión |
 |---|---|---|---|
 | Licencia de la librería | MIT, © 2021 Fuat Akgun | `gh api repos/Hyundai-Kia-Connect/hyundai_kia_connect_api/contents/LICENSE` → «MIT License / Copyright (c) 2021, Fuat Akgun» | **verificado** |
-| X-Fingerprint HMAC con piezas por marca extraídas del APK 1.4.0, que rotan | sí | `kia_src/cci_fingerprint.py:1-10` (docstring «recovered from the app's Android 1.4.0 build»), `:22-31` (tabla `_FINGERPRINT_KEYS`, comentario «The pieces rotate with app releases»), `:33-40` (`CLIENT_VERSION="1.4.0"` y resto de identidad) | **verificado**. Los valores no se copian en este plan |
-| Host región 1 Kia y service-id | `prd.eu-ccapi.kia.com`, `fdc85c00-…` | `kia_src/KiaUvoApiEU.py:105,107` | **verificado** |
-| CCI API Kia | `https://cci-api-eu.kia.com` | `KiaUvoApiEU.py:166` | **verificado** |
+| X-Fingerprint HMAC con piezas por marca extraídas del APK, que rotan | sí | `kia_src/cci_fingerprint.py:1-10` (docstring sobre su origen), `:22-31` (tabla `_FINGERPRINT_KEYS`, comentario «The pieces rotate with app releases»), `:33-40` (versión del cliente y resto de identidad) | **verificado**. Los valores no se copian en este plan |
+| Host región 1 Kia y service-id | sí (el host está en `KiaEuEndpoints.kt`; el identificador no se copia) | `kia_src/KiaUvoApiEU.py:105,107` | **verificado** |
+| CCI API Kia | sí (el host está en `KiaEuEndpoints.kt`) | `KiaUvoApiEU.py:166` | **verificado** |
 | Detección del bloqueo WAF («abusing») | sí | `KiaUvoApiEU.py:266-268` | **verificado** |
 | Refresh por `/auth/v2/token-refresh` | sí | `KiaUvoApiEU.py:417` | **verificado** |
 | Estado cacheado `ccs2/carstatus/latest` y forzado `ccs2/carstatus` | sí | `KiaUvoApiEU.py:492` y `:587` | **verificado** |
-| Stamp, device id, cabeceras, `okhttp/3.12.0` | sí | `ApiImplType1.py:87` (UA), `:262` (`_get_authenticated_headers`), `:2254` (`_get_stamp`), `:2259` (`_get_device_id`) | **verificado** (existencia y ubicación; el detalle byte a byte se revisa en T4) |
+| Stamp, device id, cabeceras, agente de usuario | sí | `ApiImplType1.py:87` (UA), `:262` (`_get_authenticated_headers`), `:2254` (`_get_stamp`), `:2259` (`_get_device_id`) | **verificado** (existencia y ubicación; el detalle byte a byte se revisa en T4) |
 | `tripinfo` y `drvhistory` | sí | `ApiImplType1.py:2351-2358`, `:2484` | **verificado** (existencia). Que respondan algo útil en ICE/HEV: **no verificado** (lo dice el propio informe) |
 | Login headless sin captcha | sí | Solo código y README de la lib; nadie lo ha ejecutado contra Kia desde aquí | **no verificado** — se comprueba en T4 con la cuenta de Tomás |
 | Cuota EU 200/día | wiki comunitaria antigua | No hay fuente oficial | **no verificado** → la app usa un tope local conservador y reacciona a los códigos de límite |
@@ -475,7 +475,7 @@ P10, la decide Tomás.
 **P1 (obligatoria, bloquea T4; la decide Tomás, no el planner) — ¿Cómo se tratan los valores extraídos del APK
 oficial de Kia en un repo público?** Afecta a: las 3 piezas HMAC del X-Fingerprint (`cci_fingerprint.py:24-31`), la
 clave XOR `CFB` del Stamp (`KiaUvoApiEU.py:109-111`), y en menor medida los identificadores de app (OneApp
-`client_id`, `ccsp-service-id`, `ccsp-application-id`, `client-version` 1.4.0), que no son secretos criptográficos pero
+`client_id`, `ccsp-service-id`, `ccsp-application-id`, `client-version`), que no son secretos criptográficos pero
 también salen del APK y cambian con sus versiones.
 
 Marco común a todas las opciones (no es asesoría legal; nadie ha leído aún los Términos de Kia Connect EU vigentes):
@@ -505,8 +505,8 @@ T4 añade reglas propias **solo por forma, nunca con valores ni prefijos largos*
 HMAC, base64 de la longitud de `CFB`, UUID literales en código bajo el paquete de red/auth o junto a cabeceras
 `ccsp-*`/`client_id`); `FixturePrivacyTest` sigue la misma regla. Escribir un valor de Kia en `.gitleaks.toml` o en un
 test lo republicaría en el repo público. (4) **Ni las issues T1-T8, ni el ADR-0002, ni el PR, ni `AGENTS.md`** copian
-los identificadores completos que trae la investigación (`research-kia-eu-api-claude.md:45-55`): se citan truncados
-(`fdc85c00-…`) o por fichero:línea upstream. (5) `kia_src\` del scratchpad (contiene las piezas HMAC y `CFB` en claro)
+los identificadores completos que trae la investigación (`research-kia-eu-api-claude.md:45-55`): se citan solo
+por fichero:línea upstream. (5) `kia_src\` del scratchpad (contiene las piezas HMAC y `CFB` en claro)
 **no se copia a ningún worktree**; el implementer de T4 lee la lógica de upstream por URL o desde el scratchpad, nunca
 copiándola al repo. Si Tomás prefiere comodidad sobre exposición, la segunda mejor es **C con fichero no versionado**,
 asumiendo que el APK los contiene y no se publica. **B no se recomienda** en repo público.
