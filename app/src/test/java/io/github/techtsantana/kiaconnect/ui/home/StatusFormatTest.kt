@@ -44,7 +44,7 @@ class StatusFormatTest {
 
         assertEquals(
             listOf("Combustible, autonomía y odómetro", "Cierres", "Luces", "Neumáticos") +
-                listOf("Batería de 12 V", "Clima", "Avisos", StatusFormat.UNAVAILABLE_TITLE),
+                listOf("Batería de 12 V", "Clima", "Avisos", DRIVING_TITLE) + StatusFormat.UNAVAILABLE_TITLE,
             blocks.map { it.title },
         )
         assertEquals(
@@ -66,7 +66,7 @@ class StatusFormatTest {
         assertEquals("Apagado", value(blocks, "Temperatura fijada"))
         assertEquals("Apagado", value(blocks, "Asiento del conductor"))
         assertEquals("Encendido", value(blocks, "Desempañado trasero"))
-        assertEquals("Abierta", value(blocks, "Ventana delantera derecha"))
+        assertEquals("Abierta o entreabierta (nivel 2)", value(blocks, "Ventana delantera derecha"))
         assertEquals("Cerrado", value(blocks, "Capó"))
     }
 
@@ -130,7 +130,7 @@ class StatusFormatTest {
             ).value
         assertTrue(everything.notReported.isEmpty())
         val all = StatusFormat.blocks(everything, EngineType.PHEV)
-        assertEquals(7, all.size)
+        assertEquals(8, all.size)
         assertEquals(BlockKind.entries - BlockKind.UNAVAILABLE, all.map { it.kind })
     }
 
@@ -153,7 +153,7 @@ class StatusFormatTest {
             "Aviso de fallo" to StatusFormat.NOT_SENT,
             "Temperatura exterior" to StatusFormat.NOT_SENT,
             "Presión de cada rueda" to StatusFormat.NO_WHEEL_SENSOR,
-        )
+        ) + (DRIVING_LABELS + CLIMATE_LABELS).associateWith { StatusFormat.NOT_SENT }
         assertEquals(expected, unavailable)
         assertFalse(last.rows.any { it.warning })
 
@@ -269,6 +269,72 @@ class StatusFormatTest {
         assertEquals("18,5 km/L", mainValue(kmPerLitre, "Consumo medio acumulado"))
     }
 
+    /** CA5 de #36: las seis filas con su texto; lo ilegible, «sin lectura»; lo que no llega, a «No disponible». */
+    @Test
+    fun drivingBlockRows() {
+        val hev = driving(StatusFormat.blocks(status("carstatus_latest_hev.json"), EngineType.HEV))
+        val hevValues = listOf("código 0", "código 1", "Eco", "Apagada", "Encendida", "Desactivado")
+        assertEquals(DRIVING_LABELS.zip(hevValues).map { (label, value) -> InfoRow(label, value) }, hev!!.rows)
+        assertEquals(DRIVING_TITLE, hev.title)
+
+        val ice = StatusFormat.blocks(status("carstatus_latest_ice.json"), EngineType.ICE)
+        assertEquals(listOf("código 3", "código 0", "Normal", "Encendida", "Apagada", "Activado"), driving(ice)!!.rows.map { it.value })
+        assertEquals("Encendido", mainValue(ice, "Parabrisas térmico"))
+        assertEquals("Apagado", mainValue(ice, "Indicador del purificador de aire"))
+        assertEquals("nivel 0", mainValue(ice, "Nivel del volante en el clima remoto"))
+
+        val code = StatusFormat.blocks(map("""{"Chassis":{"DrivingMode":{"State":"12"}}}"""))
+        assertEquals("código 12", mainValue(code, "Modo de conducción"))
+
+        // Uno ilegible y los demás sin llegar.
+        val partial = StatusFormat.blocks(map("""{"Electronics":{"PowerSupply":{"Accessory":2}}}"""))
+        assertEquals(listOf(InfoRow("Alimentación de accesorios", StatusFormat.NO_READING)), driving(partial)!!.rows)
+        for (label in DRIVING_LABELS - "Alimentación de accesorios" + CLIMATE_LABELS) {
+            assertEquals(label, StatusFormat.NOT_SENT, unavailableValue(partial, label))
+            assertNull(label, mainRow(partial, label))
+        }
+    }
+
+    /** CA5 de #36: sin ninguna fila, el bloque no sale. */
+    @Test
+    fun drivingBlockOmittedWhenNotSent() {
+        assertNull(driving(StatusFormat.blocks(status("carstatus_latest_no_ccs2.json"), EngineType.ICE)))
+        assertNull(driving(StatusFormat.blocks(status("carstatus_latest_minimal.json"))))
+    }
+
+    /** CA6 de #36: códigos sin interpretar, sin avisos y siempre con la nota, que no sale en el `toString`. */
+    @Test
+    fun drivingBlockIsNotSafetyInfo() {
+        for (gear in listOf("0", "1", "7", "\"P\"")) {
+            val block = driving(StatusFormat.blocks(map("""{"Drivetrain":{"Transmission":{"GearPosition":$gear,"ParkingPosition":$gear}}}""")))!!
+            assertEquals(StatusFormat.DRIVING_NOTE, block.note)
+            assertTrue(block.rows.none { it.warning })
+            val expected = if (gear.startsWith("\"")) StatusFormat.NO_READING else "código $gear"
+            assertEquals(listOf(expected, expected), block.rows.map { it.value })
+            assertEquals("InfoBlock(title=$DRIVING_TITLE, kind=DRIVING, rows=2)", block.toString())
+        }
+        assertTrue(StatusFormat.DRIVING_NOTE.contains("No sirve para saber si está frenado"))
+        val others = StatusFormat.blocks(status("carstatus_latest_hev.json")).filter { it.kind != BlockKind.DRIVING }
+        assertTrue(others.all { it.note == null })
+    }
+
+    /** CA7 de #36. */
+    @Test
+    fun windowLevels() {
+        fun row(open: String, level: String): InfoRow? {
+            val json = """{"Cabin":{"Window":{"Row1":{"Driver":{"Open":$open,"OpenLevel":$level}}}}}"""
+            return mainRow(StatusFormat.blocks(map(json)), "Ventana delantera izquierda")
+        }
+        val label = "Ventana delantera izquierda"
+        assertEquals(InfoRow(label, "Abierta o entreabierta (nivel 2)", warning = true), row("0", "2"))
+        assertEquals(InfoRow(label, "Abierta", warning = true), row("1", "0"))
+        assertEquals(InfoRow(label, "Abierta", warning = true), row("1", "3"))
+        assertEquals(InfoRow(label, "Cerrada"), row("0", "0"))
+        assertEquals(InfoRow(label, StatusFormat.NO_READING), row("null", "null"))
+    }
+
+    private fun driving(blocks: List<InfoBlock>): InfoBlock? = blocks.singleOrNull { it.kind == BlockKind.DRIVING }
+
     private fun value(blocks: List<InfoBlock>, label: String): String =
         blocks.flatMap { it.rows }.first { it.label == label }.value
 
@@ -295,5 +361,12 @@ class StatusFormatTest {
     private companion object {
         const val MINUTE = 60_000L
         const val HOUR = 60 * MINUTE
+        const val DRIVING_TITLE = "Marcha y alimentación"
+
+        /** Las filas nuevas de #36, en su orden. */
+        val DRIVING_LABELS = listOf("Marcha", "Posición de aparcamiento de la transmisión") +
+            listOf("Modo de conducción", "Alimentación de accesorios") + listOf("Alimentación IGN3", "Modo de reposo")
+        val CLIMATE_LABELS = listOf("Nivel del volante en el clima remoto", "Parabrisas térmico") +
+            "Indicador del purificador de aire"
     }
 }

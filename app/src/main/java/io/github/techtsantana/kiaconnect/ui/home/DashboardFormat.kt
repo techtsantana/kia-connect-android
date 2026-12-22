@@ -384,6 +384,7 @@ object DashboardFormat {
         BlockKind.CLIMATE -> "Clima"
         BlockKind.WARNINGS -> "Avisos"
         BlockKind.ENERGY -> "Combustible, autonomía y odómetro"
+        BlockKind.DRIVING -> "Marcha y alimentación"
         BlockKind.UNAVAILABLE -> StatusFormat.UNAVAILABLE_TITLE
     }
 

@@ -22,13 +22,16 @@ data class InfoRow(val label: String, val value: String, val warning: Boolean = 
     override fun toString(): String = "InfoRow(label=$label, value=<redactado>)"
 }
 
-/** Un bloque con título y, en los de «Estado», su [kind] (#21). `toString`: título, tipo y número de filas (S7). */
-data class InfoBlock(val title: String, val rows: List<InfoRow>, val kind: BlockKind? = null) {
+/**
+ * Un bloque con título y, en los de «Estado», su [kind] (#21). [note]: texto fijo que va bajo el título (#36). `toString`:
+ * título, tipo y número de filas (S7).
+ */
+data class InfoBlock(val title: String, val rows: List<InfoRow>, val kind: BlockKind? = null, val note: String? = null) {
     override fun toString(): String = "InfoBlock(title=$title, kind=$kind, rows=${rows.size})"
 }
 
 /** Qué bloque de «Estado» es (#21): elige su icono y su tarjeta en Inicio. */
-enum class BlockKind { ENERGY, LOCKS, LIGHTS, TIRES, BATTERY_12V, CLIMATE, WARNINGS, UNAVAILABLE }
+enum class BlockKind { ENERGY, LOCKS, LIGHTS, TIRES, BATTERY_12V, CLIMATE, WARNINGS, DRIVING, UNAVAILABLE }
 
 /**
  * Textos del estado del coche (#9). Kotlin puro, con literales en español y la zona por parámetro, para probarlo en
@@ -44,13 +47,18 @@ object StatusFormat {
     const val NO_WHEEL_SENSOR = "Este coche no la mide (sin sensor en cada rueda)"
     const val UNAVAILABLE_TITLE = "No disponible en este coche"
 
+    /** Nota fija de «Marcha y alimentación» (#36): esos datos no sirven como garantía de seguridad. */
+    const val DRIVING_NOTE = "Es lo último que envió el coche y puede ser antiguo. No sirve para saber si está frenado, " +
+        "inmovilizado o apagado. La librería de referencia no lee el freno de estacionamiento, y los códigos no tienen una " +
+        "tabla conocida."
+
     /**
-     * Bloques en este orden: combustible, cierres, luces, neumáticos, 12 V, clima y avisos; y, solo si tiene filas,
-     * [UNAVAILABLE_TITLE] con lo que no llega o no aplica a [engine].
+     * Bloques en este orden: combustible, cierres, luces, neumáticos, 12 V, clima y avisos; y, solo si tienen filas,
+     * «Marcha y alimentación» (#36) y [UNAVAILABLE_TITLE] con lo que no llega o no aplica a [engine].
      */
     fun blocks(status: VehicleStatus, engine: EngineType = EngineType.UNKNOWN): List<InfoBlock> {
         val unavailable = Unavailable(status.notReported)
-        val blocks = listOf(
+        val blocks = listOfNotNull(
             energy(status, engine, unavailable),
             locks(status, unavailable),
             lights(status),
@@ -58,6 +66,7 @@ object StatusFormat {
             battery(status, unavailable),
             climate(status, unavailable),
             warnings(status),
+            driving(status, unavailable),
         )
         if (unavailable.rows.isEmpty()) return blocks
         return blocks + InfoBlock(UNAVAILABLE_TITLE, unavailable.rows.toList(), BlockKind.UNAVAILABLE)
@@ -165,10 +174,10 @@ object StatusFormat {
                 doorRow("Puerta delantera derecha", doors.frontRight),
                 doorRow("Puerta trasera izquierda", doors.rearLeft),
                 doorRow("Puerta trasera derecha", doors.rearRight),
-                openRow("Ventana delantera izquierda", windows.frontLeftOpen, feminine = true),
-                openRow("Ventana delantera derecha", windows.frontRightOpen, feminine = true),
-                openRow("Ventana trasera izquierda", windows.rearLeftOpen, feminine = true),
-                openRow("Ventana trasera derecha", windows.rearRightOpen, feminine = true),
+                windowRow("Ventana delantera izquierda", windows.frontLeftOpen, windows.frontLeftLevel),
+                windowRow("Ventana delantera derecha", windows.frontRightOpen, windows.frontRightLevel),
+                windowRow("Ventana trasera izquierda", windows.rearLeftOpen, windows.rearLeftLevel),
+                windowRow("Ventana trasera derecha", windows.rearRightOpen, windows.rearRightLevel),
                 openRow("Capó", status.hoodOpen),
                 openRow("Maletero", status.trunkOpen),
                 unavailable.row(StatusField.SUNROOF) { openRow("Techo solar", status.sunroofOpen) },
@@ -257,6 +266,15 @@ object StatusFormat {
                 InfoRow("Desempañado delantero", onOff(climate.frontDefrostOn, "Encendido", "Apagado")),
                 InfoRow("Desempañado trasero", onOff(climate.rearDefrostOn, "Encendido", "Apagado")),
                 InfoRow("Volante calefactado", onOff(climate.steeringWheelHeatOn, "Encendido", "Apagado")),
+                unavailable.row(StatusField.STEERING_WHEEL_HEAT_STEP) {
+                    InfoRow("Nivel del volante en el clima remoto", climate.steeringWheelHeatStep?.let { "nivel $it" } ?: NO_READING)
+                },
+                unavailable.row(StatusField.WINDSHIELD_HEAT) {
+                    InfoRow("Parabrisas térmico", onOff(climate.windshieldHeatOn, "Encendido", "Apagado"))
+                },
+                unavailable.row(StatusField.AIR_CLEANING) {
+                    InfoRow("Indicador del purificador de aire", onOff(climate.airCleaningIndicatorOn, "Encendido", "Apagado"))
+                },
                 unavailable.row(StatusField.SEAT_DRIVER) { InfoRow("Asiento del conductor", seat(climate.seatDriverCode)) },
                 unavailable.row(StatusField.SEAT_PASSENGER) {
                     InfoRow("Asiento del acompañante", seat(climate.seatPassengerCode))
@@ -292,6 +310,41 @@ object StatusFormat {
         )
     }
 
+    /**
+     * «Marcha y alimentación» (#36), o null si no llega nada. Ninguna fila lleva aviso: son códigos sin tabla y líneas de
+     * alimentación, no el estado de seguridad del coche ([DRIVING_NOTE]).
+     */
+    private fun driving(status: VehicleStatus, unavailable: Unavailable): InfoBlock? {
+        val driving = status.drivingState
+        val rows = listOfNotNull(
+            unavailable.row(StatusField.GEAR_POSITION) { InfoRow("Marcha", codeText(driving.gearCode)) },
+            unavailable.row(StatusField.PARKING_POSITION) {
+                InfoRow("Posición de aparcamiento de la transmisión", codeText(driving.parkingPositionCode))
+            },
+            unavailable.row(StatusField.DRIVING_MODE) { InfoRow("Modo de conducción", drivingMode(driving.drivingMode)) },
+            unavailable.row(StatusField.ACCESSORY_POWER) {
+                InfoRow("Alimentación de accesorios", onOff(driving.accessoryOn, "Encendida", "Apagada"))
+            },
+            unavailable.row(StatusField.IGNITION3_POWER) {
+                InfoRow("Alimentación IGN3", onOff(driving.ignition3On, "Encendida", "Apagada"))
+            },
+            unavailable.row(StatusField.SLEEP_MODE) {
+                InfoRow("Modo de reposo", onOff(driving.sleepModeOn, "Activado", "Desactivado"))
+            },
+        )
+        if (rows.isEmpty()) return null
+        return InfoBlock("Marcha y alimentación", rows, BlockKind.DRIVING, DRIVING_NOTE)
+    }
+
+    private fun codeText(code: Int?): String = code?.let { "código $it" } ?: NO_READING
+
+    /** El texto del coche tal cual; si solo son cifras, «código N». */
+    private fun drivingMode(mode: String?): String = when {
+        mode == null -> NO_READING
+        mode.all { it in '0'..'9' } -> "código $mode"
+        else -> mode
+    }
+
     private fun doorRow(label: String, door: Door): InfoRow {
         val value = when {
             door.open == true -> "Abierta"
@@ -305,8 +358,15 @@ object StatusFormat {
         return InfoRow(label, value, door.open == true || door.locked == false)
     }
 
-    private fun openRow(label: String, open: Boolean?, feminine: Boolean = false): InfoRow =
-        InfoRow(label, if (feminine) onOff(open, "Abierta", "Cerrada") else onOff(open, "Abierto", "Cerrado"), open == true)
+    private fun openRow(label: String, open: Boolean?): InfoRow =
+        InfoRow(label, onOff(open, "Abierto", "Cerrado"), open == true)
+
+    /** Con [level] (#36), «Abierta o entreabierta (nivel N)»: no hay tabla de niveles para Europa. */
+    private fun windowRow(label: String, open: Boolean?, level: Int?): InfoRow = InfoRow(
+        label,
+        if (level != null) "Abierta o entreabierta (nivel $level)" else onOff(open, "Abierta", "Cerrada"),
+        open == true,
+    )
 
     private fun warningRow(label: String, warning: Boolean?): InfoRow =
         InfoRow(label, onOff(warning, "Aviso", "Sin aviso"), warning == true)

@@ -156,7 +156,7 @@ internal fun DashboardCardView(card: DashboardCard, onClick: () -> Unit, modifie
     }
 }
 
-/** Un bloque de «Estado» (o de viajes) en una tarjeta de cristal: icono del tipo, título y filas; los avisos, con icono. */
+/** Un bloque de «Estado» (o de viajes) en una tarjeta de cristal: icono del tipo, título, nota y filas; los avisos, con icono. */
 @Composable
 internal fun InfoBlockCard(block: InfoBlock, modifier: Modifier = Modifier) {
     GlassCard(modifier = modifier.fillMaxWidth()) {
@@ -172,6 +172,7 @@ internal fun InfoBlockCard(block: InfoBlock, modifier: Modifier = Modifier) {
             }
             BlockTitle(block.title)
         }
+        block.note?.let { SecondaryText(it) }
         block.rows.forEach { row ->
             if (row.warning) {
                 val color = statusColor(StatusLevel.WARNING)
@@ -236,6 +237,7 @@ private fun kindIcon(kind: BlockKind): Int = when (kind) {
     BlockKind.BATTERY_12V -> R.drawable.ic_battery
     BlockKind.CLIMATE -> R.drawable.ic_climate
     BlockKind.WARNINGS -> R.drawable.ic_warning
+    BlockKind.DRIVING -> R.drawable.ic_car
     BlockKind.UNAVAILABLE -> R.drawable.ic_level_info
 }
 
