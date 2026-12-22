@@ -45,6 +45,7 @@ internal fun ConsumptionShareCard(share: ConsumptionShare) {
     GlassCard(modifier = Modifier.fillMaxWidth()) {
         BlockTitle(stringResource(R.string.stats_share_title))
         share.message?.let { Text(it) }
+        if (share.parts.isNotEmpty()) SecondaryText(stringResource(R.string.stats_share_scope))
         share.parts.forEach { part ->
             Text(if (part.percent == null) "${part.label}: ${part.value}" else "${part.label}: ${part.percent} · ${part.value}")
             val fraction = part.fraction

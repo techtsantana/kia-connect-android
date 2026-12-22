@@ -184,11 +184,25 @@ object TripsSummaryFormat {
         return counts == expected && opened.all { day -> day.trips.all { valid(it.summary.distance) != null } }
     }
 
+    /**
+     * K de N: K son solo los días abiertos cuyos viajes cuadran con los del mes. Un día abierto no se vuelve a leer en la
+     * visita: si después se conduce y se actualiza el mes, se queda viejo. No cuenta, y se dice.
+     */
     private fun partialNote(opened: List<DayTrips>, expected: Map<LocalDate, Long>?): String {
-        val known = opened.count { it.trips.isNotEmpty() }
-        // Sin saber cuántos días hay, o si el mes dice menos de los que se han abierto, no se da el total.
-        val of = if (expected == null || expected.size < known) "" else " de ${expected.size}"
-        return "Solo de los días que has abierto: $known$of. Cada día que abras cuesta 1 petición."
+        val withTrips = opened.count { it.trips.isNotEmpty() }
+        if (expected == null) return "$LONGEST_PARTIAL: $withTrips. $DAY_COST"
+        val (matching, different) = opened.partition { it.trips.size.toLong() == (expected[it.day] ?: 0L) }
+        val sentences = mutableListOf("$LONGEST_PARTIAL: ${matching.count { it.trips.isNotEmpty() }} de ${expected.size}.")
+        if (different.isNotEmpty()) {
+            val days = if (different.size == 1) "1 día abierto" else "${different.size} días abiertos"
+            sentences += "En $days, los viajes leídos no cuadran con los del mes: puede faltar alguno."
+        }
+        if (opened.any { day -> day.trips.any { valid(it.summary.distance) == null } }) {
+            sentences += "Falta la distancia de algún viaje."
+        }
+        // Con todos los días abiertos no queda ninguno por el que pagar.
+        if (!opened.map { it.day }.containsAll(expected.keys)) sentences += DAY_COST
+        return sentences.joinToString(" ")
     }
 
     private fun whenText(trip: Candidate): String {
@@ -306,6 +320,8 @@ object TripsSummaryFormat {
     }
 
     private const val LONGEST_TITLE = "Viaje más largo"
+    private const val LONGEST_PARTIAL = "Solo de los días que has abierto"
+    private const val DAY_COST = "Cada día que abras cuesta 1 petición."
     private const val LONGEST_UNREAD = "Kia no lo da en el resumen del mes. Abre un día de la lista y saldrá aquí. " +
         "Cada día cuesta 1 petición."
     private const val MANY_TIMES = 900.0

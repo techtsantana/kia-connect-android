@@ -125,11 +125,12 @@ class TripsSummaryFormatTest {
 
         // No cuadra el número de viajes, falta una distancia, o hay un día con viajes que el mes no cuenta.
         val missing = longest(day(5, trip("0830", 20.0)), twelfth)
-        assertEquals("Solo de los días que has abierto: 2 de 2. Cada día que abras cuesta 1 petición.", missing.note)
+        val differs = "En 1 día abierto, los viajes leídos no cuadran con los del mes: puede faltar alguno."
+        assertEquals("Solo de los días que has abierto: 1 de 2. $differs", missing.note)
         val unknownDistance = longest(day(5, trip("0830", 20.0), trip("0900", null)), twelfth)
-        assertTrue(required(unknownDistance.note).startsWith("Solo de los días que has abierto: 2 de 2."))
+        assertEquals("Solo de los días que has abierto: 2 de 2. Falta la distancia de algún viaje.", unknownDistance.note)
         val extra = longest(fifth, twelfth, day(20, trip("1000", 1.0)))
-        assertEquals("Solo de los días que has abierto: 3. Cada día que abras cuesta 1 petición.", extra.note)
+        assertEquals("Solo de los días que has abierto: 2 de 2. $differs", extra.note)
 
         val none = longest()
         assertTrue(none.rows.isEmpty())
@@ -149,6 +150,37 @@ class TripsSummaryFormatTest {
         val block = required(TripsSummaryFormat.longestTrip(unknownDays, listOf(fifth), later))
         assertTrue(required(block.note).startsWith("Solo de los días que has abierto: 1. "))
         assertNull(TripsSummaryFormat.longestTrip(MonthTrips(january, null, emptyList(), empty), listOf(fifth), later))
+    }
+
+    /** S1 de la pasada impl: un día abierto que se queda viejo al actualizar el mes no cuenta, y se dice. */
+    @Test
+    fun staleOpenedDayIsNotCounted() {
+        val fifth = day(5, trip("0830", 20.0))
+        val twelfth = day(12, trip("0930", 45.0))
+        val differs = "los viajes leídos no cuadran con los del mes: puede faltar alguno."
+        fun note(opened: List<DayTrips>, vararg days: DayTripCount) = TripsSummaryFormat.longestTrip(
+            monthOf(january, summary(120.0, 10.0, 85.0), *days), opened, at(2020, 1, 12),
+        )?.note
+
+        val both = listOf(fifth, twelfth)
+        assertEquals(
+            "De todos los viajes de lo que va de mes, según lo leído.",
+            note(both, DayTripCount("5", 1), DayTripCount("12", 1)),
+        )
+        // Tras conducir otra vez el día 12 y actualizar el mes, el día abierto sigue con un viaje.
+        assertEquals(
+            "Solo de los días que has abierto: 1 de 2. En 1 día abierto, $differs",
+            note(both, DayTripCount("5", 1), DayTripCount("12", 2)),
+        )
+        // Un día abierto que el mes da sin viajes no tapa a otro sin abrir.
+        assertEquals(
+            "Solo de los días que has abierto: 1 de 2. En 1 día abierto, $differs Cada día que abras cuesta 1 petición.",
+            note(both, DayTripCount("5", 1), DayTripCount("12", 0), DayTripCount("20", 1)),
+        )
+        assertEquals(
+            "Solo de los días que has abierto: 0 de 2. En 2 días abiertos, $differs",
+            note(both, DayTripCount("5", 3), DayTripCount("12", 2)),
+        )
     }
 
     /** CA5: con el mes a medias manda la media por día; los totales dirían un 29 % menos. */

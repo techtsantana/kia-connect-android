@@ -71,6 +71,18 @@ object ConsumptionFormat {
         return result(entry, mismatch, null, parts)
     }
 
+    /**
+     * Por qué no hay consumo medio de combustible en «Estadísticas», según cómo esté la lectura de «Estado»; null si ya está
+     * leído. Tras un fallo no promete nada: abrir «Estado» enseña el motivo, pero no repite la lectura.
+     */
+    fun fuelPending(status: Load<StatusView>): String? = when (status) {
+        Load.Idle -> "El consumo medio de combustible sale aquí después de leer «Estado» (1 petición)."
+        Load.Loading -> "Leyendo «Estado». Si el coche da el consumo medio, saldrá aquí."
+        Load.NoData -> "Kia no da el estado de este coche: no hay consumo medio que enseñar."
+        is Load.Failed -> "No se ha podido leer «Estado»: no hay consumo medio que enseñar. Abre «Estado» para ver el motivo."
+        is Load.Loaded -> null
+    }
+
     private fun result(
         entry: DrivingPeriodStats?,
         mismatch: String?,

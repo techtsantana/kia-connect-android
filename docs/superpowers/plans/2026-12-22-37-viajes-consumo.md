@@ -412,8 +412,10 @@ Asumido, sin necesidad de respuesta: 7 días como mínimo para comparar, 2 % de 
 |---|---|
 | `díasConViajes` es null si alguna entrada no se entiende | También si el mes trae totales sin lista de días: «Días con viajes: 0» al lado de una distancia sería falso. Sale «sin lectura» |
 | Viaje más largo *completo* | Además, los días abiertos con viajes tienen que ser justo los del mes: si hay uno que el mes no cuenta, no cuadra y sigue parcial |
-| «K de N» | Si el mes dice menos días de los que se han abierto (K > N), sale solo K |
+| «K de N» | K son los días abiertos cuyos viajes cuadran con los del mes. Un día abierto no se relee en la visita: si se conduce y se actualiza el mes, se queda viejo, no cuenta y la nota lo dice («puede faltar alguno»). También dice si falta alguna distancia, y calla el coste si no queda ningún día por abrir (S1 de la pasada `impl`) |
 | Nota de la comparación con un mes a medias | Si el mes anterior también se leyó a medias (la visita cruza el cambio de mes), la nota nombra los dos |
 | `mismatch` con la resta `suma / T − 1` | Se compara `suma / T` con 0,98 y 1,02, como en las partes: con la resta, el redondeo daba aviso justo en el 2 % |
 | `ConsumptionShare` | Añade `hasZeroPart`, para que la pantalla sepa cuándo decir que un 0 puede no estar medido |
 | Pasos | Las pruebas se subieron primero en rojo: la de «Desde siempre», sobre el código anterior; las demás, sobre una versión sin salvaguardas |
+| Tarjeta del reparto | Dice que solo se ha comprobado con muestras de coches eléctricos (S2 de la pasada `impl`) |
+| Consumo medio de combustible sin el estado leído | Un texto para cada caso: sin leer, leyendo, fallo y sin datos. Lo da `ConsumptionFormat.fuelPending`, y por eso no hay `stats_fuel_unread` en `strings.xml` (S3 de la pasada `impl`) |

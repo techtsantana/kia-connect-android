@@ -120,6 +120,30 @@ class ConsumptionFormatTest {
         assertNull(ConsumptionFormat.share(fixture()).mismatch)
     }
 
+    /** S3 de la pasada impl: el texto es cierto en cada estado de la lectura de «Estado». */
+    @Test
+    fun fuelPendingFollowsStatus() {
+        val idle = required(ConsumptionFormat.fuelPending(Load.Idle))
+        assertEquals("El consumo medio de combustible sale aquí después de leer «Estado» (1 petición).", idle)
+        assertEquals(
+            "Leyendo «Estado». Si el coche da el consumo medio, saldrá aquí.",
+            ConsumptionFormat.fuelPending(Load.Loading),
+        )
+        assertEquals(
+            "Kia no da el estado de este coche: no hay consumo medio que enseñar.",
+            ConsumptionFormat.fuelPending(Load.NoData),
+        )
+        for (action in DataAction.entries) {
+            assertEquals(
+                "No se ha podido leer «Estado»: no hay consumo medio que enseñar. Abre «Estado» para ver el motivo.",
+                ConsumptionFormat.fuelPending(Load.Failed("error", action)),
+            )
+        }
+        val body = Fixtures.read("carstatus_latest_hev.json")
+        val status = (KiaResponseParser.parseCarStatus(body) as ApiResult.Success).value
+        assertNull(ConsumptionFormat.fuelPending(Load.Loaded(StatusView(status, StatusSource.SERVER_CACHE), 0L)))
+    }
+
     /** CA22. */
     @Test
     fun toStringsHideValues() {

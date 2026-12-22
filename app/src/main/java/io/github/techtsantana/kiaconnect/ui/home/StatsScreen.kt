@@ -97,7 +97,7 @@ private fun FuelEconomyCard(data: VehicleDataViewModel, zone: ZoneId) {
     val read = (status as? Load.Loaded<StatusView>)?.value?.status
     val title = stringResource(R.string.stats_fuel_title)
     if (read == null) {
-        InfoBlockCard(InfoBlock(title, emptyList(), BlockKind.ENERGY, stringResource(R.string.stats_fuel_unread)))
+        InfoBlockCard(InfoBlock(title, emptyList(), BlockKind.ENERGY, ConsumptionFormat.fuelPending(status)))
         return
     }
     val rows = StatusFormat.economy(read).ifEmpty { listOf(InfoRow("Consumo medio", StatusFormat.NOT_SENT)) }

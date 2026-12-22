@@ -152,10 +152,10 @@
     <string name="stats_last_30">Últimos 30 días</string>
     <string name="stats_all_time">Desde siempre</string>
     <string name="stats_share_title">En qué se va la energía</string>
+    <string name="stats_share_scope">Este reparto solo se ha comprobado con muestras de coches eléctricos. En gasolina, diésel e híbridos puede no ser correcto.</string>
     <string name="stats_share_zero">Un 0 puede querer decir que el coche no lo mide.</string>
     <string name="stats_fuel_title">Consumo medio de combustible</string>
     <string name="stats_fuel_note">Son medias que da el coche, no del periodo elegido. Dato del coche: %1$s.</string>
-    <string name="stats_fuel_unread">El consumo medio de combustible sale aquí después de leer «Estado» (1 petición).</string>
     <string name="stats_none">Sin estadísticas en este periodo.</string>
 
     <!-- Datos en crudo -->
