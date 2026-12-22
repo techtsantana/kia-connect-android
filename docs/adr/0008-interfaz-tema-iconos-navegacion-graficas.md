@@ -82,7 +82,7 @@ La decisión sigue en pie; se añaden una regla de color y los escalones. Plan y
 [`2026-12-21-29-mejoras-v3.md`](../superpowers/plans/2026-12-21-29-mejoras-v3.md).
 
 - **Texto negro en modo oscuro (visto en Q-T27), causa** (confirmada por el código; el comportamiento de `contentColorFor` en el
-  BOM 2026.12.00, H29-4, pendiente de Q-T29): #27 dejó cuatro superficies transparentes o translúcidas (`Scaffold`,
+  BOM 2026.12.00, H29-4, no se comprobó aparte): #27 dejó cuatro superficies transparentes o translúcidas (`Scaffold`,
   `GlassCard`, `NavigationBar` y la fila de vehículo) sin `contentColor`. Ese fondo no está en el esquema, `contentColorFor` no
   encuentra pareja y el texto hereda `LocalContentColor`, negro por defecto y que nadie fijaba. Los tests de contraste medían la
   paleta, no el color que de verdad llegaba al texto.
@@ -93,11 +93,14 @@ La decisión sigue en pie; se añaden una regla de color y los escalones. Plan y
 
 | Dato | `CRITICAL` | `LOW` | `MEDIUM` | `HIGH` |
 |---|---|---|---|---|
-| Combustible | < 15 % | < 25 % | < 50 % | ≥ 50 % |
-| Autonomía | < 50 km | < 100 km | < 200 km | ≥ 200 km |
-| 12 V (orientativo) | < 50 % | < 70 % | < 80 % | ≥ 80 % |
+| Combustible | < 30 % | < 50 % | < 75 % | ≥ 75 % |
+| Autonomía | < 100 km | < 200 km | < 300 km | ≥ 300 km |
+| 12 V (orientativo) | < 60 % | < 70 % | < 80 % | ≥ 80 % |
 
-- Los umbrales son hipótesis razonadas, no datos del coche. El anillo de combustible lleva el peor entre depósito y autonomía, y con
+- **Enmienda (#33, 2026-12-22):** la tabla lleva los límites que eligió Tomás; son una preferencia, no datos del coche. Los de #29 eran
+  15/25/50 %, 50/100/200 km y 50/70/80 %. El rojo de combustible pasa de «Reserva» a «Depósito muy bajo», y el aviso de combustible, ligado
+  al rojo, sale antes. El 70 % de la 12 V sigue atado a `Battery12VPolicy`.
+- El anillo de combustible lleva el peor entre depósito y autonomía, y con
   el aviso del coche, `LOW` como mínimo. Bajo el anillo va la insignia del escalón, también con el aviso del coche (que tiene su
   propia tarjeta); con «Problema», la del nivel (`DashboardFormat.gaugeBadge`): el texto dice siempre lo mismo que el color. Presiones y consumo no llevan escalón: falta una referencia del coche.
 - **12 V, sin tocar QT21-3**: `StatusLevel` solo es «Problema» con los avisos del coche; con cualquiera de ellos el escalón
@@ -107,4 +110,5 @@ La decisión sigue en pie; se añaden una regla de color y los escalones. Plan y
   el dato tiene más de 24 h, y eso lo decide `VehicleReader`.
 - **Inicio**: la autonomía sale del anillo de combustible y es una cifra propia junto al odómetro. No hay datos nuevos en las
   capturas de Inicio (S5) ni peticiones nuevas.
-- **No verificado en dispositivo** (Q-T29): que el texto se lea en modo oscuro y que los escalones se distingan en los dos temas.
+- **Q-T29 (2026-12-22)** dio por bueno que el texto se lea en modo oscuro y los colores en los dos temas, con una respuesta global. Letra al
+  200 % y TalkBack, sin verificar.
