@@ -24,7 +24,7 @@ redirecciones por origen (S4); una quinta regla de gitleaks y la lista blanca de
 el dato de Q-T2 (S9). Q-T1 y Q-T2 quedaron abiertas con la opinión del auditor; las cerró la revisión 3. Detalle en «Respuesta a
 🛡plan», al final.
 
-**Regla de este documento (P1 = A).** Aquí no aparece ningún valor sacado de la app oficial de Kia: ni identificadores
+**Regla de este documento (P1 = A).** Aquí no aparece ningún valor que identifique a la app oficial de Kia: ni identificadores
 de cliente, ni ids de servicio o aplicación, ni piezas de firma, ni la clave del Stamp, ni versiones o nombres de
 paquete de la app, ni agentes de usuario. Tampoco los hosts: no son valores de P1 y van en el código, pero por
 decisión de Tomás (Q-T2) no se escriben aquí. Se describe la **forma** (nombres de

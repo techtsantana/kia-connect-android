@@ -126,7 +126,7 @@ Ficheros derivados (rutas bajo `app/src/main/java/io/github/techtsantana/kiaconn
 | `core/read/VehicleReader.kt` | `hyundai_kia_connect_api/KiaUvoApiEU.py` y `hyundai_kia_connect_api/ApiImplType1.py` | `125bf82d93e5b7b8fd3f683acab15b11070a4ede` |
 | `data/net/KiaReadApi.kt` | `hyundai_kia_connect_api/KiaUvoApiEU.py` y `hyundai_kia_connect_api/ApiImplType1.py` | `125bf82d93e5b7b8fd3f683acab15b11070a4ede` |
 
-Los ficheros derivados no copian ningún valor de upstream que identifique a la app oficial (claves, piezas de firma,
+Los ficheros derivados no contienen ningún valor que identifique a la app oficial (claves, piezas de firma,
 identificadores): esos valores llegan en el perfil de firma que importa el usuario.
 
 Licencia de hyundai_kia_connect_api, copiada literal de su fichero `LICENSE` en el commit `125bf82…` (no cambia en

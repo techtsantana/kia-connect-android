@@ -725,7 +725,7 @@ Decisión y consecuencias: [`docs/adr/0004-firma-del-apk-release.md`](docs/adr/0
   (`allowBackup="false"` + reglas de extracción en `app/src/main/res/xml/`).
 - **Fixtures**: sintéticas o anonimizadas (VIN ficticio tipo `TESTVIN0000001234`, UUID inventados,
   coordenadas `0.0`). Una captura real sin anonimizar nunca entra en un worktree ni en un commit.
-- **Valores extraídos de la app oficial de Kia** (claves, piezas de firma, identificadores de app): no van
+- **Valores que identifican a la app oficial de Kia** (claves, piezas de firma, identificadores de app): no van
   al repo, ni a issues, PR, ADR o este fichero, ni siquiera truncados con más detalle del necesario.
   P1 = A (decidido el 2026-12-16, #1): el usuario importa un perfil de firma en la app y se guarda cifrado en
   `SecureStore` (`SIGNING_PROFILE`); nunca en el repo ni en el APK. La validación del perfil la hace
