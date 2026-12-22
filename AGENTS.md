@@ -479,8 +479,8 @@ Sin peticiones, dependencias, permisos ni ficheros en disco nuevos.
   - Ampliadas con `CarEnvironment.kt`: `viewModelsArePure` y `overviewShowsOnlyStatus`.
 - **Restos conocidos**: `CarEnvironment.SUN_RELATIVE` no se usa en código; `Texture.PixelBufferDescriptor` da un aviso de compilación por
   obsoleta, pero `setImage` de Filament 1.82.0 la exige.
-- **Visto en Q-T30** (respuesta global, sin anotar cada paso): coche blanco y rótulo antes de leer, giro, luz, cambio de pestaña, «Leer
-  estado», piezas sin dato y con aviso, y los dos temas. **No verificado en dispositivo**: calor con Inicio quieto, letra al 200 %,
+- **Pedido en Q-T30** (respuesta global «todo bien», sin anotar cada paso): coche blanco y rótulo antes de leer, giro, luz, cambio de pestaña, «Leer
+  estado», piezas sin dato o con aviso, si las había, y los dos temas. **No verificado en dispositivo**: calor con Inicio quieto, letra al 200 %,
   TalkBack y miniaturas de recientes. Tampoco consta nada en concreto sobre un parón al abrir Inicio, los bordes ni la sombra sobre el óvalo.
 - **Medido en CI** ([run 51063600183](https://github.com/techtsantana/kia-connect-android/actions/runs/51063600183)): 608 tests, 0 fallos; lint 0 errores y 7 avisos; APK release de prueba 14 156 183 B
   (13 873 559 en `main`, mismo tipo de APK); permisos y componentes sin cambios.
