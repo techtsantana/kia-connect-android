@@ -12,7 +12,7 @@
           "Trunk": { "Open": false },
           "Sunroof": { "Glass": { "Open": false } },
           "Windshield": {
-            "Front": { "Defog": { "State": 0 }, "WasherFluid": { "LevelLow": 1 } },
+            "Front": { "Defog": { "State": 0 }, "Heat": { "State": 1 }, "WasherFluid": { "LevelLow": 1 } },
             "Rear": { "Defog": { "State": 0 } }
           },
           "Lights": {
@@ -44,9 +44,10 @@
                 "Blower": { "SpeedLevel": 0 }
               }
             },
-            "OutsideTemperature": { "Value": 10.5, "Unit": 0 }
+            "OutsideTemperature": { "Value": 10.5, "Unit": 0 },
+            "Vent": { "AirCleaning": { "Indicator": false } }
           },
-          "SteeringWheel": { "Heat": { "State": 0 } },
+          "SteeringWheel": { "Heat": { "State": 0, "RemoteControl": { "Step": 0 } } },
           "Seat": {
             "Row1": {
               "Driver": { "Climate": { "State": 0 } },
@@ -70,7 +71,8 @@
             },
             "Tire": { "PressureLow": 1, "PressureUnit": 0 }
           },
-          "Brake": { "Fluid": { "Warning": 0 } }
+          "Brake": { "Fluid": { "Warning": 0 } },
+          "DrivingMode": { "State": "Normal" }
         },
         "Drivetrain": {
           "Odometer": 54321,
@@ -80,13 +82,16 @@
             "DTE": { "Total": 420, "Unit": 1 },
             "AverageFuelEconomy": { "Accumulated": 6.1, "Drive": 5.9, "AfterRefuel": 6.0, "Unit": 1 }
           },
-          "InternalCombustionEngine": { "OilLevelWarning": 1 }
+          "InternalCombustionEngine": { "OilLevelWarning": 1 },
+          "Transmission": { "GearPosition": 3, "ParkingPosition": false }
         },
         "Electronics": {
           "Battery": { "Level": 75.6, "SensorReliability": 0, "Auxiliary": { "FailWarning": 0 } },
           "AutoCut": { "BatteryPreWarning": 1 },
-          "FOB": { "LowBattery": 1 }
+          "FOB": { "LowBattery": 1 },
+          "PowerSupply": { "Accessory": true, "Ignition3": 0 }
         },
+        "RemoteControl": { "SleepMode": 1 },
         "Location": {
           "GeoCoord": { "Latitude": 0.0, "Longitude": 0.0, "Altitude": 0 },
           "TimeStamp": { "Year": 2020, "Mon": 1, "Day": 1, "Hour": 13, "Min": 0, "Sec": 0 }

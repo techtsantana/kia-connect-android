@@ -12,8 +12,8 @@ import java.time.ZoneOffset
 
 /**
  * Pasa `resMsg.state.Vehicle` (CCS2) a [VehicleStatus]. Las rutas son las de
- * `_update_vehicle_properties_ccs2`, relativas a `state.Vehicle`. Nunca lanza por un dato raro:
- * lo que no se entiende queda en null y el JSON entero se conserva en [VehicleStatus.raw].
+ * `_update_vehicle_properties_ccs2`, relativas a `state.Vehicle`, y están todas en [StatusPath] (#36). Nunca lanza por
+ * un dato raro: lo que no se entiende queda en null y el JSON entero se conserva en [VehicleStatus.raw].
  */
 internal object Ccs2StatusMapper {
 
@@ -29,20 +29,22 @@ internal object Ccs2StatusMapper {
 
     fun map(state: JsonObject, locationZone: ZoneId = EU_DATA_ZONE): VehicleStatus = VehicleStatus(
         updatedAt = updatedAt(state, locationZone),
-        engineRunning = state.bool("DrivingReady"),
-        odometerKm = state.double("Drivetrain.Odometer"),
+        engineRunning = state.bool(StatusPath.DRIVING_READY),
+        odometerKm = state.double(StatusPath.ODOMETER),
         fuel = fuel(state),
         range = range(state),
         doors = doors(state),
         windows = windows(state),
-        hoodOpen = state.bool("Body.Hood.Open"),
-        trunkOpen = state.bool("Body.Trunk.Open"),
-        sunroofOpen = JsonPaths.flag(state.at("Body.Sunroof.Glass.Open")),
+        hoodOpen = state.bool(StatusPath.HOOD_OPEN),
+        trunkOpen = state.bool(StatusPath.TRUNK_OPEN),
+        sunroofOpen = state.flag(StatusPath.SUNROOF_OPEN),
         lights = lights(state),
         tires = tires(state),
         battery12v = battery12v(state),
         climate = climate(state),
         warnings = warnings(state),
+        drivingState = drivingState(state),
+        unusedFields = UnusedFields.of(state),
         notReported = notReported(state),
         raw = state,
     )
@@ -50,33 +52,42 @@ internal object Ccs2StatusMapper {
     // --- Lo que no llega (#20) -----------------------------------------------------------------
 
     /** Ruta de cada campo opcional, relativa a `state.Vehicle`. */
-    private val FIELD_PATHS: Map<StatusField, String> = mapOf(
-        StatusField.RANGE_EV to "Drivetrain.FuelSystem.DTE.EV",
-        StatusField.RANGE_ICE to "Drivetrain.FuelSystem.DTE.ICE",
-        StatusField.ECONOMY_ACCUMULATED to "Drivetrain.FuelSystem.AverageFuelEconomy.Accumulated",
-        StatusField.ECONOMY_DRIVE to "Drivetrain.FuelSystem.AverageFuelEconomy.Drive",
-        StatusField.ECONOMY_AFTER_REFUEL to "Drivetrain.FuelSystem.AverageFuelEconomy.AfterRefuel",
-        StatusField.SUNROOF to "Body.Sunroof.Glass.Open",
-        StatusField.TIRE_PRESSURE_FRONT_LEFT to "Chassis.Axle.Row1.Left.Tire.Pressure",
-        StatusField.TIRE_PRESSURE_FRONT_RIGHT to "Chassis.Axle.Row1.Right.Tire.Pressure",
-        StatusField.TIRE_PRESSURE_REAR_LEFT to "Chassis.Axle.Row2.Left.Tire.Pressure",
-        StatusField.TIRE_PRESSURE_REAR_RIGHT to "Chassis.Axle.Row2.Right.Tire.Pressure",
-        StatusField.BATTERY_FAIL_WARNING to "Electronics.Battery.Auxiliary.FailWarning",
-        StatusField.OUTSIDE_TEMPERATURE to "Cabin.HVAC.OutsideTemperature.Value",
-        StatusField.SEAT_DRIVER to "Cabin.Seat.Row1.Driver.Climate.State",
-        StatusField.SEAT_PASSENGER to "Cabin.Seat.Row1.Passenger.Climate.State",
-        StatusField.SEAT_REAR_LEFT to "Cabin.Seat.Row2.Left.Climate.State",
-        StatusField.SEAT_REAR_RIGHT to "Cabin.Seat.Row2.Right.Climate.State",
+    private val FIELD_PATHS: Map<StatusField, StatusPath> = mapOf(
+        StatusField.RANGE_EV to StatusPath.DTE_EV,
+        StatusField.RANGE_ICE to StatusPath.DTE_ICE,
+        StatusField.ECONOMY_ACCUMULATED to StatusPath.ECONOMY_ACCUMULATED,
+        StatusField.ECONOMY_DRIVE to StatusPath.ECONOMY_DRIVE,
+        StatusField.ECONOMY_AFTER_REFUEL to StatusPath.ECONOMY_AFTER_REFUEL,
+        StatusField.SUNROOF to StatusPath.SUNROOF_OPEN,
+        StatusField.TIRE_PRESSURE_FRONT_LEFT to StatusPath.TIRE_FRONT_LEFT_PRESSURE,
+        StatusField.TIRE_PRESSURE_FRONT_RIGHT to StatusPath.TIRE_FRONT_RIGHT_PRESSURE,
+        StatusField.TIRE_PRESSURE_REAR_LEFT to StatusPath.TIRE_REAR_LEFT_PRESSURE,
+        StatusField.TIRE_PRESSURE_REAR_RIGHT to StatusPath.TIRE_REAR_RIGHT_PRESSURE,
+        StatusField.BATTERY_FAIL_WARNING to StatusPath.BATTERY_FAIL_WARNING,
+        StatusField.OUTSIDE_TEMPERATURE to StatusPath.OUTSIDE_TEMPERATURE,
+        StatusField.SEAT_DRIVER to StatusPath.SEAT_DRIVER,
+        StatusField.SEAT_PASSENGER to StatusPath.SEAT_PASSENGER,
+        StatusField.SEAT_REAR_LEFT to StatusPath.SEAT_REAR_LEFT,
+        StatusField.SEAT_REAR_RIGHT to StatusPath.SEAT_REAR_RIGHT,
+        StatusField.GEAR_POSITION to StatusPath.GEAR_POSITION,
+        StatusField.PARKING_POSITION to StatusPath.PARKING_POSITION,
+        StatusField.DRIVING_MODE to StatusPath.DRIVING_MODE,
+        StatusField.ACCESSORY_POWER to StatusPath.ACCESSORY_POWER,
+        StatusField.IGNITION3_POWER to StatusPath.IGNITION3_POWER,
+        StatusField.SLEEP_MODE to StatusPath.SLEEP_MODE,
+        StatusField.WINDSHIELD_HEAT to StatusPath.WINDSHIELD_HEAT,
+        StatusField.AIR_CLEANING to StatusPath.AIR_CLEANING,
+        StatusField.STEERING_WHEEL_HEAT_STEP to StatusPath.STEERING_WHEEL_HEAT_STEP,
     )
 
     /** Campos cuya ruta no existe o vale `JsonNull`. Un valor presente pero ilegible no cuenta. */
     private fun notReported(state: JsonObject): Set<StatusField> =
-        FIELD_PATHS.filterValues { path -> state.at(path).let { it == null || it is JsonNull } }.keys.toSet()
+        FIELD_PATHS.filterValues { path -> !state.reports(path) }.keys.toSet()
 
     // --- Fecha ---------------------------------------------------------------------------------
 
     private fun updatedAt(state: JsonObject, locationZone: ZoneId): Instant? {
-        val date = state.at("Date")
+        val date = state.at(StatusPath.DATE)
         if (date != null && date !is JsonNull) return parseCompactUtc(JsonPaths.string(date))
         // Sin Date: la hora de la ubicación, que no lleva zona. Sin ninguna de las dos, null
         // (upstream pondría "ahora", que sería un dato falso).
@@ -101,14 +112,13 @@ internal object Ccs2StatusMapper {
     }
 
     private fun locationTimestamp(state: JsonObject, zone: ZoneId): Instant? {
-        val stamp = state.at("Location.TimeStamp") as? JsonObject ?: return null
         val dateTime = localDateTime(
-            year = stamp.int("Year"),
-            month = stamp.int("Mon"),
-            day = stamp.int("Day"),
-            hour = stamp.int("Hour"),
-            minute = stamp.int("Min"),
-            second = stamp.int("Sec"),
+            year = state.int(StatusPath.LOCATION_YEAR),
+            month = state.int(StatusPath.LOCATION_MONTH),
+            day = state.int(StatusPath.LOCATION_DAY),
+            hour = state.int(StatusPath.LOCATION_HOUR),
+            minute = state.int(StatusPath.LOCATION_MINUTE),
+            second = state.int(StatusPath.LOCATION_SECOND),
         )
         return dateTime?.atZone(zone)?.toInstant()
     }
@@ -125,34 +135,42 @@ internal object Ccs2StatusMapper {
 
     // --- Combustible y autonomía ---------------------------------------------------------------
 
-    private fun fuel(state: JsonObject): Fuel {
-        val economy = state.at("Drivetrain.FuelSystem.AverageFuelEconomy") as? JsonObject
-        return Fuel(
-            levelPercent = state.int("Drivetrain.FuelSystem.FuelLevel"),
-            lowWarning = state.bool("Drivetrain.FuelSystem.LowFuelWarning"),
-            averageEconomy = economy?.let {
-                FuelEconomy(
-                    accumulated = it.double("Accumulated"),
-                    drive = it.double("Drive"),
-                    afterRefuel = it.double("AfterRefuel"),
-                    unitCode = it.int("Unit"),
-                )
-            },
+    private val ECONOMY_PATHS = listOf(
+        StatusPath.ECONOMY_ACCUMULATED,
+        StatusPath.ECONOMY_DRIVE,
+        StatusPath.ECONOMY_AFTER_REFUEL,
+        StatusPath.ECONOMY_UNIT,
+    )
+
+    private fun fuel(state: JsonObject): Fuel = Fuel(
+        levelPercent = state.int(StatusPath.FUEL_LEVEL),
+        lowWarning = state.bool(StatusPath.LOW_FUEL_WARNING),
+        averageEconomy = fuelEconomy(state),
+    )
+
+    /** null si no llega ninguna de sus cuatro hojas. */
+    private fun fuelEconomy(state: JsonObject): FuelEconomy? {
+        if (ECONOMY_PATHS.none { state.reports(it) }) return null
+        return FuelEconomy(
+            accumulated = state.double(StatusPath.ECONOMY_ACCUMULATED),
+            drive = state.double(StatusPath.ECONOMY_DRIVE),
+            afterRefuel = state.double(StatusPath.ECONOMY_AFTER_REFUEL),
+            unitCode = state.int(StatusPath.ECONOMY_UNIT),
         )
     }
 
     private fun range(state: JsonObject): DrivingRange {
-        val unit = when (state.int("Drivetrain.FuelSystem.DTE.Unit")) {
+        val unit = when (state.int(StatusPath.DTE_UNIT)) {
             1 -> DistanceUnit.KM
             2, 3 -> DistanceUnit.MILES
             else -> null
         }
-        val total = if (unit == null) null else refineDte(state.double("Drivetrain.FuelSystem.DTE.Total"), DTE_SENTINEL)
+        val total = if (unit == null) null else refineDte(state.double(StatusPath.DTE_TOTAL), DTE_SENTINEL)
         val known = total != null
         return DrivingRange(
             total = total,
-            ev = if (known) refineDte(state.double("Drivetrain.FuelSystem.DTE.EV"), DTE_EV_SENTINEL) else null,
-            ice = if (known) refineDte(state.double("Drivetrain.FuelSystem.DTE.ICE"), DTE_SENTINEL) else null,
+            ev = if (known) refineDte(state.double(StatusPath.DTE_EV), DTE_EV_SENTINEL) else null,
+            ice = if (known) refineDte(state.double(StatusPath.DTE_ICE), DTE_SENTINEL) else null,
             unit = unit,
         )
     }
@@ -167,15 +185,15 @@ internal object Ccs2StatusMapper {
     // --- Carrocería ----------------------------------------------------------------------------
 
     private fun doors(state: JsonObject): Doors {
-        fun door(seat: String) = Door(
-            open = state.bool("Cabin.Door.$seat.Open"),
+        fun door(open: StatusPath, lock: StatusPath) = Door(
+            open = state.bool(open),
             // 0/false = cerrada con llave.
-            locked = state.bool("Cabin.Door.$seat.Lock")?.not(),
+            locked = state.bool(lock)?.not(),
         )
-        val frontLeft = door("Row1.Driver")
-        val frontRight = door("Row1.Passenger")
-        val rearLeft = door("Row2.Left")
-        val rearRight = door("Row2.Right")
+        val frontLeft = door(StatusPath.DOOR_FRONT_LEFT_OPEN, StatusPath.DOOR_FRONT_LEFT_LOCK)
+        val frontRight = door(StatusPath.DOOR_FRONT_RIGHT_OPEN, StatusPath.DOOR_FRONT_RIGHT_LOCK)
+        val rearLeft = door(StatusPath.DOOR_REAR_LEFT_OPEN, StatusPath.DOOR_REAR_LEFT_LOCK)
+        val rearRight = door(StatusPath.DOOR_REAR_RIGHT_OPEN, StatusPath.DOOR_REAR_RIGHT_LOCK)
         val locks = listOf(frontLeft.locked, frontRight.locked, rearLeft.locked, rearRight.locked)
         return Doors(
             frontLeft = frontLeft,
@@ -192,51 +210,57 @@ internal object Ccs2StatusMapper {
 
     private fun windows(state: JsonObject): Windows {
         // window_is_open: abierta del todo (Open) o entreabierta (OpenLevel > 0); null si faltan los dos.
-        fun isOpen(seat: String): Boolean? {
-            val open = state.bool("Cabin.Window.$seat.Open")
-            val level = state.bool("Cabin.Window.$seat.OpenLevel")
+        fun isOpen(openPath: StatusPath, levelPath: StatusPath): Boolean? {
+            val open = state.bool(openPath)
+            val level = state.bool(levelPath)
             if (open == null && level == null) return null
             return open == true || level == true
         }
+        fun level(openPath: StatusPath, levelPath: StatusPath): Int? =
+            state.int(levelPath)?.takeIf { it > 0 && state.bool(openPath) != true }
         return Windows(
-            frontLeftOpen = isOpen("Row1.Driver"),
-            frontRightOpen = isOpen("Row1.Passenger"),
-            rearLeftOpen = isOpen("Row2.Left"),
-            rearRightOpen = isOpen("Row2.Right"),
+            frontLeftOpen = isOpen(StatusPath.WINDOW_FRONT_LEFT_OPEN, StatusPath.WINDOW_FRONT_LEFT_LEVEL),
+            frontRightOpen = isOpen(StatusPath.WINDOW_FRONT_RIGHT_OPEN, StatusPath.WINDOW_FRONT_RIGHT_LEVEL),
+            rearLeftOpen = isOpen(StatusPath.WINDOW_REAR_LEFT_OPEN, StatusPath.WINDOW_REAR_LEFT_LEVEL),
+            rearRightOpen = isOpen(StatusPath.WINDOW_REAR_RIGHT_OPEN, StatusPath.WINDOW_REAR_RIGHT_LEVEL),
+            frontLeftLevel = level(StatusPath.WINDOW_FRONT_LEFT_OPEN, StatusPath.WINDOW_FRONT_LEFT_LEVEL),
+            frontRightLevel = level(StatusPath.WINDOW_FRONT_RIGHT_OPEN, StatusPath.WINDOW_FRONT_RIGHT_LEVEL),
+            rearLeftLevel = level(StatusPath.WINDOW_REAR_LEFT_OPEN, StatusPath.WINDOW_REAR_LEFT_LEVEL),
+            rearRightLevel = level(StatusPath.WINDOW_REAR_RIGHT_OPEN, StatusPath.WINDOW_REAR_RIGHT_LEVEL),
         )
     }
 
     private fun lights(state: JsonObject) = Lights(
-        headLampSystemWarning = state.bool("Body.Lights.Front.HeadLamp.SystemWarning"),
-        lowBeamLeftWarning = state.bool("Body.Lights.Front.Left.Low.Warning"),
-        lowBeamRightWarning = state.bool("Body.Lights.Front.Right.Low.Warning"),
-        highBeamLeftWarning = state.bool("Body.Lights.Front.Left.High.Warning"),
-        highBeamRightWarning = state.bool("Body.Lights.Front.Right.High.Warning"),
-        stopLampLeftWarning = state.bool("Body.Lights.Rear.Left.StopLamp.Warning"),
-        stopLampRightWarning = state.bool("Body.Lights.Rear.Right.StopLamp.Warning"),
-        turnSignalFrontLeftWarning = state.bool("Body.Lights.Front.Left.TurnSignal.Warning"),
-        turnSignalFrontRightWarning = state.bool("Body.Lights.Front.Right.TurnSignal.Warning"),
-        turnSignalRearLeftWarning = state.bool("Body.Lights.Rear.Left.TurnSignal.Warning"),
-        turnSignalRearRightWarning = state.bool("Body.Lights.Rear.Right.TurnSignal.Warning"),
-        hazardOn = state.bool("Body.Lights.Hazard.Alert"),
+        headLampSystemWarning = state.bool(StatusPath.HEAD_LAMP_SYSTEM_WARNING),
+        lowBeamLeftWarning = state.bool(StatusPath.LOW_BEAM_LEFT_WARNING),
+        lowBeamRightWarning = state.bool(StatusPath.LOW_BEAM_RIGHT_WARNING),
+        highBeamLeftWarning = state.bool(StatusPath.HIGH_BEAM_LEFT_WARNING),
+        highBeamRightWarning = state.bool(StatusPath.HIGH_BEAM_RIGHT_WARNING),
+        stopLampLeftWarning = state.bool(StatusPath.STOP_LAMP_LEFT_WARNING),
+        stopLampRightWarning = state.bool(StatusPath.STOP_LAMP_RIGHT_WARNING),
+        turnSignalFrontLeftWarning = state.bool(StatusPath.TURN_SIGNAL_FRONT_LEFT_WARNING),
+        turnSignalFrontRightWarning = state.bool(StatusPath.TURN_SIGNAL_FRONT_RIGHT_WARNING),
+        turnSignalRearLeftWarning = state.bool(StatusPath.TURN_SIGNAL_REAR_LEFT_WARNING),
+        turnSignalRearRightWarning = state.bool(StatusPath.TURN_SIGNAL_REAR_RIGHT_WARNING),
+        hazardOn = state.bool(StatusPath.HAZARD_ALERT),
     )
 
     // --- Neumáticos ----------------------------------------------------------------------------
 
     private fun tires(state: JsonObject): Tires {
-        val unitCode = state.int("Chassis.Axle.Tire.PressureUnit")
+        val unitCode = state.int(StatusPath.TIRE_PRESSURE_UNIT)
         // Un código fuera de 0/1/2 (p. ej. 3, TPMS indirecto) anula las presiones.
         val unit = PressureUnit.entries.firstOrNull { it.code == unitCode }
-        fun tire(wheel: String) = Tire(
-            lowPressureWarning = state.bool("Chassis.Axle.$wheel.Tire.PressureLow"),
-            pressure = pressure(state.double("Chassis.Axle.$wheel.Tire.Pressure"), unit),
+        fun tire(lowPath: StatusPath, pressurePath: StatusPath) = Tire(
+            lowPressureWarning = state.bool(lowPath),
+            pressure = pressure(state.double(pressurePath), unit),
         )
         return Tires(
-            frontLeft = tire("Row1.Left"),
-            frontRight = tire("Row1.Right"),
-            rearLeft = tire("Row2.Left"),
-            rearRight = tire("Row2.Right"),
-            anyLowPressureWarning = state.bool("Chassis.Axle.Tire.PressureLow"),
+            frontLeft = tire(StatusPath.TIRE_FRONT_LEFT_LOW, StatusPath.TIRE_FRONT_LEFT_PRESSURE),
+            frontRight = tire(StatusPath.TIRE_FRONT_RIGHT_LOW, StatusPath.TIRE_FRONT_RIGHT_PRESSURE),
+            rearLeft = tire(StatusPath.TIRE_REAR_LEFT_LOW, StatusPath.TIRE_REAR_LEFT_PRESSURE),
+            rearRight = tire(StatusPath.TIRE_REAR_RIGHT_LOW, StatusPath.TIRE_REAR_RIGHT_PRESSURE),
+            anyLowPressureWarning = state.bool(StatusPath.TIRE_ANY_LOW),
             unit = unit,
             pressureUnitCode = unitCode,
         )
@@ -252,36 +276,40 @@ internal object Ccs2StatusMapper {
 
     private fun battery12v(state: JsonObject): Battery12V {
         // normalize_battery_soc: sensor poco fiable, ausente o fuera de 0..100 → null; si no, trunca.
-        val reliability = state.double("Electronics.Battery.SensorReliability")
-        val level = state.double("Electronics.Battery.Level")
+        val reliability = state.double(StatusPath.BATTERY_SENSOR_RELIABILITY)
+        val levelElement = state.at(StatusPath.BATTERY_LEVEL)
+        val level = JsonPaths.double(levelElement)
         val percent = if (reliability == SENSOR_UNRELIABLE || level == null || level < 0.0 || level > 100.0) {
             null
         } else {
-            JsonPaths.truncatedInt(state.at("Electronics.Battery.Level"))
+            JsonPaths.truncatedInt(levelElement)
         }
         return Battery12V(
             percent = percent,
-            autoCutPreWarning = state.bool("Electronics.AutoCut.BatteryPreWarning"),
-            failWarning = state.bool("Electronics.Battery.Auxiliary.FailWarning"),
+            autoCutPreWarning = state.bool(StatusPath.BATTERY_AUTO_CUT_WARNING),
+            failWarning = state.bool(StatusPath.BATTERY_FAIL_WARNING),
         )
     }
 
     private fun climate(state: JsonObject): Climate {
-        val setpoint = state.at("Cabin.HVAC.Row1.Driver.Temperature.Value")
+        val setpoint = state.at(StatusPath.DRIVER_TEMPERATURE)
         return Climate(
             driverSetpoint = JsonPaths.double(setpoint),
             driverSetpointRaw = JsonPaths.string(setpoint),
-            temperatureUnit = temperatureUnit(state.int("Cabin.HVAC.Row1.Driver.Temperature.Unit")),
-            outsideTemperature = state.double("Cabin.HVAC.OutsideTemperature.Value"),
-            outsideTemperatureUnit = temperatureUnit(state.int("Cabin.HVAC.OutsideTemperature.Unit")),
-            blowerLevel = state.int("Cabin.HVAC.Row1.Driver.Blower.SpeedLevel"),
-            frontDefrostOn = JsonPaths.onOffState(state.at("Body.Windshield.Front.Defog.State")),
-            rearDefrostOn = JsonPaths.onOffState(state.at("Body.Windshield.Rear.Defog.State")),
-            steeringWheelHeatOn = JsonPaths.onOffState(state.at("Cabin.SteeringWheel.Heat.State")),
-            seatDriverCode = state.int("Cabin.Seat.Row1.Driver.Climate.State"),
-            seatPassengerCode = state.int("Cabin.Seat.Row1.Passenger.Climate.State"),
-            seatRearLeftCode = state.int("Cabin.Seat.Row2.Left.Climate.State"),
-            seatRearRightCode = state.int("Cabin.Seat.Row2.Right.Climate.State"),
+            temperatureUnit = temperatureUnit(state.int(StatusPath.DRIVER_TEMPERATURE_UNIT)),
+            outsideTemperature = state.double(StatusPath.OUTSIDE_TEMPERATURE),
+            outsideTemperatureUnit = temperatureUnit(state.int(StatusPath.OUTSIDE_TEMPERATURE_UNIT)),
+            blowerLevel = state.int(StatusPath.BLOWER_LEVEL),
+            frontDefrostOn = JsonPaths.onOffState(state.at(StatusPath.FRONT_DEFOG)),
+            rearDefrostOn = JsonPaths.onOffState(state.at(StatusPath.REAR_DEFOG)),
+            steeringWheelHeatOn = JsonPaths.onOffState(state.at(StatusPath.STEERING_WHEEL_HEAT)),
+            seatDriverCode = state.int(StatusPath.SEAT_DRIVER),
+            seatPassengerCode = state.int(StatusPath.SEAT_PASSENGER),
+            seatRearLeftCode = state.int(StatusPath.SEAT_REAR_LEFT),
+            seatRearRightCode = state.int(StatusPath.SEAT_REAR_RIGHT),
+            windshieldHeatOn = state.flag(StatusPath.WINDSHIELD_HEAT),
+            airCleaningIndicatorOn = state.flag(StatusPath.AIR_CLEANING),
+            steeringWheelHeatStep = state.int(StatusPath.STEERING_WHEEL_HEAT_STEP),
         )
     }
 
@@ -292,19 +320,41 @@ internal object Ccs2StatusMapper {
     }
 
     private fun warnings(state: JsonObject) = Warnings(
-        washerFluidLow = state.bool("Body.Windshield.Front.WasherFluid.LevelLow"),
-        brakeFluid = state.bool("Chassis.Brake.Fluid.Warning"),
-        oilLevel = state.bool("Drivetrain.InternalCombustionEngine.OilLevelWarning"),
-        smartKeyBatteryLow = state.bool("Electronics.FOB.LowBattery"),
+        washerFluidLow = state.bool(StatusPath.WASHER_FLUID_LOW),
+        brakeFluid = state.bool(StatusPath.BRAKE_FLUID_WARNING),
+        oilLevel = state.bool(StatusPath.OIL_LEVEL_WARNING),
+        smartKeyBatteryLow = state.bool(StatusPath.KEY_BATTERY_LOW),
+    )
+
+    // --- Marcha y alimentación (#36) -----------------------------------------------------------
+
+    private fun drivingState(state: JsonObject) = DrivingState(
+        gearCode = state.code(StatusPath.GEAR_POSITION),
+        parkingPositionCode = state.code(StatusPath.PARKING_POSITION),
+        drivingMode = DrivingState.cleanMode(JsonPaths.textOrNumber(state.at(StatusPath.DRIVING_MODE))),
+        accessoryOn = state.flag(StatusPath.ACCESSORY_POWER),
+        ignition3On = state.flag(StatusPath.IGNITION3_POWER),
+        sleepModeOn = state.flag(StatusPath.SLEEP_MODE),
     )
 
     // --- Atajos sobre JsonPaths ----------------------------------------------------------------
 
-    private fun JsonObject.at(dotted: String): JsonElement? = JsonPaths.path(this, dotted)
+    // Solo aceptan StatusPath: leer una ruta que no esté en la lista no compila, y StatusPathTest cierra los atajos.
 
-    private fun JsonObject.bool(dotted: String): Boolean? = JsonPaths.bool(at(dotted))
+    private fun JsonObject.at(path: StatusPath): JsonElement? = JsonPaths.path(this, path.path)
 
-    private fun JsonObject.int(dotted: String): Int? = JsonPaths.int(at(dotted))
+    /** Si la ruta existe y no vale `JsonNull`. */
+    private fun JsonObject.reports(path: StatusPath): Boolean = at(path).let { it != null && it !is JsonNull }
 
-    private fun JsonObject.double(dotted: String): Double? = JsonPaths.double(at(dotted))
+    private fun JsonObject.bool(path: StatusPath): Boolean? = JsonPaths.bool(at(path))
+
+    /** Solo 0/1; cualquier otro valor, null. */
+    private fun JsonObject.flag(path: StatusPath): Boolean? = JsonPaths.flag(at(path))
+
+    /** Un código sin tabla: el entero, o un booleano como 0/1 (`int_or_none` de upstream). */
+    private fun JsonObject.code(path: StatusPath): Int? = int(path) ?: flag(path)?.let { if (it) 1 else 0 }
+
+    private fun JsonObject.int(path: StatusPath): Int? = JsonPaths.int(at(path))
+
+    private fun JsonObject.double(path: StatusPath): Double? = JsonPaths.double(at(path))
 }

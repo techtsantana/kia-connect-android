@@ -78,3 +78,8 @@ La decisión sigue en pie; cambia la forma de moverse y el papel de `OVERVIEW`:
   coche, y Atrás vuelve a `SETTINGS`.
 - **Confirmado en Q-T9 (2026-12-20):** ubicación, viajes, estadísticas y vista en crudo se leen bien contra Kia, y las capturas solo salieron de «Estado».
 - **Sin verificar:** las miniaturas de recientes, TalkBack, la letra al 200 % y las unidades de viajes y consumos.
+
+## Enmienda (#36, 2026-12-22; ver [ADR-0012](0012-rutas-del-estado-y-ficha-del-coche.md))
+- **Sección nueva `UNUSED_FIELDS`** («Campos sin interpretar»), que se abre desde Ajustes: nombres de campo filtrados, sin valores. No hace peticiones, Atrás vuelve a
+  `SETTINGS` y **lleva `FLAG_SECURE`**, que ahora cubre cinco secciones.
+- La vista en crudo no cambia: sigue sin redactar las claves. El filtro de nombres solo vale para la sección nueva.

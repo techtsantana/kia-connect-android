@@ -27,7 +27,7 @@ decidir cómo se separa la UI del núcleo, cuánto vive en memoria cada pantalla
   con `ClipData.Item.text` (nunca `coerceToText`), y un texto de más de `MAX_CHARS` no se convierte a `String`. Se
   borra siempre que se haya leído texto, salga bien o mal la importación: `clearPrimaryClip()` en API 28+; en 26-27 la
   pantalla pide al usuario que lo borre. El historial del portapapeles del teclado no se puede borrar.
-- **`SELECTED_VEHICLE`**: ficha mínima cifrada (`SelectedVehicleCodec`, JSON v1: `vehicleId`, `nickname`,
+- **`SELECTED_VEHICLE`**: ficha mínima cifrada (`SelectedVehicleCodec`, JSON v1 (v2 desde #36, ver la enmienda): `vehicleId`, `nickname`,
   `vehicleName`, `typeCode`, `ccs2`), **sin VIN, `raw`, año ni fecha de registro**. Se guarda bajo el `Mutex` de
   `SessionManager`, se borra con «Cerrar sesión» y al entrar con otro usuario (S3). Arrancar la app no hace peticiones.
   `AppRoute.Home` solo lleva la versión mínima (`SelectedVehicleCodec.minimal`).
@@ -74,3 +74,9 @@ decidir cómo se separa la UI del núcleo, cuánto vive en memoria cada pantalla
 - Sigue sin haber tests de UI de Compose; lo no verificado en dispositivo de #9 está en ADR-0007.
 - **Actualizado en #10:** el selector de ficheros quedó confirmado en Q-T1 (#8), y las capturas por sección, en Q-T9 (ADR-0007). Siguen sin verificar el
   borrado del portapapeles y el autocompletado.
+
+## Enmienda de #36 ([ADR-0012](0012-rutas-del-estado-y-ficha-del-coche.md))
+- **La ficha de `SELECTED_VEHICLE` sí guarda ahora el año del modelo y la fecha de alta** (sin hora), cifrados; lo decidió Tomás el 2026-12-22 y cambia la
+  exclusión de arriba. Siguen fuera el VIN y `raw`; el color tampoco entra, porque, hasta donde se sabe, solo llega un código sin tabla (ADR-0012).
+- Formato v2, con esos dos datos en `details`. La v1 se sigue leyendo. Ajustes los enseña y admite capturas.
+- Arrancar con el coche elegido sigue sin hacer peticiones.

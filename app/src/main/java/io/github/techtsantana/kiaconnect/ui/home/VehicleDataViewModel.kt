@@ -138,7 +138,7 @@ class VehicleDataViewModel(
 
     /**
      * STATUS, LOCATION, TRIPS y STATS cargan si están en Idle; RAW rehace sus bloques; OVERVIEW y SETTINGS releen el
-     * contador; LICENSES, nada.
+     * contador; LICENSES y UNUSED_FIELDS, nada.
      */
     fun onSectionOpened(section: HomeSection) {
         when (section) {
@@ -148,7 +148,7 @@ class VehicleDataViewModel(
             HomeSection.STATS -> if (_history.value == Load.Idle) loadHistory(_historyPeriod.value)
             HomeSection.RAW -> rebuildRaw()
             HomeSection.OVERVIEW, HomeSection.SETTINGS -> viewModelScope.launch { readBudget() }
-            HomeSection.LICENSES -> Unit
+            HomeSection.LICENSES, HomeSection.UNUSED_FIELDS -> Unit
         }
     }
 

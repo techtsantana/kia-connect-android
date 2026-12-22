@@ -38,8 +38,9 @@ import kotlin.math.roundToInt
 /**
  * «Ajustes» (#9): peticiones usadas hoy, bloqueo, lecturas forzadas y el tope diario (de 50 a 150 en saltos de 10),
  * que se guarda al soltar el control. Desde #21 es la raíz de su pestaña y lleva también la cuenta (cambiar de vehículo,
- * perfil, contraseña y cerrar sesión, con confirmación) y «Datos en crudo». Desde #29, en tres tarjetas (peticiones con
- * su barra por escalón, vista del coche si hace falta y cuenta). Lectura local, sin peticiones a Kia. Admite capturas.
+ * perfil, contraseña y cerrar sesión, con confirmación), «Datos en crudo» y «Campos sin interpretar» (#36). Desde #29, en tarjetas (peticiones con
+ * su barra por escalón, vista del coche si hace falta, la ficha del coche de #36 y cuenta). Lectura local, sin peticiones a
+ * Kia. Admite capturas, también de la ficha.
  */
 @Composable
 internal fun SettingsScreen(
@@ -102,6 +103,7 @@ internal fun SettingsScreen(
         }
 
         OutlinedIconWideButton(R.string.home_raw, R.drawable.ic_raw) { onOpenSection(HomeSection.RAW) }
+        OutlinedWideButton(R.string.unused_title) { onOpenSection(HomeSection.UNUSED_FIELDS) }
 
         // 2. Vista del coche: solo si la marca de arranque del coche en 3D quedó puesta (#27): borrarla no pide nada a Kia.
         if (car3dOff) {
@@ -115,7 +117,10 @@ internal fun SettingsScreen(
             }
         }
 
-        // 3. Cuenta.
+        // 3. Ficha del coche (#36): de lo guardado al elegirlo, sin peticiones.
+        InfoBlockCard(VehicleDetailsFormat.block(data.vehicle.details))
+
+        // 4. Cuenta.
         GlassCard(modifier = Modifier.fillMaxWidth()) {
             BlockTitle(stringResource(R.string.home_account))
             OutlinedIconWideButton(R.string.home_change_vehicle, R.drawable.ic_swap, enabled = !busy, onClick = onChangeVehicle)

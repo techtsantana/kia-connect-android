@@ -36,7 +36,7 @@ enum class LoginReason { SIGN_IN, NEEDS_PASSWORD }
  * Secciones de la ruta `Home` (#9). No son parte de [AppRoute]: cambiar de sección no cambia de ruta, así que el dueño
  * de la visita (y su `VehicleDataViewModel`, con lo ya leído) se conserva.
  */
-enum class HomeSection { OVERVIEW, STATUS, LOCATION, TRIPS, STATS, RAW, SETTINGS, LICENSES }
+enum class HomeSection { OVERVIEW, STATUS, LOCATION, TRIPS, STATS, RAW, SETTINGS, LICENSES, UNUSED_FIELDS }
 
 /**
  * Pestañas de la barra inferior de `Home` (#21). Cada una abre su sección raíz con `openSection`: la barra no cambia de
@@ -50,12 +50,12 @@ enum class HomeTab(val root: HomeSection) {
     ;
 
     companion object {
-        /** OVERVIEW, STATUS → HOME; LOCATION → LOCATION; TRIPS, STATS → TRIPS; SETTINGS, RAW, LICENSES → SETTINGS. */
+        /** OVERVIEW, STATUS → HOME; LOCATION → LOCATION; TRIPS, STATS → TRIPS; SETTINGS, RAW, LICENSES, UNUSED_FIELDS → SETTINGS. */
         fun of(section: HomeSection): HomeTab = when (section) {
             HomeSection.OVERVIEW, HomeSection.STATUS -> HOME
             HomeSection.LOCATION -> LOCATION
             HomeSection.TRIPS, HomeSection.STATS -> TRIPS
-            HomeSection.SETTINGS, HomeSection.RAW, HomeSection.LICENSES -> SETTINGS
+            HomeSection.SETTINGS, HomeSection.RAW, HomeSection.LICENSES, HomeSection.UNUSED_FIELDS -> SETTINGS
         }
     }
 }
@@ -191,14 +191,14 @@ class AppViewModel(private val gateway: AppGateway) : ViewModel() {
     }
 
     /**
-     * Atrás: en `Home`, a la sección padre (#21): desde «Datos en crudo» y «Acerca de y licencias» (#10), a «Ajustes»;
+     * Atrás: en `Home`, a la sección padre (#21): desde las sub-secciones de «Ajustes» ([SETTINGS_CHILDREN]), a «Ajustes»;
      * desde cualquier otra sección, a Inicio. Desde «Actualizar perfil», a la ruta que toque; en el resto, false (sale la
      * Activity).
      */
     fun back(): Boolean {
         val route = _screen.value.route
         val section = _screen.value.section
-        if (route is AppRoute.Home && (section == HomeSection.RAW || section == HomeSection.LICENSES)) {
+        if (route is AppRoute.Home && section in SETTINGS_CHILDREN) {
             openSection(HomeSection.SETTINGS)
             return true
         }
@@ -245,8 +245,15 @@ class AppViewModel(private val gateway: AppGateway) : ViewModel() {
         Screen(route, routeScopes.ownerFor(route), secureWindow = isSecure(route, HomeSection.OVERVIEW))
 
     private companion object {
-        /** QT9-1 = (a), amplía QT8-2: secciones de `Home` con la posición o hábitos de conducción. */
-        val SECURE_SECTIONS = setOf(HomeSection.RAW, HomeSection.LOCATION, HomeSection.TRIPS, HomeSection.STATS)
+        /**
+         * QT9-1 = (a), amplía QT8-2: secciones de `Home` con la posición o hábitos de conducción; y los nombres de campo
+         * recibidos (#36), que describen el equipamiento del coche.
+         */
+        val SECURE_SECTIONS = setOf(HomeSection.RAW, HomeSection.LOCATION, HomeSection.TRIPS, HomeSection.STATS) +
+            HomeSection.UNUSED_FIELDS
+
+        /** «Datos en crudo», «Acerca de y licencias» (#10) y «Campos sin interpretar» (#36). */
+        val SETTINGS_CHILDREN = setOf(HomeSection.RAW, HomeSection.LICENSES, HomeSection.UNUSED_FIELDS)
 
         /**
          * Ventana protegida en login, importación del perfil y las secciones de [SECURE_SECTIONS] (S6 de #8: se

@@ -7,6 +7,7 @@ import io.github.techtsantana.kiaconnect.core.api.EngineType
 import io.github.techtsantana.kiaconnect.core.api.MonthTrips
 import io.github.techtsantana.kiaconnect.core.api.ParkLocation
 import io.github.techtsantana.kiaconnect.core.api.Vehicle
+import io.github.techtsantana.kiaconnect.core.api.VehicleDetails
 import io.github.techtsantana.kiaconnect.core.api.VehicleStatus
 import io.github.techtsantana.kiaconnect.core.auth.AuthError
 import io.github.techtsantana.kiaconnect.core.auth.AuthResult
@@ -206,8 +207,7 @@ class FakeAppGateway : AppGateway {
             vin = VIN,
             typeCode = "HV",
             engineType = EngineType.HEV,
-            year = "2024",
-            registrationDate = "20240101",
+            details = VehicleDetails(modelYear = "2024", registeredOn = "2024-01-01"),
             ccs2ProtocolSupport = 1,
             raw = JsonObject(mapOf("vin" to JsonPrimitive(VIN))),
         )

@@ -37,8 +37,7 @@ class KiaResponseParserTest {
         assertEquals("TESTVIN0000001234", first.vin)
         assertEquals("HV", first.typeCode)
         assertEquals(EngineType.HEV, first.engineType)
-        assertEquals("2020", first.year)
-        assertEquals("2020-01-01 00:00:00.000", first.registrationDate)
+        assertEquals(VehicleDetails("2020", "2020-01-01"), first.details)
         assertEquals(1, first.ccs2ProtocolSupport)
         assertEquals("00000000-0000-0000-0000-000000000002", vehicles[1].vehicleId)
     }
@@ -50,7 +49,29 @@ class KiaResponseParserTest {
         assertEquals("GN", second.typeCode)
         assertEquals(EngineType.ICE, second.engineType)
         assertNull(second.ccs2ProtocolSupport)
-        assertNull(second.year)
+        assertEquals(VehicleDetails(null, "2020-01-01"), second.details)
+    }
+
+    /** CA13 de #36: la ficha solo lleva año y fecha; la fecha pierde la hora y lo que no casa queda en null. */
+    @Test
+    fun vehicleDetailsAreNormalized() {
+        fun details(fields: String): VehicleDetails? {
+            val body = """{"retCode":"S","resMsg":{"vehicles":[{"vehicleId":"00000000-0000-0000-0000-000000000001"$fields}]}}"""
+            return successOf(KiaResponseParser.parseVehicles(body)).single().details
+        }
+        assertEquals(VehicleDetails("2021", "2022-02-28"), details(""","year":"2021","regDate":"2022-02-28 10:11:12.123" """))
+        assertEquals(VehicleDetails("1999", "2022-02-28"), details(""","year":1999,"regDate":"2022-02-28T10:11:12Z" """))
+        // Sin datos sigue habiendo ficha: null queda para la guardada antes de #36.
+        assertEquals(VehicleDetails(null, null), details(""))
+        assertEquals(VehicleDetails(null, null), details(""","year":null,"regDate":{"a":1}"""))
+
+        val badYears = "1899 2100 20 20211 2021a \u0662\u0660\u0662\u0661".split(' ') + listOf("", " 2021", "2021\n")
+        for (year in badYears) assertNull(VehicleDetails(year, null).normalized().modelYear)
+        val badDates = "20220228 2022-02-30 2022-13-01 28/02/2022 2022-2-28 \u0662\u0660\u0662\u0662-02-28".split(' ') + listOf("", " 2022-02-28")
+        for (date in badDates) assertNull(date, VehicleDetails(null, date).normalized().registeredOn)
+
+        val clean = VehicleDetails("2021", "2022-02-28 10:11").normalized()
+        assertEquals(clean, clean.normalized())
     }
 
     @Test
@@ -176,7 +197,7 @@ class KiaResponseParserTest {
         assertEquals(EngineType.UNKNOWN, vehicles[0].engineType)
         assertNull(vehicles[0].nickname)
         assertNull(vehicles[0].ccs2ProtocolSupport)
-        assertEquals("2020", vehicles[0].year)
+        assertEquals(VehicleDetails("2020", null), vehicles[0].details)
 
         // resMsg o vehicles con otro tipo: MISSING_PAYLOAD.
         assertEquals(
@@ -225,8 +246,7 @@ class KiaResponseParserTest {
             vin = "TESTVIN0000001234",
             typeCode = "HV",
             engineType = EngineType.HEV,
-            year = null,
-            registrationDate = null,
+            details = VehicleDetails("2020", "2020-01-01"),
             ccs2ProtocolSupport = 1,
             raw = JsonObject(emptyMap()),
         )
@@ -235,6 +255,8 @@ class KiaResponseParserTest {
         assertTrue(text.contains("id:0001"))
         assertFalse(text.contains("TESTVIN000000"))
         assertFalse(text.contains("00000000-0000"))
+        assertFalse(text.contains("2020"))
+        assertEquals("VehicleDetails(<redactado>)", vehicle.details.toString())
 
         val status = successOf(KiaResponseParser.parseCarStatus(Fixtures.read("carstatus_latest_hev.json")))
         val statusText = status.toString()

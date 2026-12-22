@@ -156,6 +156,11 @@
     <string name="raw_empty">Todavía no hay datos leídos en esta visita. Abre «Estado», «Ubicación», «Viajes» o «Estadísticas».</string>
     <string name="raw_block">%1$s · leído a las %2$s</string>
 
+    <!-- Campos sin interpretar (#36): solo nombres, nunca valores -->
+    <string name="unused_title">Campos sin interpretar</string>
+    <string name="unused_header">Nombres de los campos que ha mandado el coche y la app no usa. Sin valores.</string>
+    <string name="unused_none">La app usa todos los campos recibidos.</string>
+
     <!-- Ajustes -->
     <string name="settings_title">Ajustes</string>
     <string name="settings_requests_title">Peticiones de hoy</string>

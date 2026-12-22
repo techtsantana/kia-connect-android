@@ -150,8 +150,10 @@ object KiaResponseParser {
             vin = JsonPaths.string(entry["vin"]),
             typeCode = typeCode,
             engineType = EngineType.fromTypeCode(typeCode),
-            year = JsonPaths.string(entry["year"]),
-            registrationDate = JsonPaths.string(entry["regDate"]),
+            details = VehicleDetails(
+                modelYear = JsonPaths.string(entry["year"]),
+                registeredOn = JsonPaths.string(entry["regDate"]),
+            ).normalized(),
             ccs2ProtocolSupport = JsonPaths.int(entry["ccuCCS2ProtocolSupport"]),
             raw = entry,
         )

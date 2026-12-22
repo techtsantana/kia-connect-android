@@ -56,7 +56,7 @@ Código en `core/secure/` y `data/secure/` (ver `AGENTS.md`).
 - Revisar la decisión si se pide biometría o PIN por uso, StrongBox, o si el Keystore real se comporta distinto de lo
   asumido (p. ej. otra excepción al descifrar con el móvil bloqueado).
 - **Enmienda de #8** ([ADR-0006](0006-ui-viewmodel-y-vehiculo-elegido.md)): `SecureEntry` gana `SELECTED_VEHICLE`
-  (`storageKey` `selected_vehicle`), la ficha mínima del vehículo elegido (`SelectedVehicleCodec`, JSON v1, sin VIN, `raw`,
+  (`storageKey` `selected_vehicle`), la ficha mínima del vehículo elegido (`SelectedVehicleCodec`, JSON v1 (v2 desde #36, ver la enmienda), sin VIN, `raw`,
   año ni fecha de registro). Es compatible hacia atrás: una versión anterior ignora la clave desconocida y `clear()` la
   borra. Se escribe bajo el `Mutex` de `SessionManager`; se borra con «Cerrar sesión» y al entrar con otro usuario. Los
   datos del coche (estado, ubicación, viajes) siguen sin entrar. `entriesAreTheClosedSet` incluye la entrada nueva.
@@ -67,3 +67,5 @@ Código en `core/secure/` y `data/secure/` (ver `AGENTS.md`).
   restaurar en otro móvil, y el tamaño real del APK con DataStore.
 - **Actualizaciones posteriores (Q-T9, Q-T20 y Q-T30):** fueron instalando encima. No consta anotado que la sesión se conservara: lo comprueba Q-T10
   (#10, pendiente). El móvil bloqueado sigue sin verificar.
+- **Enmienda de #36** ([ADR-0012](0012-rutas-del-estado-y-ficha-del-coche.md)): `SELECTED_VEHICLE` pasa al formato v2 y suma el año del modelo y la fecha de alta sin
+  hora. No cambian `storageKey`, la clave, el cifrado ni el borrado. La v1 se sigue leyendo; una versión anterior no lee la v2 y pide elegir el coche.

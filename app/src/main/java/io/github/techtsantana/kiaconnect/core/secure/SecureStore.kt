@@ -12,7 +12,10 @@ enum class SecureEntry(val storageKey: String) {
     SESSION_TOKENS("session_tokens"),
     DEVICE_ID("device_id"),
     SIGNING_PROFILE("signing_profile"),
-    /** Ficha mínima del vehículo elegido (#8, SelectedVehicleCodec): sin VIN ni `raw`. No es estado del coche. */
+    /**
+     * Ficha mínima del vehículo elegido (#8, SelectedVehicleCodec), con el año del modelo y la fecha de alta sin hora
+     * (#36): sin VIN ni `raw`. No es estado del coche.
+     */
     SELECTED_VEHICLE("selected_vehicle"),
 }
 
