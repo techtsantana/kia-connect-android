@@ -34,7 +34,7 @@ data class VehicleDetails(
     /** Lo mismo, con cada valor que no casa en null. Aplicarlo dos veces no cambia nada. */
     fun normalized(): VehicleDetails = VehicleDetails(
         modelYear = modelYear?.takeIf { YEAR.matches(it) },
-        registeredOn = registeredOn?.take(DATE_LENGTH)?.takeIf(::isDate),
+        registeredOn = registeredOn?.take(DATE_LENGTH)?.takeIf { isDate(it) },
     )
 
     override fun toString(): String = "VehicleDetails(<redactado>)"

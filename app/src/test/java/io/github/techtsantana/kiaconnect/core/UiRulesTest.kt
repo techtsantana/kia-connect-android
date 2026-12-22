@@ -64,7 +64,7 @@ class UiRulesTest {
             setOf("BudgetFormat.kt", "ForcePreview.kt") + "GeoUri.kt" + setOf("AppColors.kt", "DashboardFormat.kt") +
             setOf("CarDiagram.kt", "ChartFormat.kt") + "AppLayout.kt" + setOf("CarSceneModel.kt", "CarSceneSupport.kt") +
             setOf("LevelBands.kt", "CarEnvironment.kt") + "LicenseCatalog.kt" +
-            "UnusedFieldsFormat.kt"
+            setOf("UnusedFieldsFormat.kt", "VehicleDetailsFormat.kt")
         val pure = sources(ui).filter { it.name.endsWith("ViewModel.kt") || it.name in named }
         assertTrue("Faltan ViewModels o formateadores en ui/", pure.size >= 11)
         assertTrue("Faltan formateadores en ui/", pure.map { it.name }.containsAll(named))

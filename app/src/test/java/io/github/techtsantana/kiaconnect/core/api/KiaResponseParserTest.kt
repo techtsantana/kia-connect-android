@@ -65,9 +65,9 @@ class KiaResponseParserTest {
         assertEquals(VehicleDetails(null, null), details(""))
         assertEquals(VehicleDetails(null, null), details(""","year":null,"regDate":{"a":1}"""))
 
-        val badYears = "1899 2100 20 20211 2021a ٢٠٢١".split(' ') + listOf("", " 2021", "2021\n")
+        val badYears = "1899 2100 20 20211 2021a \u0662\u0660\u0662\u0661".split(' ') + listOf("", " 2021", "2021\n")
         for (year in badYears) assertNull(VehicleDetails(year, null).normalized().modelYear)
-        val badDates = "20220228 2022-02-30 2022-13-01 28/02/2022 2022-2-28 ٢٠٢٢-02-28".split(' ') + listOf("", " 2022-02-28")
+        val badDates = "20220228 2022-02-30 2022-13-01 28/02/2022 2022-2-28 \u0662\u0660\u0662\u0662-02-28".split(' ') + listOf("", " 2022-02-28")
         for (date in badDates) assertNull(date, VehicleDetails(null, date).normalized().registeredOn)
 
         val clean = VehicleDetails("2021", "2022-02-28 10:11").normalized()
