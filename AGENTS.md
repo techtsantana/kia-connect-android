@@ -582,7 +582,7 @@ permisos, dependencias, disco ni subida de versión.
   `UiRulesTest`: `viewModelsArePure` incluye los dos formateadores, y `overviewShowsOnlyStatus` prohíbe en Inicio `.previousMonth`, `.openedDays` y esos formateadores.
 - **Huecos conocidos (menores)**:
   - Un día abierto no se vuelve a leer en la visita. Si después se conduce y se actualiza el mes, ese día deja de contar en K y la nota dice que puede faltar algún viaje.
-  - El mes anterior tampoco se relee en la visita: «Actualizar» solo pide el mes visible.
+  - La comparación no relee el mes anterior: «Actualizar» solo pide el mes visible. Para releerlo hay que ir a él con «‹» y tocar «Actualizar» (1 petición).
   - Los textos fijos de las tarjetas (el aviso de que el reparto solo se ha comprobado con eléctricos, y el del 0) no tienen prueba.
   - En el historial, `49400ee` y `a3a4f0c` están en rojo a propósito, y el segundo lleva código sin salvaguardas: saltarlos en un `git bisect`.
 - **No verificado** (Q-T37, pendiente). En un móvil, nada: aspecto en los dos temas, TalkBack, letra grande y longitud de las pantallas. Contra Kia: las unidades, qué son los periodos 1 y 2,
