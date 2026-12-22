@@ -52,17 +52,31 @@ object TripsFormat {
     fun trip(trip: Trip): InfoBlock =
         InfoBlock("Viaje", listOf(InfoRow("Hora", time(trip.time))) + summary(trip.summary))
 
-    /** Un bloque por entrada de `drivingInfo` y otro por día de `drivingInfoDetail`. */
+    /** Un bloque por entrada de `drivingInfo` y otro por día (o mes, en «desde siempre») de `drivingInfoDetail`. */
     fun history(history: DrivingHistory): List<InfoBlock> =
         history.periods.map(::periodBlock) + history.daily.map(::dayBlock)
 
     /** Etiqueta de un día: «05/01/2020». */
     fun dayLabel(day: LocalDate): String = day.format(DAY_FORMAT)
 
+    /** Etiqueta de un mes: «enero de 2020». */
+    fun monthLabel(month: YearMonth): String = month.format(MONTH_FORMAT)
+
+    /**
+     * Rótulo de `drivingPeriod` (#37). 0 es el total; 1 cuadra con la media por día con datos en lo que se conoce, sin
+     * verificar con un coche. De los demás no se sabe qué son: «código N».
+     */
+    private fun periodCode(code: Int?): String = when (code) {
+        null -> StatusFormat.NO_READING
+        PERIOD_TOTAL -> "total"
+        PERIOD_DAILY_AVERAGE -> "media por día con datos (sin verificar)"
+        else -> "código $code"
+    }
+
     private fun periodBlock(stats: DrivingPeriodStats): InfoBlock = InfoBlock(
         "Resumen del periodo",
         listOf(
-            InfoRow("Periodo", stats.drivingPeriod?.let { "código $it" } ?: StatusFormat.NO_READING),
+            InfoRow("Periodo", periodCode(stats.drivingPeriod)),
             InfoRow("Consumo total", unit(stats.totalConsumed, null)),
             InfoRow("Energía regenerada", unit(stats.regenerated, null)),
             InfoRow("Distancia", unit(stats.distance, "km")),
@@ -70,9 +84,13 @@ object TripsFormat {
     )
 
     private fun dayBlock(stats: DailyDrivingStats): InfoBlock = InfoBlock(
-        "Día",
+        if (stats.month != null) "Mes" else "Día",
         listOf(
-            InfoRow("Fecha", stats.date?.let(::dayLabel) ?: StatusFormat.NO_READING),
+            if (stats.month != null) {
+                InfoRow("Mes", monthLabel(stats.month))
+            } else {
+                InfoRow("Fecha", stats.date?.let(::dayLabel) ?: StatusFormat.NO_READING)
+            },
             InfoRow("Consumo total", unit(stats.totalConsumed, null)),
             InfoRow("Motor", unit(stats.engineConsumption, null)),
             InfoRow("Clima", unit(stats.climateConsumption, null)),
@@ -99,7 +117,11 @@ object TripsFormat {
         return if (assumed == null) "${number(value)} $UNVERIFIED" else "${number(value)} $assumed $UNVERIFIED"
     }
 
+    /** El `drivingPeriod` de la entrada que lleva el total del periodo (#37). */
+    internal const val PERIOD_TOTAL = 0
+    private const val PERIOD_DAILY_AVERAGE = 1
     private const val COMPACT_DATE = 8
     private const val MAX_FREE_TEXT = 16
     private val DAY_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy", SPANISH)
+    private val MONTH_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM 'de' yyyy", SPANISH)
 }

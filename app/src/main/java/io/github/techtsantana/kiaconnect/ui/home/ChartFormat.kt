@@ -86,6 +86,17 @@ object ChartFormat {
     fun distancePerDay(history: DrivingHistory): BarChartData? =
         perDay(history, DISTANCE_PER_DAY, DISTANCE_UNIT, "con distancia") { it.distance }
 
+    /**
+     * Consumo por mes (#37): las entradas de «desde siempre», que llegan por meses, en orden ascendente y como mucho las
+     * [MAX_BARS] más recientes. Si se recorta, el resumen lo dice: su total ya no es el de siempre.
+     */
+    fun consumptionPerMonth(history: DrivingHistory): BarChartData? =
+        perMonth(history, CONSUMPTION_PER_MONTH, UNVERIFIED, "con consumo") { it.totalConsumed }
+
+    /** Distancia por mes, con las mismas reglas que [consumptionPerMonth]. */
+    fun distancePerMonth(history: DrivingHistory): BarChartData? =
+        perMonth(history, DISTANCE_PER_MONTH, DISTANCE_UNIT, "con distancia") { it.distance }
+
     /** El menor de {1, 2, 5} × 10^k que es ≥ [max]; con max ≤ 0, NaN o infinito → 1.0. */
     fun niceMax(max: Double): Double {
         if (!max.isFinite() || max <= 0.0) return 1.0
@@ -112,6 +123,23 @@ object ChartFormat {
         return chart(title, unit, bars) { total, withValue, max ->
             val count = if (withValue == 1) "1 día" else "$withValue días"
             "$heading: ${number(total)} $unit en $count $counted; máximo ${number(max.value ?: 0.0)} el ${max.label}."
+        }
+    }
+
+    private fun perMonth(
+        history: DrivingHistory,
+        title: String,
+        unit: String,
+        counted: String,
+        value: (DailyDrivingStats) -> Double?,
+    ): BarChartData? {
+        val all = history.daily.filter { it.month != null }.sortedBy { it.month }
+        if (all.isEmpty()) return null
+        val bars = all.takeLast(MAX_BARS).map { stats -> Bar(stats.month?.format(SHORT_MONTH) ?: "", valid(value(stats))) }
+        val scope = if (all.size > MAX_BARS) "últimos $MAX_BARS meses con datos" else periodText(history.period)
+        return chart(title, unit, bars) { total, withValue, max ->
+            val count = if (withValue == 1) "1 mes" else "$withValue meses"
+            "$title ($scope): ${number(total)} $unit en $count $counted; máximo ${number(max.value ?: 0.0)} en ${max.label}."
         }
     }
 
@@ -145,10 +173,13 @@ object ChartFormat {
     private const val DISTANCE_PER_TRIP = "Distancia por viaje"
     private const val CONSUMPTION_PER_DAY = "Consumo por día"
     private const val DISTANCE_PER_DAY = "Distancia por día"
+    private const val CONSUMPTION_PER_MONTH = "Consumo por mes"
+    private const val DISTANCE_PER_MONTH = "Distancia por mes"
     private const val TRIPS_UNIT = "viajes"
     private const val DISTANCE_UNIT = "km $UNVERIFIED"
     private const val EPSILON = 1e-9
     private val NICE_STEPS = doubleArrayOf(1.0, 2.0, 5.0)
     private val MONTH_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM 'de' yyyy", SPANISH)
     private val SHORT_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM", SPANISH)
+    private val SHORT_MONTH: DateTimeFormatter = DateTimeFormatter.ofPattern("MM/yy", SPANISH)
 }

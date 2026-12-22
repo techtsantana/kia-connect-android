@@ -66,7 +66,7 @@ class TripStatsMapperTest {
             KiaResponseParser.parseDrivingHistory(Fixtures.read("drvhistory_alltime.json"), DrivingPeriod.ALL_TIME),
         )
         assertEquals(DrivingPeriod.ALL_TIME, allTime.period)
-        assertEquals(listOf(DrivingPeriodStats(1, 123456.0, 20000.0, 1000.0)), allTime.periods)
+        assertEquals(listOf(DrivingPeriodStats(1, 123456.0, 20000.0, 1000.0, 100000.0, 10000.0, 5000.0, 456.0)), allTime.periods)
         assertEquals(emptyList<DailyDrivingStats>(), allTime.daily)
 
         val last30 = successOf(
@@ -82,6 +82,32 @@ class TripStatsMapperTest {
         assertEquals(LocalDate.of(2020, 1, 2), last30.daily[1].date)
         assertEquals(0, DrivingPeriod.LAST_30_DAYS.periodTarget)
         assertEquals(1, DrivingPeriod.ALL_TIME.periodTarget)
+    }
+
+    /** CA19 de #37: «desde siempre» llega por meses (`yyyyMM`); lo que no es un mes de 2000 a 2099, null. */
+    @Test
+    fun monthlyDetail() {
+        val allTime = successOf(
+            KiaResponseParser.parseDrivingHistory(Fixtures.read("drvhistory_alltime_months.json"), DrivingPeriod.ALL_TIME),
+        )
+        assertEquals(listOf(YearMonth.of(2020, 1), YearMonth.of(2020, 2)), allTime.daily.map { it.month })
+        assertTrue(allTime.daily.all { it.date == null })
+        assertEquals(DrivingPeriodStats(0, 45.0, 5.0, 12.0, 36.0, 6.0, 3.0, 0.0), allTime.periods.first())
+
+        val cases = listOf(""""202001"""" to YearMonth.of(2020, 1), "202112" to YearMonth.of(2021, 12)) +
+            listOf(""""209912"""" to YearMonth.of(2099, 12), """"202013"""" to null, """"202000"""" to null) +
+            listOf(""""250205"""" to null, """"199912"""" to null, """"20201340"""" to null, """"2020-1"""" to null) +
+            listOf(""""٢٠٢٠٠١"""" to null, """"-20201"""" to null, "null" to null, "{}" to null)
+        for ((value, expected) in cases) {
+            val body = """{"retCode":"S","resMsg":{"drivingInfoDetail":[{"drivingDate":$value}]}}"""
+            val entry = successOf(KiaResponseParser.parseDrivingHistory(body, DrivingPeriod.ALL_TIME)).daily.single()
+            assertEquals(value, expected, entry.month)
+            assertNull(value, entry.date)
+        }
+        val byDay = successOf(
+            KiaResponseParser.parseDrivingHistory(Fixtures.read("drvhistory_30d_periods.json"), DrivingPeriod.LAST_30_DAYS),
+        )
+        assertTrue(byDay.daily.all { it.month == null && it.date != null })
     }
 
     /** S11: ningún toString imprime horas, distancias, velocidades ni consumos; los contenedores, solo tamaños. */

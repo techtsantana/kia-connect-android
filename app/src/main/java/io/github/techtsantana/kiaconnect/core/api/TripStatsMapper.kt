@@ -19,6 +19,8 @@ internal object TripStatsMapper {
 
     private const val COMPACT_DATE_TIME_LENGTH = 14
     private const val COMPACT_DATE_LENGTH = 8
+    private const val COMPACT_MONTH_LENGTH = 6
+    private val MONTH_YEARS = 2000..2099
 
     /**
      * `resMsg.gpsDetail` (si es un objeto no vacío) o `resMsg`. Lat/lon ausentes o 0/0 → las dos null. `raw` es solo ese
@@ -60,7 +62,7 @@ internal object TripStatsMapper {
         return DayTrips(day, summary(first), trips, resMsg)
     }
 
-    /** `drivingInfo[]` → periodos; `drivingInfoDetail[]` → días. */
+    /** `drivingInfo[]` → periodos; `drivingInfoDetail[]` → días, o meses en «desde siempre» (#37). */
     fun drivingHistory(resMsg: JsonObject, period: DrivingPeriod): DrivingHistory {
         val periods = objects(resMsg["drivingInfo"]).map { info ->
             DrivingPeriodStats(
@@ -68,11 +70,16 @@ internal object TripStatsMapper {
                 totalConsumed = JsonPaths.double(info["totalPwrCsp"]),
                 regenerated = JsonPaths.double(info["regenPwr"]),
                 distance = JsonPaths.double(info["calculativeOdo"]) ?: JsonPaths.double(info["calculativeodo"]),
+                engineConsumption = JsonPaths.double(info["motorPwrCsp"]),
+                climateConsumption = JsonPaths.double(info["climatePwrCsp"]),
+                electronicsConsumption = JsonPaths.double(info["eDPwrCsp"]),
+                batteryCareConsumption = JsonPaths.double(info["batteryMgPwrCsp"]),
             )
         }
         val daily = objects(resMsg["drivingInfoDetail"]).map { day ->
+            val drivingDate = JsonPaths.string(day["drivingDate"])
             DailyDrivingStats(
-                date = compactDate(JsonPaths.string(day["drivingDate"])),
+                date = compactDate(drivingDate),
                 totalConsumed = JsonPaths.double(day["totalPwrCsp"]),
                 engineConsumption = JsonPaths.double(day["motorPwrCsp"]),
                 climateConsumption = JsonPaths.double(day["climatePwrCsp"]),
@@ -80,6 +87,7 @@ internal object TripStatsMapper {
                 batteryCareConsumption = JsonPaths.double(day["batteryMgPwrCsp"]),
                 regenerated = JsonPaths.double(day["regenPwr"]),
                 distance = JsonPaths.double(day["calculativeOdo"]),
+                month = compactMonth(drivingDate),
             )
         }
         return DrivingHistory(period, periods, daily, resMsg)
@@ -118,5 +126,16 @@ internal object TripStatsMapper {
         } catch (e: DateTimeException) {
             null
         }
+    }
+
+    /**
+     * `yyyyMM`, así llega el detalle de «desde siempre» (#37); otro formato → null. El límite de años evita leer un
+     * `yyMMdd` como un mes de otro siglo.
+     */
+    private fun compactMonth(value: String?): YearMonth? {
+        if (value == null || value.length != COMPACT_MONTH_LENGTH || !value.all { it in '0'..'9' }) return null
+        val year = value.substring(0, 4).toIntOrNull()?.takeIf { it in MONTH_YEARS } ?: return null
+        val month = value.substring(4).toIntOrNull()?.takeIf { it in 1..12 } ?: return null
+        return YearMonth.of(year, month)
     }
 }
