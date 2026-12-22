@@ -19,7 +19,8 @@ despierta para pedirle datos nuevos.
 No todos los coches envían todos los datos: lo que falta aparece en «No disponible en este coche». «Forzar lectura» solo existe en
 algunos coches; en los demás se ve lo último que el coche envió a Kia.
 
-Abrir la app no pide nada a Kia. Los datos se piden cuando tocas «Leer estado» o abres una sección.
+Con un coche ya elegido, abrir la app no pide nada a Kia: los datos se piden cuando tocas «Leer estado» o abres una sección. Si has iniciado
+sesión y todavía no hay coche elegido, al abrirla pide la lista de vehículos.
 
 ## Requisitos
 
@@ -77,10 +78,12 @@ Queda guardado y cifrado en el móvil. Si Kia cambia la firma, hará falta uno n
 | Contraseña, **solo si marcas «Recordar contraseña»** | En el móvil, cifrada | «Olvidar contraseña», «Cerrar sesión» o desinstalar |
 | Contadores de peticiones y de intentos de acceso, con sus horas, y una marca del coche en 3D | En el móvil, sin cifrar y sin datos de la cuenta ni del coche | Desinstalar |
 | Estado, ubicación, viajes y estadísticas | Solo en memoria | Al cerrar la app, cambiar de coche o cerrar sesión |
+| De cada coche leído, el último dato de la batería de 12 V: nivel, avisos y hora | Solo en memoria | «Cerrar sesión», o cuando la app se cierra del todo. Cambiar de coche no lo borra |
 
 - **«Cerrar sesión» solo borra lo que hay en el móvil.** No cierra la sesión en Kia ni anula los permisos que le hayas dado.
-- **Qué recibe Kia:** tu usuario, tu contraseña, un identificador del dispositivo y las consultas que haces. El identificador lo asigna Kia o, si
-  no lo da, lo crea la app al azar; no sale de los datos de tu móvil.
+- **Qué recibe Kia:** tu usuario, tu contraseña, un identificador del dispositivo y las consultas que haces. También recibe datos de tu
+  perfil de firma: la app los usa para identificarse ante Kia, unos tal cual y otros solo para calcular una firma. El identificador del dispositivo
+  lo asigna Kia o, si no lo da, lo crea la app al azar; no sale de los datos de tu móvil.
 - **Con quién habla la app:** solo con Kia. No tiene analítica ni avisos automáticos de fallos, y no entra en las copias de seguridad de Android.
 - **«Abrir en mapas»** entrega la posición del coche a la app de mapas, que puede enviarla a su servicio.
 - **Capturas de pantalla.** La lista de vehículos, Inicio, «Estado» y Ajustes se pueden capturar y salen en la miniatura de apps recientes. Inicio y

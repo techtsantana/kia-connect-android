@@ -33,12 +33,14 @@ keytool -genkeypair -storetype PKCS12 -keystore ~/lector-kc.p12 -alias lector-kc
 
 # 3. Firmar y comprobar. La contraseña entra por una variable, nunca en la orden
 read -rs KIA_RELEASE_STORE_PASSWORD && export KIA_RELEASE_STORE_PASSWORD
-bash .github/scripts/sign-release-apk.sh "$sin_firmar" ~/lector-kc.apk ~/lector-kc.p12 lector-kc
-bash .github/scripts/verify-release-apk.sh ~/lector-kc.apk ~/lector-kc.p12 lector-kc
+comprobado=no
+bash .github/scripts/sign-release-apk.sh "$sin_firmar" ~/lector-kc.apk ~/lector-kc.p12 lector-kc \
+  && bash .github/scripts/verify-release-apk.sh ~/lector-kc.apk ~/lector-kc.p12 lector-kc \
+  && comprobado=si
 unset KIA_RELEASE_STORE_PASSWORD
 
-# 4. Instalar encima de la versión anterior, por ADB
-adb install -r ~/lector-kc.apk
+# 4. Instalar encima de la versión anterior, por ADB, solo si la comprobación ha ido bien
+if [ "$comprobado" = si ]; then adb install -r ~/lector-kc.apk; else echo "No lo instales: la firma o la comprobación han fallado"; fi
 ```
 
 - **Guarda la clave y su contraseña en un sitio seguro y con copia.** Sin ella no podrás actualizar: habrá que desinstalar, y se pierden la sesión y el perfil.
@@ -81,7 +83,7 @@ decir que la respuesta fue «todo bien», sin anotar cada paso.
 |---|---|---|---|
 | Q-T1 (#8) | 2026-12-19 | Importar el perfil desde un fichero, iniciar sesión, lista de vehículos y reabrir la app | [plan de #8](superpowers/plans/2026-12-19-8-pantallas-login.md) |
 | Q-T9 (#9) | 2026-12-20 | Primera lectura de datos; las capturas solo salieron de «Estado» | [plan de #9](superpowers/plans/2026-12-19-9-pantallas-datos.md) |
-| Q-T20 (#20) | 2026-12-21 | «No disponible en este coche», asientos con texto y «En esta visita». Global | [plan de #20](superpowers/plans/2026-12-20-20-cobertura-estado.md) |
+| Q-T20 (#20) | 2026-12-21 | Cobertura de «Estado» y contador «En esta visita». Global | [plan de #20](superpowers/plans/2026-12-20-20-cobertura-estado.md) |
 | Q-T21 (#21) | 2026-12-21 | La interfaz se instala y se ve; el resto no se anotó | [plan de #21](superpowers/plans/2026-12-21-21-interfaz.md) |
 | Q-T27 (#27) | 2026-12-21 | El coche en 3D, los anillos y las tarjetas se ven, y el coche gira; el resto no se anotó | [plan de #27](superpowers/plans/2026-12-21-27-diseno-v2.md) |
 | Q-T29 (#29) | 2026-12-22 | Textos en modo oscuro y colores en los dos temas. Global | [plan de #29](superpowers/plans/2026-12-21-29-mejoras-v3.md) |

@@ -75,6 +75,7 @@ contra Kia es la de #8, así que todo lo que sigue se probó con MockWebServer. 
   que `tripinfo`/`drvhistory` respondan en ICE/HEV (H3); `Ccuccs2protocolsupport: 0` en `location/park` (H5); el
   límite de 24 h para el dato de 12 V es una cifra prudente sin fuente (H9); el `wakeDelayMillis` de 25 s. El presupuesto
   es por instalación, no por cuenta (H4). `LimitsStoreFactory` y el fichero real no se probaron en dispositivo.
+- Por diseño, en un vehículo sin CCS2 `forceRefresh` responde «Este coche no admite la lectura forzada.» y no envía nada.
 - Revisar si Kia publica su cuota, o si el uso real muestra que 100 se queda corto o que bloquear por un `BK03` o un
   429 aislado cierra el día de más.
 - **Q-T1 (2026-12-19, #8):** el login y la lista de vehículos pasaron por el mismo presupuesto en un móvil real y
@@ -82,5 +83,5 @@ contra Kia es la de #8, así que todo lo que sigue se probó con MockWebServer. 
   reinicio, el fichero `request_limits` en dispositivo y todas las hipótesis de lectura (H1-H9): la primera lectura de
   datos es Q-T9 (#9, [ADR-0007](0007-pantallas-de-datos.md)).
 - **Q-T9 (2026-12-20, #9):** ubicación, viajes y estadísticas respondieron, y el contador funcionó en un móvil real; no hay anotado ningún código de
-  límite. Como comportamiento de la app: si el coche no admite CCS2, la lectura forzada responde «Este coche no admite la lectura forzada.» sin enviar nada.
+  límite.
   **Siguen sin verificar:** la cuota de Kia, su hora de reinicio, las unidades, el despertar del coche (H7) y la renovación del token.

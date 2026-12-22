@@ -60,7 +60,7 @@ analizado: usarlos con la cuenta propia es decisión y responsabilidad de cada p
 
 Cuando Kia rota la firma con una versión nueva de su app. La señal es `AuthError.SigningProfileOutdated`
 (códigos 9035, 9036 o 9037 de la puerta de firma): el mensaje pide actualizar el perfil. El 9037 también aparece si la
-hora del móvil está mal, y el mensaje lo dice; revísala antes de buscar un perfil nuevo.
+hora del móvil está mal, y el mensaje lo dice; revísala antes de cambiar el perfil.
 
 ## Qué detecta gitleaks y qué no
 

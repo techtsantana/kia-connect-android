@@ -221,7 +221,7 @@ Alternativas descartadas:
 el `documenter` con este contenido:
 
 - **Contexto**: repo público, API no oficial. P1 = A (los valores de la app oficial no van al repo ni al APK). La región
-  1 la decidió Tomás (P2). Los valores rotan con las versiones de la app oficial (`cci_fingerprint.py:22-23`). Sin
+  1 la decidió Tomás (P2). Los valores rotan con las versiones de la app oficial. Sin
   emulador, y sin prueba real en esta tarea: la primera es la de #8 (Q-T1 = a).
 - **Decisión**:
   - Región 1: login CCI, canje a CCS, Stamp y `deviceId` registrado.
@@ -246,7 +246,7 @@ el `documenter` con este contenido:
   - Cada rotación de la app oficial = importar un perfil nuevo; el error 9035/9036/9037 avisa.
   - El formato v1 del perfil y el de `SESSION_TOKENS` quedan fijados: cambiarlos exige subir `version`.
   - Cambia la lista de entradas de ADR-0003.
-  - Ningún identificador completo se copia al ADR: se cita `fichero:línea` de upstream.
+  - Ningún identificador se copia al ADR.
   - Hasta la primera prueba real, que es la de #8 con el APK release de #5 y con el presupuesto de #7 ya en marcha
     (Q-T1 = a), el flujo solo está verificado contra MockWebServer y vectores sintéticos.
   - Los hosts solo aparecen en `KiaEuEndpoints.PRODUCTION`. No se copian al ADR, a AGENTS.md ni a
@@ -949,7 +949,7 @@ Lista cerrada. Fuera de ella el implementer para y avisa. Raíz de código:
 - **Documentación (documenter, mismo PR)**:
   - `docs/adr/0002-region-y-secretos-de-kia.md` (nuevo)
   - `docs/perfil-de-firma.md` (nuevo: formato v1 con la tabla de campos y formas, qué hacer cuando la firma caduca, y
-    que los valores salen de la app oficial, con upstream como fuente pública posible y **ningún valor**)
+    que los valores identifican a la app oficial; **ningún valor**)
   - `AGENTS.md`
   - `README.md`
   - `docs/superpowers/plans/2026-12-17-6-login-kia-europa.md` (este plan: «Desviaciones» al final)
@@ -969,7 +969,7 @@ run (paso 16).
    (JSON tolerante sin excepciones guardadas) y `core/api/ApiError.kt:51-71` (validación por regex en un único punto) ·
    test: `SigningProfileParserTest` (CA1, CA2).
 3. **Firma** — `CciFingerprint.kt` con `javax.crypto.Mac` (`HmacSHA256`) y la regex ASCII de espacios del Contrato. ·
-   patrón: `cci_fingerprint.py:45-67` @125bf82 (el algoritmo; los valores no se copian). Sin precedente en el repo ·
+   patrón: `cci_fingerprint.py:45-67` @125bf82 (solo el algoritmo). Sin precedente en el repo ·
    test: `CciFingerprintTest` (CA3).
 4. **Stamp** — `CcapiStamp.kt` con `java.util.Base64` (API 26). · patrón: `ApiImplType1.py:2254-2257` · test:
    `CcapiStampTest` (CA4).

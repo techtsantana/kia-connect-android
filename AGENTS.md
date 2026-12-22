@@ -165,7 +165,7 @@ y el tope de 50 a 150 (`setDailyLimit`) están en «Inicio» y «Ajustes». Todo
 **Pendientes heredados de #8, cerrados en #8:**
 - S7 de #7: `AppContainer.session` es `private`; la UI usa `AppGateway.logout()` (`AppContainer.logout()`: lector primero,
   sesión después). Lo vigila `WiringRulesTest.sessionIsNotExposed`.
-- Vehículo elegido persistido en `SELECTED_VEHICLE`, cifrado y sin VIN; arrancar no hace peticiones.
+- Vehículo elegido persistido en `SELECTED_VEHICLE`, cifrado y sin VIN; con coche elegido, arrancar no hace peticiones (sin él, la lista de vehículos se pide al entrar).
 - «Cerrar sesión» ante `Unreadable` y ante un perfil guardado ilegible (M5); en un login en marcha solo se ofrece
   «Cerrar sesión», no «Cancelar» (S12).
 - Importar el perfil y olvidar la contraseña solo vía `SessionManager`, a través de `AppGateway`.
@@ -289,7 +289,7 @@ PR: el A (`feat/21-interfaz`, `Refs #21`) y el B (`feat/21-graficas`, `Closes #2
 - **Inicio** (`DashboardScreen.kt`; formateadores puros `DashboardFormat` y `CarDiagram`; Compose en `Cards.kt` y
   `CarDiagramView.kt`): tres cifras (desde #27, dos anillos y el odómetro; desde #29, también la autonomía como cifra), silueta cenital de 15 piezas en `Canvas` (desde #27, la
   alternativa 2D del coche en 3D) y seis tarjetas (cierres, luces, neumáticos, 12 V,
-  clima, avisos) que abren «Estado». **Abrir la app o Inicio no pide nada**; «Leer estado» hace la misma petición que abrir
+  clima, avisos) que abren «Estado». **Con coche elegido, abrir la app o Inicio no pide nada**; «Leer estado» hace la misma petición que abrir
   «Estado» (QT21-1; dos toques seguidos, una). Sin estado leído, todo en `UNKNOWN`. La 12 V solo marca «Problema» con los avisos
   del coche (QT21-3). Lo que está en `notReported` no cuenta (ni el techo).
 - **Barra inferior** (`HomeNavigationBar.kt`, `AppViewModel.HomeTab`): Inicio (`OVERVIEW`, con `STATUS` de detalle), Ubicación,

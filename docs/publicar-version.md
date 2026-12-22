@@ -32,10 +32,14 @@ Las órdenes son de PowerShell, salvo la del certificado.
 ```powershell
 $repo = 'techtsantana/kia-connect-android'
 $v    = '0.1.0'
-$sha  = '<commit de merge>'
+$sha  = '<commit de merge, los 40 caracteres>'
 $run  = '<id del run de APK release firmado sobre $sha>'
 $dir  = '<carpeta vacía fuera del repo>'
+$clon = '<ruta absoluta del repo>'
+if ($sha -cnotmatch '^[0-9a-f]{40}$') { throw 'Hace falta el SHA completo' }
 ```
+
+`$sha` va siempre completo: `gh release create --target` no acepta uno corto. `git -C $clon rev-parse origin/main`, después de un `git fetch`, lo da entero.
 
 1. **Merge** del PR. El run de `APK Android` tiene que estar en verde **sobre `$sha`**: la comprobación de módulos y licencias solo está ahí.
 
@@ -65,12 +69,17 @@ $dir  = '<carpeta vacía fuera del repo>'
 4. **Tomás instala ese fichero encima** y hace la prueba de la versión (para 0.1.0, Q-T10, en el [plan de #10](superpowers/plans/2026-12-22-10-v0.1.0.md)).
    Si algo falla, no se publica: se arregla en otro PR y se empieza de nuevo.
 
-5. **Notas finales y borrador.** Las notas se copian fuera del repo con los dos valores puestos:
+5. **Notas finales y borrador.** Las notas se leen **del commit `$sha`**, no de la carpeta de trabajo, y se guardan fuera del repo con los dos valores puestos.
+   La primera línea hace que PowerShell 5.1 lea bien los acentos; las llaves de `${sha}` son necesarias, porque van seguidas de dos puntos:
 
    ```powershell
+   [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
    $notas = "$dir\notas.md"
    $apk   = (Get-FileHash "$dir\app-release.apk" -Algorithm SHA256).Hash.ToLower()
-   $texto = [IO.File]::ReadAllText("<ruta absoluta del repo>\docs\releases\v$v.md")
+   git -C $clon fetch origin main
+   $lineas = git -C $clon show "${sha}:docs/releases/v$v.md"
+   if ($LASTEXITCODE -ne 0) { throw 'No se han podido leer las notas de ese commit' }
+   $texto = ($lineas -join "`n") + "`n"
    $texto = $texto.Replace('{{COMMIT}}', $sha).Replace('{{SHA256_APK}}', $apk)
    if ($texto.Contains('{{')) { throw 'Queda una marca sin sustituir' }
    [IO.File]::WriteAllText($notas, $texto)
