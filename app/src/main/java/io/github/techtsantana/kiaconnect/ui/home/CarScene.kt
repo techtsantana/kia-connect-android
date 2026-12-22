@@ -28,6 +28,7 @@ import com.google.android.filament.Filament
 import com.google.android.filament.IndirectLight
 import com.google.android.filament.LightManager
 import com.google.android.filament.MaterialInstance
+import com.google.android.filament.PixelBufferDescriptor
 import com.google.android.filament.Renderer
 import com.google.android.filament.Scene
 import com.google.android.filament.SwapChain
@@ -465,7 +466,7 @@ private class CarRenderer private constructor(
                 val texels = ByteBuffer.allocateDirect(faces.size * Float.SIZE_BYTES).order(ByteOrder.nativeOrder()).asFloatBuffer()
                 texels.put(faces)
                 texels.flip()
-                val pixels = Texture.PixelBufferDescriptor(texels, Texture.Format.RGB, Texture.Type.FLOAT)
+                val pixels = PixelBufferDescriptor(texels, Texture.Format.RGB, Texture.Type.FLOAT)
                 reflections.setImage(engine, level, 0, 0, 0, side, side, 6, pixels)
             }
             val indirectLight = IndirectLight.Builder()
