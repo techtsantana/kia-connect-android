@@ -63,7 +63,8 @@ class UiRulesTest {
         val named = setOf("RouteScopes.kt", "BoundedTextReader.kt") + setOf("StatusFormat.kt", "TripsFormat.kt") +
             setOf("BudgetFormat.kt", "ForcePreview.kt") + "GeoUri.kt" + setOf("AppColors.kt", "DashboardFormat.kt") +
             setOf("CarDiagram.kt", "ChartFormat.kt") + "AppLayout.kt" + setOf("CarSceneModel.kt", "CarSceneSupport.kt") +
-            setOf("LevelBands.kt", "CarEnvironment.kt") + "LicenseCatalog.kt"
+            setOf("LevelBands.kt", "CarEnvironment.kt") + "LicenseCatalog.kt" +
+            "UnusedFieldsFormat.kt"
         val pure = sources(ui).filter { it.name.endsWith("ViewModel.kt") || it.name in named }
         assertTrue("Faltan ViewModels o formateadores en ui/", pure.size >= 11)
         assertTrue("Faltan formateadores en ui/", pure.map { it.name }.containsAll(named))
@@ -606,6 +607,47 @@ class UiRulesTest {
         assertTrue("theme/Theme.kt sin LocalContentColor provides", theme.contains("LocalContentColor provides"))
     }
 
+    /**
+     * CA12 de #36 (S3): los nombres de campo recibidos describen el equipamiento del coche. Lista blanca: el dato solo se
+     * lee en su pantalla, y el tipo solo se nombra ahí y en su formateador.
+     */
+    @Test
+    fun unusedFieldsOnlyInTheirScreen() {
+        val root = javaRoot()
+        val files = sources(File(root, UI)).associate { it.relativeTo(root).invariantSeparatorsPath to it.readText(Charsets.UTF_8) }
+        assertTrue("$UNUSED_SCREEN no lee el dato", Regex("""\bunusedFields\b""").containsMatchIn(files.getValue(UNUSED_SCREEN)))
+        assertEquals(emptyList<String>(), unusedFieldsOutside(files))
+
+        // Que la regla detecta: el dato o el tipo en otra pantalla, y el dato en el formateador.
+        val other = "$UI/home/StatusScreen.kt"
+        assertEquals(listOf("$other: unusedFields"), unusedFieldsOutside(files + (other to "Text(view.status.unusedFields.toString())")))
+        assertEquals(listOf("$other: UnusedFields"), unusedFieldsOutside(files + (other to "fun show(fields: UnusedFields)")))
+        assertEquals(listOf("$UNUSED_FORMAT: unusedFields"), unusedFieldsOutside(files + (UNUSED_FORMAT to "status.unusedFields")))
+    }
+
+    private fun unusedFieldsOutside(files: Map<String, String>): List<String> {
+        val allowed = mapOf("unusedFields" to setOf(UNUSED_SCREEN), "UnusedFields" to setOf(UNUSED_SCREEN, UNUSED_FORMAT))
+        return allowed.flatMap { (name, places) ->
+            val word = Regex("""\b$name\b""")
+            files.filter { (path, text) -> path !in places && word.containsMatchIn(text) }.map { "${it.key}: $name" }
+        }
+    }
+
+    /** CA12 de #36: ni los nombres de campo ni la vista en crudo se pueden seleccionar, copiar ni compartir. */
+    @Test
+    fun fieldNamesCannotLeave() {
+        val root = javaRoot()
+        for (path in listOf(UNUSED_SCREEN, RAW_SCREEN)) assertEquals(path, emptyList<String>(), waysOut(read(root, path)))
+
+        // Que la regla detecta cada vía.
+        val bad = listOf("SelectionContainer { Text(name) }", "LocalClipboardManager.current") +
+            listOf("ClipData.newPlainText(a, b)", "BasicTextField(state)")
+        for (line in bad) assertEquals(line, 1, waysOut(line).size)
+    }
+
+    private fun waysOut(text: String): List<String> =
+        (listOf("SelectionContainer", "Clipboard") + listOf("ClipData", "TextField")).filter { it in text }
+
     /** CA11 de #29: ningún color literal en `ui/` fuera de `ui/theme/`; los colores salen de la paleta. */
     @Test
     fun noHardcodedColorsOutsideTheme() {
@@ -682,6 +724,9 @@ class UiRulesTest {
         const val DATA_VIEW_MODEL = "$UI/home/VehicleDataViewModel.kt"
         const val CAR_SCENE = "$UI/home/CarScene.kt"
         const val LICENSES_SCREEN = "$UI/home/LicensesScreen.kt"
+        const val UNUSED_SCREEN = "$UI/home/UnusedFieldsScreen.kt"
+        const val UNUSED_FORMAT = "$UI/home/UnusedFieldsFormat.kt"
+        const val RAW_SCREEN = "$UI/home/RawJsonScreen.kt"
         const val CAR_MODEL_RES = "R.raw.car_v1"
         const val FONT_SHA256 = "fc7287273e66929776e2ba54f144fe699080bec29f61bf649d70d871468aeade"
 

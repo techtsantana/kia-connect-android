@@ -190,7 +190,8 @@ class AppViewModelTest {
                 selected = SelectedVehicleCodec.minimal(FakeAppGateway.vehicle())
             },
         )
-        val secure = setOf(HomeSection.RAW, HomeSection.LOCATION, HomeSection.TRIPS, HomeSection.STATS)
+        val secure = setOf(HomeSection.RAW, HomeSection.LOCATION, HomeSection.TRIPS, HomeSection.STATS) +
+            HomeSection.UNUSED_FIELDS
         for (section in HomeSection.entries) {
             sections.openSection(section)
             assertEquals(section, sections.screen.value.section)
@@ -280,6 +281,7 @@ class AppViewModelTest {
             HomeSection.SETTINGS to HomeTab.SETTINGS,
             HomeSection.RAW to HomeTab.SETTINGS,
             HomeSection.LICENSES to HomeTab.SETTINGS,
+            HomeSection.UNUSED_FIELDS to HomeTab.SETTINGS,
         )
         assertEquals(HomeSection.entries.toSet(), expected.keys)
         for ((section, tab) in expected) assertEquals(section.name, tab, HomeTab.of(section))
@@ -331,6 +333,25 @@ class AppViewModelTest {
         assertTrue(vm.back())
         assertEquals(HomeSection.OVERVIEW, vm.screen.value.section)
         assertFalse(vm.back())
+    }
+
+    /** CA11 de #36: Atrás desde «Campos sin interpretar» va a «Ajustes», que admite capturas, con el mismo dueño. */
+    @Test
+    fun backFromUnusedFieldsGoesToSettings() {
+        gateway.sessionState = SessionState.SignedIn
+        gateway.selected = SelectedVehicleCodec.minimal(FakeAppGateway.vehicle())
+        val vm = AppViewModel(gateway)
+        val owner = vm.screen.value.owner
+        vm.openSection(HomeSection.UNUSED_FIELDS)
+        assertTrue(vm.screen.value.secureWindow)
+
+        assertTrue(vm.back())
+        assertEquals(HomeSection.SETTINGS, vm.screen.value.section)
+        assertFalse(vm.screen.value.secureWindow)
+        assertSame(owner, vm.screen.value.owner)
+
+        assertTrue(vm.back())
+        assertEquals(HomeSection.OVERVIEW, vm.screen.value.section)
     }
 
     /** CA9 de #21: Atrás desde «Estadísticas» (sub-sección de «Viajes») va a Inicio. */

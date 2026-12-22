@@ -111,6 +111,23 @@ class VehicleDataViewModelTest {
         assertEquals(Load.Idle, vm.status.value)
     }
 
+    /** CA11 de #36: «Campos sin interpretar» no pide nada, ni antes ni después de leer el estado. */
+    @Test
+    fun unusedFieldsMakesNoRequests() {
+        programAll()
+        val vm = newVm()
+
+        repeat(3) { vm.onSectionOpened(HomeSection.UNUSED_FIELDS) }
+        assertEquals(emptyList<String>(), gateway.calls.toList())
+        assertEquals(Load.Idle, vm.status.value)
+
+        vm.refreshStatus()
+        val before = gateway.calls.toList()
+        vm.onSectionOpened(HomeSection.UNUSED_FIELDS)
+        assertEquals(before, gateway.calls.toList())
+        assertEquals(1, gateway.count("cachedStatus"))
+    }
+
     /**
      * CA4 de #21 (S2): «Leer estado» pulsado dos veces mientras la primera lectura sigue en marcha hace UNA petición, y
      * abrir «Estado» después no repite. La puerta retiene la respuesta: sin ella, el primer toque acabaría en Loaded y el
