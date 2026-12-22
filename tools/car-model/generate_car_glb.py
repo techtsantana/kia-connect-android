@@ -32,20 +32,20 @@ GENERATOR = "kia-connect car-model v2"
 # Cotas (m), redondas e inventadas.
 # ---------------------------------------------------------------------------------------------------------------
 
-LENGTH = 4.40
+LENGTH = 4.32
 WIDTH = 1.85
-HEIGHT = 1.62
+HEIGHT = 1.61
 WHEEL_BASE = 2.65
 AXLE_FRONT = 1.35
 AXLE_REAR = AXLE_FRONT - WHEEL_BASE
 TRACK = 1.58
-WHEEL_R = 0.355
+WHEEL_R = 0.375
 TIRE_WIDTH = 0.225
-RIM_R = 0.250
+RIM_R = 0.292
 CLEARANCE = 0.18
-ARCH_R = 0.405
-CLADDING_R = 0.462
-SEAM = 0.008
+ARCH_R = 0.422
+CLADDING_R = 0.468
+SEAM = 0.006
 STEP = 0.012
 
 NODE_ORDER = [
@@ -176,27 +176,29 @@ def spline(points):
 # Carrocería: curvas de forma y función implícita. x siempre >= 0 (mitad izquierda).
 # ---------------------------------------------------------------------------------------------------------------
 
-# Media anchura del lateral según la altura: bajos metidos, puerta algo cóncava y hombro marcado.
-SIDE = spline([(0.10, 0.826), (0.22, 0.856), (0.34, 0.873), (0.50, 0.882), (0.66, 0.887), (0.82, 0.890),
-               (0.92, 0.884), (1.02, 0.864), (1.12, 0.820), (1.22, 0.765)])
 # Estrechamiento en planta hacia las puntas.
-PLAN = spline([(-2.3, -0.075), (-1.9, -0.028), (-1.3, -0.002), (0.0, 0.0), (1.3, -0.004), (1.8, -0.035), (2.3, -0.10)])
+PLAN = spline([(-2.3, -0.095), (-1.9, -0.034), (-1.3, -0.002), (0.0, 0.0), (1.3, -0.003), (1.8, -0.035), (2.2, -0.095)])
 # Perfil del frontal y de la trasera (z según la altura).
-NOSE = spline([(0.10, 2.00), (0.22, 2.115), (0.36, 2.170), (0.54, 2.182), (0.70, 2.178), (0.86, 2.145), (0.98, 2.085),
-               (1.12, 1.97)])
-TAIL = spline([(0.10, 2.03), (0.22, 2.115), (0.38, 2.170), (0.52, 2.180), (0.66, 2.168), (0.84, 2.150), (1.02, 2.110),
-               (1.18, 2.040), (1.36, 1.930), (1.55, 1.800), (1.70, 1.70)])
+NOSE = spline([(0.10, 2.00), (0.22, 2.085), (0.34, 2.128), (0.50, 2.140), (0.68, 2.142), (0.80, 2.122), (0.90, 2.075),
+               (1.00, 1.99)])
+TAIL = spline([(0.10, 2.00), (0.22, 2.075), (0.36, 2.120), (0.52, 2.135), (0.70, 2.140), (0.88, 2.128), (1.00, 2.088),
+               (1.12, 2.030), (1.26, 1.955), (1.40, 1.868), (1.52, 1.788), (1.70, 1.66)])
 # Altura de la chapa superior en el eje: capó, y base de la cabina.
-DECK = spline([(-2.3, 1.07), (-1.8, 1.09), (-1.0, 1.09), (0.0, 1.085), (1.0, 1.112), (1.4, 1.094), (1.8, 1.045),
-               (2.1, 0.960), (2.3, 0.87)])
+DECK = spline([(-2.3, 1.09), (-1.8, 1.115), (-1.0, 1.115), (0.0, 1.105), (1.0, 1.108), (1.4, 1.082), (1.8, 1.022),
+               (2.05, 0.955), (2.2, 0.90)])
 # Cabina: media anchura según la altura, línea del parabrisas (z según altura) y techo (altura según z).
-CABIN = spline([(0.90, 0.800), (1.05, 0.782), (1.20, 0.742), (1.35, 0.694), (1.50, 0.640), (1.62, 0.590)])
-SCREEN = spline([(0.95, 1.41), (1.11, 1.15), (1.24, 0.930), (1.37, 0.695), (1.51, 0.405), (1.62, 0.15)])
-ROOFLINE = spline([(-2.1, 1.455), (-1.5, 1.545), (-0.9, 1.602), (-0.35, 1.618), (0.1, 1.602), (0.5, 1.548),
-                   (1.0, 1.42)])
+CABIN = spline([(0.90, 0.822), (1.08, 0.800), (1.20, 0.766), (1.35, 0.712), (1.50, 0.650), (1.62, 0.597)])
+SCREEN = spline([(0.95, 1.51), (1.08, 1.265), (1.20, 1.020), (1.32, 0.755), (1.44, 0.470), (1.53, 0.240), (1.62, -0.01)])
+ROOFLINE = spline([(-2.1, 1.445), (-1.6, 1.516), (-1.1, 1.566), (-0.6, 1.597), (-0.15, 1.607), (0.2, 1.598),
+                   (0.55, 1.560), (1.0, 1.47)])
 # Borde superior de la moldura negra de bajos.
-SILL = spline([(-2.3, 0.415), (-1.9, 0.40), (-1.3, 0.345), (-0.6, 0.325), (0.6, 0.325), (1.3, 0.325), (1.9, 0.315),
-               (2.3, 0.315)])
+SILL = spline([(-2.3, 0.505), (-1.9, 0.485), (-1.55, 0.40), (-1.0, 0.325), (0.0, 0.320), (1.0, 0.325), (1.6, 0.335),
+               (1.9, 0.340), (2.3, 0.340)])
+
+
+def crease(z):
+    """Altura de la única línea de carácter, de la esquina del faro a la del piloto."""
+    return 0.925 - 0.022 * z
 
 
 def wheel_distance(y, z):
@@ -207,42 +209,147 @@ def wheel_distance(y, z):
 
 def cladding(y, z):
     """Negativa en la moldura negra (pasos de rueda y bajos)."""
-    return smin(wheel_distance(y, z) - CLADDING_R, y - SILL(z), 0.09)
+    return smin(wheel_distance(y, z) - CLADDING_R, y - SILL(z), 0.05)
 
 
-def body_field(x, y, z, raised=True):
-    lift = 0.010 * (1 - ease(cladding(y, z) / STEP)) if raised and y < 0.95 else 0.0
+def rounded(u, v, cu, cv, hu, hv, r):
+    """Distancia a un rectángulo de esquinas redondeadas."""
+    a, b = abs(u - cu) - hu + r, abs(v - cv) - hv + r
+    c, d = max(a, 0.0), max(b, 0.0)
+    return math.sqrt(c * c + d * d) + min(max(a, b), 0.0) - r
+
+
+def lamp_top(x):
+    return 0.868 + 0.010 * x
+
+
+def f_lamp_housing(p):
+    x, y, z = p
+    f = smax(y - lamp_top(x), 0.797 - 0.020 * (x - 0.5) - y, 0.03)
+    f = smax(f, 0.480 - x + 0.35 * (0.87 - y), 0.03)
+    return smax(f, 1.800 - z, 0.03)
+
+
+def f_lamp_rear(p):
+    x, y, z = p
+    f = smax(y - 0.962, 0.892 - y, 0.03)
+    return smax(smax(f, 0.360 - x, 0.05), z + 1.840, 0.03)
+
+
+def f_slot(p):
+    return max(rounded(p[0], p[1], 0.0, 0.824, 0.390, 0.017, 0.014), 1.5 - p[2])
+
+
+def f_grille(p):
+    return max(rounded(p[0], p[1], 0.0, 0.552, 0.575, 0.152, 0.042), 1.5 - p[2])
+
+
+def f_intake(p):
+    return max(rounded(p[0], p[1], 0.733, 0.552, 0.062, 0.125, 0.024), 1.5 - p[2])
+
+
+def f_plate(p):
+    return max(rounded(p[0], p[1], 0.0, 0.752, 0.305, 0.076, 0.030), 1.5 + p[2])
+
+
+def f_rib(p):
+    """Nervio del capó: converge hacia el morro."""
+    x, y, z = p
+    return max(x - 0.42 - 0.190 * (2.0 - z), 1.29 - z, 0.86 - y)
+
+
+def f_ledge(p):
+    """Escalón de los paragolpes, delante y detrás."""
+    return p[1] - (0.742 if p[2] > 0 else 0.606)
+
+
+# Relieves: (contorno, ancho de la pared, altura hacia fuera). La pared queda por dentro del contorno.
+RELIEFS = [(f_lamp_housing, 0.010, -0.024), (f_slot, 0.008, -0.022), (f_grille, 0.012, -0.030),
+           (f_intake, 0.018, -0.022), (f_lamp_rear, 0.012, 0.012), (f_plate, 0.008, -0.008)]
+RIB_WIDTH, RIB_HEIGHT = 0.026, 0.014
+LEDGE_WIDTH, LEDGE_DEPTH = 0.012, 0.015
+
+
+def relief(x, y, z):
+    """Lo que sobresale la chapa en los detalles con paredes propias."""
+    p = (x, y, z)
+    out = 0.0
+    if y < 0.95:
+        out += 0.010 * (1 - clamp(cladding(y, z) / STEP, 0.0, 1.0))
+    if abs(z) > 1.5:
+        for f, width, height in RELIEFS:
+            v = f(p)
+            if v < 0:
+                out += height * min(1.0, -v / width)
+        ledge = 1 - clamp(f_ledge(p) / LEDGE_WIDTH, 0.0, 1.0)
+        out += LEDGE_DEPTH * ledge * ease((abs(z) - 1.70) / 0.20)
+    if y > 0.86 and z > 1.29:
+        out += RIB_HEIGHT * (1 - clamp(f_rib(p) / RIB_WIDTH, 0.0, 1.0)) * ease((2.03 - z) / 0.22) * ease((z - 1.29) / 0.12)
+    return out
+
+
+def side_width(y, z):
+    c = crease(z)
+    low = 0.892 + 0.105 * (y - c) + 0.034 * ease((0.74 - y) / 0.44)
+    flare = 0.024 * (1 - ease((wheel_distance(y, z) - 0.44) / 0.30))
+    return smin(low, 0.892 - 0.52 * (y - c), 0.012) + flare
+
+
+def cabin_sides(x, y, z, rear):
+    """Los cuatro planos de la cabina: costado, techo, parabrisas y luneta."""
     x2 = x * x
-    x6 = x2 * x2 * x2
-    side = x - SIDE(y) - PLAN(z) - lift
-    if y < 1.15:
-        side -= 0.024 * (1 - ease((wheel_distance(y, z) - 0.44) / 0.30))
-        # Bajo de puerta metido entre las ruedas: una arista limpia que recoge la luz.
-        if -0.95 < z < 1.0:
-            scoop = ease((z + 0.95) / 0.45) * ease((1.0 - z) / 0.45)
-            side += 0.012 * scoop * ease((0.625 - y) / 0.06) * ease((y - 0.34) / 0.26)
-    shelf = 0.018 * (1 - ease((y - 0.610) / 0.055))
-    front = z - NOSE(y) + 0.012 + 0.075 * x2 + 0.16 * x6 - lift - shelf
-    rear = -z - TAIL(y) + 0.006 + 0.055 * x2 + 0.13 * x6 - lift - shelf
-    bulge = 0.013 * (1 - ease((x - 0.40) / 0.16)) * ease((z - 0.8) / 0.4)
-    top = y - DECK(z) + 0.095 * x2 - bulge
-    lower = smax(smax(side, front, 0.26), rear, 0.22)
-    lower = smax(lower, top, 0.11)
-    lower = smax(lower, CLEARANCE - y, 0.05)
-    if y < 0.90:
-        return lower
     taper = 0.0
     if z > 0.1:
         taper = 0.050 * (z - 0.1) * (z - 0.1)
     elif z < -0.9:
-        taper = 0.055 * (z + 0.9) * (z + 0.9)
-    c_side = x - CABIN(y) + taper
-    c_screen = 0.55 * (z - SCREEN(y) + 0.17 * x2)
-    c_roof = y - ROOFLINE(z) + 0.085 * x2
-    cabin = smax(c_side, c_roof, 0.13)
-    cabin = smax(cabin, c_screen, 0.10)
-    cabin = smax(cabin, 0.9 * rear, 0.13)
-    return smin(lower, cabin, 0.045)
+        taper = 0.065 * (z + 0.9) * (z + 0.9)
+    return (x - CABIN(y) + taper, y - ROOFLINE(z) + 0.075 * x2, 0.55 * (z - SCREEN(y) + 0.20 * x2),
+            0.9 * rear + 0.018)
+
+
+def rear_field(x, y, z):
+    x2 = x * x
+    return -z - TAIL(y) + 0.055 * x2 + 0.15 * x2 * x2 * x2
+
+
+def f_crest(p):
+    """Arista del costado de la cabina con el techo, el parabrisas y la luneta."""
+    x, y, z = p
+    if y < 1.10:
+        return 1.0
+    side, roof, screen, back = cabin_sides(x, y, z, rear_field(x, y, z))
+    return side - max(roof, screen, back)
+
+
+def body_parts(x, y, z):
+    """Las dos masas, carrocería baja y cabina."""
+    x2 = x * x
+    x6 = x2 * x2 * x2
+    side = x - side_width(y, z) - PLAN(z)
+    front = z - NOSE(y) + 0.085 * x2 + 0.21 * x6
+    rear = rear_field(x, y, z)
+    top = y - DECK(z) + 0.090 * x2
+    lower = smax(smax(side, front, 0.11), rear, 0.09)
+    lower = smax(lower, top, 0.045)
+    lower = smax(lower, CLEARANCE - y, 0.04)
+    if y < 0.90:
+        return lower, 1.0
+    c_side, c_roof, c_screen, c_back = cabin_sides(x, y, z, rear)
+    cabin = smax(c_side, c_roof, 0.075)
+    cabin = smax(cabin, c_screen, 0.05)
+    cabin = smax(cabin, c_back, 0.06)
+    return lower, cabin
+
+
+def body_field(x, y, z, raised=True):
+    lower, cabin = body_parts(x, y, z)
+    return smin(lower, cabin, 0.018) - (relief(x, y, z) if raised else 0.0)
+
+
+def f_join(p):
+    """Encuentro de la cabina con la carrocería baja."""
+    lower, cabin = body_parts(*p)
+    return lower - cabin
 
 
 def body_normal(p):
@@ -258,17 +365,20 @@ def body_normal(p):
 
 
 # Caja de rayos: cada rayo sale del núcleo (losa interior) hacia un punto de la caja exterior.
-CORE_X, CORE_Y, CORE_Z = 0.36, 0.70, (-1.15, 1.45)
-BOX_X, BOX_Y, BOX_Z = 1.15, (-0.75, 1.80), (-2.60, 2.60)
+CORE_X, CORE_Y, CORE_Z = 0.36, (0.40, 0.80), (-1.75, 1.65)
+BOX_X, BOX_Y, BOX_Z = 1.15, (-0.50, 1.80), (-2.60, 2.60)
 
 
 def cast(target):
-    ox = clamp(target[0], 0.0, CORE_X)
+    # Hacia el frontal y la zaga el núcleo se ensancha: los rayos llegan casi rectos a las tomas de las esquinas.
+    wide = CORE_X + 0.26 * ease((abs(target[2]) - 1.90) / 0.50) * ease((1.25 - target[1]) / 0.35)
+    ox = clamp(target[0], 0.0, wide)
+    oy = clamp(target[1], CORE_Y[0], CORE_Y[1])
     oz = clamp(target[2], CORE_Z[0], CORE_Z[1])
-    dx, dy, dz = target[0] - ox, target[1] - CORE_Y, target[2] - oz
+    dx, dy, dz = target[0] - ox, target[1] - oy, target[2] - oz
 
     def at(t):
-        return body_field(ox + dx * t, CORE_Y + dy * t, oz + dz * t)
+        return body_field(ox + dx * t, oy + dy * t, oz + dz * t)
 
     hi, f_hi = 1.0, 1.0
     lo, f_lo = 0.0, -1.0
@@ -298,7 +408,7 @@ def cast(target):
             if side == 1:
                 f_lo *= 0.5
             side = 1
-    return (ox + dx * t, CORE_Y + dy * t, oz + dz * t)
+    return (ox + dx * t, oy + dy * t, oz + dz * t)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -326,13 +436,13 @@ def polygon(points, k):
 
 
 def belt(z):
-    return 1.062 - 0.016 * z
+    return 1.088 - 0.020 * z
 
 
 # Vista lateral (z, y).
-GLASS_SIDE = polygon([(-1.58, 1.085), (0.93, 1.045), (0.25, 1.485), (-0.40, 1.505), (-1.36, 1.440)], 0.07)
-DOOR_FRONT = polygon([(-0.272, 0.10), (0.800, 0.10), (0.925, 1.15), (-0.272, 1.15)], 0.03)
-DOOR_REAR = polygon([(-1.10, 0.10), (-0.280, 0.10), (-0.280, 1.15), (-1.10, 1.15)], 0.03)
+GLASS_SIDE = polygon([(-1.62, 1.10), (0.985, 1.065), (0.27, 1.478), (-0.40, 1.506), (-1.36, 1.458)], 0.05)
+DOOR_FRONT = polygon([(-0.273, 0.10), (0.770, 0.10), (0.900, 1.20), (-0.273, 1.20)], 0.02)
+DOOR_REAR = polygon([(-1.12, 0.10), (-0.279, 0.10), (-0.279, 1.20), (-1.12, 1.20)], 0.02)
 
 
 def f_daylight(p):
@@ -356,74 +466,57 @@ def f_door_front(p):
 
 
 def f_door_rear(p):
-    arch = 0.515 - wheel_distance(p[1], p[2])
+    arch = 0.522 - wheel_distance(max(p[1], WHEEL_R + 0.10), p[2])
     return max(smax(DOOR_REAR(p[2], p[1]), arch, 0.05), p[1] - belt(p[2]) + 0.002)
+
+
+def valley(x):
+    """z del encuentro entre el capó y el parabrisas."""
+    return 1.262 - 0.075 * x * x
 
 
 # Vista superior (x, z).
 def f_hood(p):
     x, y, z = p
-    f = smax(x - 0.735 + 0.05 * (z - 1.0), z - 2.045 + 0.20 * x * x, 0.10)
-    f = smax(f, 1.180 - 0.21 * x * x - z, 0.05)
-    return max(f, 0.75 - y)
+    f = smax(x - 0.728 + 0.05 * (z - 1.0), z - 2.030 + 0.16 * x * x, 0.06)
+    return max(f, valley(x) + 0.018 - z, 0.80 - y)
 
 
 def f_cowl(p):
     x, y, z = p
-    f = max(x - 0.735, z - 1.180 + 0.21 * x * x)
-    return max(f, y - 1.152 + 0.10 * x * x, 0.985 - z)
+    return max(x - 0.732, abs(z - valley(x) - 0.001) - 0.017, 0.95 - y)
 
 
 def f_roof(p):
     x, y, z = p
-    f = smax(x - 0.520, z - 0.215 + 0.17 * x * x, 0.05)
-    return max(smax(f, -1.585 - z, 0.05), 1.40 - y)
+    f = smax(x - 0.545, z - 0.285 + 0.19 * x * x, 0.05)
+    return max(smax(f, -1.590 - z, 0.05), 1.38 - y)
 
 
 def f_sunroof(p):
     x, y, z = p
-    f = smax(smax(x - 0.43, z - 0.06 + 0.12 * x * x, 0.12), -1.02 - z, 0.12)
+    f = smax(smax(x - 0.44, z - 0.13 + 0.15 * x * x, 0.07), -0.98 - z, 0.07)
     return max(f, 1.40 - y)
 
 
 # Vistas delantera y trasera (x, y).
 def f_windshield(p):
     x, y, z = p
-    f = smax(x - 0.705 + 0.36 * (y - 1.12), y - 1.530 + 0.07 * x * x, 0.08)
-    return max(smax(f, 1.152 - 0.10 * x * x - y, 0.04), -z)
-
-
-def box(u, v, cu, cv, hu, hv, k):
-    return smax(abs(u - cu) - hu, abs(v - cv) - hv, k)
+    f = smax(x - 0.728 + 0.36 * (y - 1.08), y - 1.518 + 0.09 * x * x, 0.05)
+    return max(f, 0.45 * (z - valley(x) + 0.014), -z, 0.95 - y)
 
 
 def f_tailgate(p):
     x, y, z = p
-    f = smax(x - 0.700, x - 0.700 + 0.34 * (y - 1.02), 0.05)
+    f = smax(x - 0.720, x - 0.720 + 0.34 * (y - 1.02), 0.05)
     f = smax(f, y - 1.60, 0.05)
-    return max(smax(f, 0.635 - y, 0.10), z + 1.55)
+    return max(smax(f, 0.622 - y, 0.06), z + 1.50)
 
 
 def f_rear_glass(p):
     x, y, z = p
-    f = smax(x - 0.610 + 0.34 * (y - 1.12), y - 1.462 + 0.05 * x * x, 0.09)
-    return max(smax(f, 1.135 - y, 0.09), z + 1.55)
-
-
-def f_lamp_rear(p):
-    x, y, z = p
-    f = smax(y - 1.012, 0.893 - y, 0.05)
-    return smax(smax(f, 0.410 - x, 0.10), z + 1.880, 0.05)
-
-
-def lamp_top(x):
-    return 0.905 + 0.020 * x
-
-
-def f_lamp_housing(p):
-    x, y, z = p
-    f = smax(y - lamp_top(x), 0.800 + 0.04 * (0.9 - x) - y, 0.045)
-    return smax(smax(f, 0.440 - x, 0.045), 1.755 - z, 0.045)
+    f = smax(x - 0.640 + 0.36 * (y - 1.12), y - 1.462 + 0.05 * x * x, 0.05)
+    return max(smax(f, 1.115 - y, 0.05), z + 1.50)
 
 
 def f_arch(p):
@@ -434,17 +527,38 @@ def f_cladding(p):
     return cladding(p[1], p[2])
 
 
+def f_crease(p):
+    return p[1] - crease(p[2])
+
+
+def f_floor(p):
+    return p[1] - CLEARANCE - 0.006
+
+
 def grown(f, d):
     return lambda p: f(p) - d
 
 
-# (función, corte) en orden: todas las curvas por las que se parte la piel.
-CUTS = [f_arch, f_cladding, grown(f_cladding, STEP), f_daylight, grown(f_daylight, 0.006), f_window_front,
-        f_window_rear, f_window_quarter, f_door_front, grown(f_door_front, SEAM), f_door_rear,
-        grown(f_door_rear, SEAM), f_hood, grown(f_hood, SEAM), f_cowl, f_windshield, grown(f_windshield, 0.012),
-        f_roof, grown(f_roof, 0.007), f_sunroof, grown(f_sunroof, 0.010), f_tailgate, grown(f_tailgate, SEAM),
-        f_rear_glass, grown(f_rear_glass, 0.012),
-        f_lamp_rear, grown(f_lamp_rear, 0.007), f_lamp_housing, grown(f_lamp_housing, 0.007)]
+# Todas las curvas por las que se parte la piel, en orden. Las primeras solo afilan aristas.
+CUTS = [f_floor, f_join, f_crest, grown(f_crease, -0.012), grown(f_crease, 0.012), f_arch, f_cladding, grown(f_cladding, STEP), f_daylight,
+        grown(f_daylight, 0.006), f_window_front, f_window_rear, f_window_quarter, f_door_front,
+        grown(f_door_front, SEAM), f_door_rear, grown(f_door_rear, SEAM), f_hood, grown(f_hood, SEAM), f_cowl,
+        f_windshield, grown(f_windshield, 0.012), f_roof, grown(f_roof, 0.005), f_sunroof, grown(f_sunroof, 0.010),
+        f_tailgate, grown(f_tailgate, SEAM), f_rear_glass, grown(f_rear_glass, 0.012),
+        f_rib, grown(f_rib, RIB_WIDTH), f_ledge, grown(f_ledge, LEDGE_WIDTH)]
+for contour, wall, _ in RELIEFS:
+    CUTS += [contour, grown(contour, -wall)]
+
+
+def is_wall(p):
+    """Trozos con pared propia: llevan la normal de su cara para que el canto quede vivo."""
+    if 0 < f_cladding(p) < STEP:
+        return True
+    if abs(p[2]) > 1.70 and 0 < f_ledge(p) < LEDGE_WIDTH:
+        return True
+    if p[1] > 0.86 and p[2] > 1.29 and 0 < f_rib(p) < RIB_WIDTH:
+        return True
+    return any(-wall < contour(p) < 0 for contour, wall, _ in RELIEFS)
 
 
 def owner_of(p):
@@ -452,11 +566,13 @@ def owner_of(p):
     if f_arch(p) < 0:
         return None
     if f_lamp_housing(p) < 0:
-        return "HOUSING"
+        return "HOUSING" if f_lamp_housing(p) < -0.010 else "POCKET"
     if f_lamp_rear(p) < 0:
         return "LAMP_REAR"
-    if f_lamp_housing(p) < 0.007 or f_lamp_rear(p) < 0.007:
-        return "SEAM"
+    if min(f_slot(p), f_grille(p), f_intake(p)) < 0:
+        return "POCKET"
+    if f_plate(p) < 0:
+        return "TRUNK"
     if f_cladding(p) < STEP:
         return "TRIM"
     if f_window_front(p) < 0:
@@ -710,9 +826,11 @@ def steps(points):
     return out
 
 
-GRID_X = steps([(0.0, 4), (0.50, 9), (BOX_X, 0)])
-GRID_Y = steps([(BOX_Y[0], 4), (0.08, 2), (0.30, 5), (0.58, 12), (1.15, 7), (BOX_Y[1], 0)])
-GRID_Z = steps([(BOX_Z[0], 6), (-1.95, 10), (-1.15, 16), (0.20, 15), (1.45, 7), (1.95, 6), (BOX_Z[1], 0)])
+GRID_X = steps([(0.0, 3), (0.376, 1), (0.470, 1), (0.545, 1), (0.620, 1), (0.790, 1), (0.890, 1), (0.990, 2), (BOX_X, 0)])
+GRID_Y = steps([(BOX_Y[0], 3), (0.08, 2), (0.30, 1), (0.375, 1), (0.440, 2), (0.665, 1), (0.750, 1), (0.795, 1), (0.842, 6),
+                (1.15, 9), (BOX_Y[1], 0)])
+GRID_Z = steps([(BOX_Z[0], 7), (-1.90, 5), (AXLE_REAR, 1), (-1.170, 1), (-1.096, 2), (-0.85, 2), (-0.320, 1), (-0.216, 3),
+                (0.85, 5), (AXLE_FRONT, 5), (1.90, 7), (BOX_Z[1], 0)])
 
 
 def occlusion(p, n):
@@ -735,6 +853,34 @@ def quarter(face):
     return [[a, ab, m, da], [ab, b, bc, m], [m, bc, c, cd], [da, m, cd, d]]
 
 
+def inner_point(skin, poly):
+    """Punto del polígono que cae al mismo lado de todos los cortes que sus vértices (el centro puede no hacerlo)."""
+    center = [sum_of([skin.points[i][k] for i in poly]) / len(poly) for k in range(3)]
+    sides = []
+    for c in range(len(CUTS)):
+        vals = [skin.value(i, c) for i in poly]
+        top, low = max(vals), min(vals)
+        if top > 0 or low < 0:
+            sides.append((c, 1.0 if top > -low else -1.0))
+    best, best_miss = center, None
+    for t in (0.0, 0.5, 0.85):
+        for i in poly[:1] if t == 0.0 else poly:
+            p = [center[k] + (skin.points[i][k] - center[k]) * t for k in range(3)]
+            miss = sum(1 for c, side in sides if CUTS[c](p) * side < 0)
+            if miss == 0:
+                return p
+            if best_miss is None or miss < best_miss:
+                best, best_miss = p, miss
+    return best
+
+
+def sum_of(values):
+    total = 0.0
+    for v in values:
+        total += v
+    return total
+
+
 def pieces(skin, face):
     """Recorta una celda por todas las curvas: [(pieza, vértices, centro)...]."""
     polys = [[skin.at(t) for t in face]]
@@ -742,22 +888,28 @@ def pieces(skin, face):
         polys = [part for poly in polys for part in skin.split(poly, c)]
     out = []
     for poly in polys:
-        center = [0.0, 0.0, 0.0]
-        for i in poly:
-            for k in range(3):
-                center[k] += skin.points[i][k] / len(poly)
+        center = inner_point(skin, poly)
         out.append((owner_of(center), poly, center))
     return out
 
 
 def delicate(p):
-    """Zonas con curvas muy cerradas: esquinas de los paragolpes, pilotos y extremos de los montantes de las ventanillas."""
+    """Esquinas de ventanilla y extremos de faro y piloto en el lateral: curvas cerradas que piden celdas menores."""
     x, y, z = p
-    if x > 0.68 and 0.29 < y < 0.40 and (1.74 < z < 2.11 or -1.90 < z < -1.70):
+    if x > 0.55 and 1.40 < y < 1.54 and min(abs(z - 0.25), abs(z + 1.36)) < 0.05:
         return True
-    if 0.36 < x < 0.50 and 0.95 < y < 1.04 and z < -1.9:
+    if x > 0.6 and 1.03 < y < 1.11 and 0.93 < z < 1.02:
         return True
-    return x > 0.5 and y > 1.42 and abs(z + 1.13) < 0.05 and y < 1.52
+    if 0.62 < x < 0.76 and 0.58 < y < 0.68 and z < -2.0:
+        return True
+    if z > 1.9 and min(abs(y - 0.415), abs(y - 0.690)) < 0.022 and (0.53 < x < 0.58 or 0.665 < x < 0.80):
+        return True
+    ring = wheel_distance(y, z)
+    if x > 0.78 and y < 0.90 and abs(ring - CLADDING_R) < 0.028:
+        return True
+    if x > 0.78 and 0.42 < y < 0.60 and -0.86 < z < -0.74:
+        return True
+    return x > 0.80 and 0.86 < y < 0.99 and -1.95 < z < -1.78
 
 
 def loses_corner(skin, face):
@@ -770,8 +922,11 @@ def loses_corner(skin, face):
         for j in range(1, 8):
             u, v = i / 8, j / 8
             w = ((1 - u) * (1 - v), u * (1 - v), u * v, (1 - u) * v)
-            owner = owner_of([w[0] * corners[0][k] + w[1] * corners[1][k] + w[2] * corners[2][k]
-                              + w[3] * corners[3][k] for k in range(3)])
+            p = [w[0] * corners[0][k] + w[1] * corners[1][k] + w[2] * corners[2][k] + w[3] * corners[3][k]
+                 for k in range(3)]
+            if (p[1] > 1.40 or p[2] > 1.9) and delicate(p):
+                return True
+            owner = owner_of(p)
             seen[owner] = seen.get(owner, 0) + 1
     if len(seen) == 1:
         return False
@@ -812,14 +967,29 @@ def build_skin(half):
                 emit_skin(half, owner, [(skin.points[i], skin.normal(i)) for i in poly], center)
 
 
+def flat(verts):
+    """Los mismos vértices con la normal de la cara (Newell)."""
+    n = [0.0, 0.0, 0.0]
+    for (a, _), (b, _) in zip(verts, verts[1:] + verts[:1]):
+        for k in range(3):
+            u, v = (k + 1) % 3, (k + 2) % 3
+            n[k] += (a[u] - b[u]) * (a[v] + b[v])
+    n = norm3(*n)
+    if dot(n, verts[0][1]) < 0:
+        n = (-n[0], -n[1], -n[2])
+    return [(p, n) for p, _ in verts]
+
+
 def normal_up(verts):
     return max(n[1] for _, n in verts)
 
 
-TRIM_SHADES = {"TRIM": 1.0, "SEAM": 0.10, "FRAME": 0.35}
+TRIM_SHADES = {"TRIM": 1.0, "SEAM": 0.10, "FRAME": 0.35, "POCKET": 0.22}
 
 
 def emit_skin(half, owner, verts, center):
+    if is_wall(center):
+        verts = flat(verts)
     glass = owner in ("WINDSHIELD", "REAR_WINDOW", "SUNROOF", "WINDOW_FRONT", "WINDOW_REAR")
     if owner in TRIM_SHADES:
         shade = TRIM_SHADES[owner]
@@ -829,11 +999,12 @@ def emit_skin(half, owner, verts, center):
         half.polygon("WINDSHIELD", [(p, n, 1.0) for p, n in verts])
         half.polygon("INTERIOR", [(offset(p, n, -0.012), n, 1.0) for p, n in verts])
     elif owner == "LAMP_REAR":
-        half.polygon(owner, [(p, n, 0.38) for p, n in verts])
+        half.polygon(owner, [(p, n, 0.15) for p, n in verts])
     elif glass:
         half.polygon(owner, [(p, n, 1.0) for p, n in verts])
     else:
-        half.polygon(owner, [(p, n, occlusion(p, n)) for p, n in verts])
+        ao = 0.76 if owner == "HOOD" and 0 < f_rib(center) < RIB_WIDTH else 1.0
+        half.polygon(owner, [(p, n, ao * occlusion(p, n)) for p, n in verts])
     if owner == "REAR_WINDOW":
         # Fondo oscuro tras la luneta y las ventanillas fijas traseras.
         half.polygon("INTERIOR", [(offset(p, n, -0.010), n, 0.6) for p, n in verts])
@@ -922,33 +1093,115 @@ def span(a, b, n, tail=0.0):
     return out
 
 
+def strip(half, name, front, xs, y, height, lift, shade, back=0.6, slope=0.0):
+    """Listón horizontal con volumen: cara frontal y cantos de arriba y abajo hasta la chapa."""
+    rows = []
+    for x in xs:
+        cy = y + slope * x
+        line = []
+        for dy, out in ((height / 2, 0.0), (height / 2, lift), (-height / 2, lift), (-height / 2, 0.0)):
+            p, n = on_body(x, cy + dy, front)
+            line.append((p[0] + (n[0] * out if x > 0 else 0.0), p[1] + n[1] * out, p[2] + n[2] * out))
+        rows.append((line, body_normal(on_body(x, cy, front)[0])))
+    for (a, na), (b, nb) in zip(rows, rows[1:]):
+        for k, normal, tone in ((0, (0.0, 1.0, 0.0), back), (1, None, shade), (2, (0.0, -1.0, 0.0), back * 0.6)):
+            half.polygon(name, [(a[k], normal or na, tone), (a[k + 1], normal or na, tone),
+                                (b[k + 1], normal or nb, tone), (b[k], normal or nb, tone)])
+
+
+def on_side(y, z):
+    lo, hi = 0.5, 1.1
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        if body_field(mid, y, z) < 0:
+            lo = mid
+        else:
+            hi = mid
+    p = (lo, y, z)
+    return p, body_normal(p)
+
+
+def side_plate(half, name, cz, cy, hz, hy, lift, shade, tilt=0.0):
+    """Placa fina de extremos redondeados pegada al lateral."""
+    around = [(hz, -hy * 0.45), (hz, hy * 0.45), (hz - hy * 0.55, hy), (-hz + hy * 0.55, hy), (-hz, hy * 0.45),
+              (-hz, -hy * 0.45), (-hz + hy * 0.55, -hy), (hz - hy * 0.55, -hy)]
+    ring = []
+    for dz, dy in around:
+        p, n = on_side(cy + dy + tilt * dz, cz + dz)
+        ring.append((offset(p, n, lift), n, shade))
+    half.polygon(name, ring)
+
+
 def build_details(half):
-    """Boca de aire con lamas, placas lisas sin texto, y luces de los faros."""
-    patch(half, "TRIM", True, span(0.0, 0.62, 10, 0.06), level(0.340), level(0.482), 0.002, 0.16, 4, 0.06)
-    for y in (0.376, 0.411, 0.446):
-        patch(half, "TRIM", True, span(0.0, 0.575, 8), level(y - 0.006), level(y + 0.006), 0.010, 1.0, 1)
-    patch(half, "TRIM", True, span(0.0, 0.272, 6, 0.012), level(0.500), level(0.606), 0.003, 0.5, 3)
-    patch(half, "BODY", True, span(0.0, 0.260, 6, 0.010), level(0.509), level(0.597), 0.008, 0.95, 2, 0.010)
-    patch(half, "TRIM", False, span(0.0, 0.335, 4, 0.04), level(0.690), level(0.862), 0.002, 0.30, 4, 0.04)
-    patch(half, "BODY", False, span(0.0, 0.260, 3, 0.010), level(0.722), level(0.822), 0.006, 0.95, 2, 0.010)
-    # Pilotos: dos tiras claras sobre la tulipa roja oscura.
-    for y in (0.922, 0.966):
-        patch(half, "LAMP_REAR", False, span(0.440, 0.800, 9), level(y), level(y + 0.020), 0.002, 1.0, 1)
-    patch(half, "LAMP_FRONT", True, span(0.465, 0.835, 12), lambda x: lamp_top(x) - 0.026,
-          lambda x: lamp_top(x) - 0.013, 0.003, 1.0, 1)
-    for x in (0.525, 0.612, 0.699):
-        patch(half, "LAMP_FRONT", True, span(x, x + 0.058, 2), lambda x: 0.829 + 0.010 * x, lambda x: 0.858 + 0.010 * x,
-              0.003, 1.0, 1)
+    """Lamas, matrículas lisas sin texto, luces, protectores y manillas."""
+    for y in (0.432, 0.472, 0.512, 0.552, 0.592, 0.632, 0.672):
+        strip(half, "TRIM", True, span(0.0, 0.548, 8), y, 0.011, 0.016, 1.0)
+    for y in (0.468, 0.510, 0.552, 0.594, 0.636):
+        strip(half, "TRIM", True, span(0.690, 0.774, 3), y, 0.010, 0.010, 1.0)
+    # Matrícula delantera sobre soporte.
+    strip(half, "TRIM", True, span(0.0, 0.268, 3), 0.532, 0.116, 0.022, 0.5)
+    patch(half, "BODY", True, span(0.0, 0.260, 3), level(0.479), level(0.585), 0.026, 0.90, 1)
+    patch(half, "BODY", False, span(0.0, 0.260, 3), level(0.698), level(0.806), 0.006, 0.90, 1)
+    patch(half, "TRIM", False, span(0.0, 0.266, 3), level(0.692), level(0.812), 0.003, 0.4, 1)
+    # Protectores de bajos, en gris satinado.
+    for front, low, high in ((True, 0.222, 0.296), (False, 0.262, 0.372)):
+        patch(half, "BODY", front, span(0.0, 0.50, 5, 0.05), level(low), level(high), 0.006, 0.40, 2, 0.05)
+    # Firma diurna: una línea fina y horizontal; debajo, tres lentes bajas.
+    strip(half, "LAMP_FRONT", True, span(0.492, 0.838, 12), 0.853, 0.011, 0.012, 1.0, 1.0, 0.010)
+    for x in (0.535, 0.622, 0.709):
+        strip(half, "LAMP_FRONT", True, span(x, x + 0.056, 2), 0.819, 0.018, 0.006, 0.8, 0.5)
+    # Pilotos: línea de luz sobre la tulipa oscura.
+    strip(half, "LAMP_REAR", False, span(0.385, 0.800, 9), 0.942, 0.013, 0.003, 1.0, 1.0)
+    strip(half, "LAMP_REAR", False, span(0.385, 0.800, 9), 0.911, 0.007, 0.003, 0.8, 0.8)
+    strip(half, "LAMP_REAR", False, span(0.60, 0.76, 4), 0.548, 0.018, 0.004, 0.5, 0.4)
+    for name, z in (("DOOR_FRONT", -0.145), ("DOOR_REAR", -0.935)):
+        y = crease(z) - 0.062
+        side_plate(half, "TRIM", z, y, 0.098, 0.0175, 0.0015, 0.12, -0.022)
+        side_plate(half, name, z, y, 0.094, 0.0135, 0.0050, 1.0, -0.022)
 
 
 def build_mirrors(half):
-    def shade_of(points, normals):
-        rear = min(-n[2] for n in normals)
-        return 0.03 if rear > 0.80 else 1.0
+    """Carcasa en gota: morro afilado delante, luna plana detrás, mitad inferior negra y pie fino."""
+    rows, columns = 9, 12
+    cx, cy, cz = 0.930, 1.158, 0.790
 
-    rounded_block(half, "MIRROR", (0.925, 1.138, 0.660), (0.092, 0.060, 0.056), rows=10, columns=20,
-                  shade_of=shade_of)
-    rounded_block(half, "TRIM", (0.840, 1.078, 0.660), (0.070, 0.016, 0.030), shade=0.6, rows=6, columns=10)
+    def point(i, j):
+        """i: de la raíz (0) a la punta; j: del canto trasero de arriba, por delante, al de abajo."""
+        u = sincos(PI * i / rows - PI / 2)[0]
+        u4 = u * u * u * u
+        size = math.sqrt(math.sqrt(max(0.0, 1 - u4 * 0.995)))
+        slim = size * (1 - 0.13 * u - 0.05 * u * u)
+        if j in (0, columns):
+            v, w = (1.0 if j == 0 else -1.0), -0.35
+        else:
+            v, w = sincos(PI / 2 - PI * (j - 1) / (columns - 2))
+            v = v * (1.12 - 0.12 * v * v)
+        return (cx + 0.092 * u, cy + 0.058 * v * slim + 0.012 * u,
+                cz + 0.088 * w * slim * (1 - 0.12 * u) - 0.026 * u * u - 0.020 * u)
+
+    grid = [[point(i, j) for j in range(columns + 1)] for i in range(rows + 1)]
+
+    def normal(i, j):
+        a, b = grid[i][max(0, j - 1)], grid[i][min(columns, j + 1)]
+        c, d = grid[max(0, i - 1)][j], grid[min(rows, i + 1)][j]
+        n = norm3(*cross(sub(b, a), sub(d, c)))
+        middle_back = (grid[i][0][1] + grid[i][columns][1]) / 2
+        out = (0.0, grid[i][j][1] - middle_back, grid[i][j][2] - cz + 0.03)
+        return (-n[0], -n[1], -n[2]) if dot(n, out) < 0 else n
+
+    normals = [[normal(i, j) for j in range(columns + 1)] for i in range(rows + 1)]
+    split = 7
+    for i in range(rows):
+        for j in range(columns):
+            ids = [(i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)]
+            dark = j >= split
+            half.polygon("TRIM" if dark else "MIRROR",
+                         [(grid[a][b], normals[a][b], 0.7 if dark else 1.0) for a, b in ids])
+        back = [grid[i][0], grid[i][columns], grid[i + 1][columns], grid[i + 1][0]]
+        half.polygon("MIRROR", flat_face(back, (0.0, 0.0, -1.0), 0.04))
+    for i, side in ((0, -1.0), (rows, 1.0)):
+        half.polygon("TRIM", [(p, (side, 0.0, 0.0), 0.6) for p in grid[i]])
+    rounded_block(half, "TRIM", (0.838, 1.098, 0.775), (0.056, 0.011, 0.028), shade=0.7, rows=6, columns=10)
 
 
 def build_spoiler(half):
@@ -1021,11 +1274,11 @@ def build_rails(half):
 def build_underbody(half):
     """Pasos de rueda cerrados, canto interior de la moldura y suelo."""
     inner = 0.60
-    steps_arc = 20
+    steps_arc = 24
     for zc in (AXLE_FRONT, AXLE_REAR):
         edge = []
         for k in range(steps_arc + 1):
-            s, c = sincos(PI * (1.16 * k / steps_arc - 0.08))
+            s, c = sincos(PI * (1.30 * k / steps_arc - 0.15))
             y, z = WHEEL_R + ARCH_R * s, zc + ARCH_R * c
             lo, hi = 0.5, 1.1
             for _ in range(40):
@@ -1048,10 +1301,10 @@ def build_underbody(half):
             half.polygon("TRIM", [hub, ((inner, a[1], a[2]), (1.0, 0.0, 0.0), 0.05),
                                   ((inner, b[1], b[2]), (1.0, 0.0, 0.0), 0.05)])
     down, y = (0.0, -1.0, 0.0), CLEARANCE + 0.004
-    for z0, z1 in ((-2.05, AXLE_REAR - 0.41), (AXLE_REAR - 0.41, AXLE_REAR + 0.41),
-                   (AXLE_REAR + 0.41, AXLE_FRONT - 0.41), (AXLE_FRONT - 0.41, AXLE_FRONT + 0.41),
-                   (AXLE_FRONT + 0.41, 2.05)):
-        wide = inner if abs(z1 - z0 - 0.82) < 1e-6 else 0.80
+    for z0, z1 in ((-2.03, AXLE_REAR - 0.43), (AXLE_REAR - 0.43, AXLE_REAR + 0.43),
+                   (AXLE_REAR + 0.43, AXLE_FRONT - 0.43), (AXLE_FRONT - 0.43, AXLE_FRONT + 0.43),
+                   (AXLE_FRONT + 0.43, 2.03)):
+        wide = inner if abs(z1 - z0 - 0.86) < 1e-6 else 0.80
         half.polygon("TRIM", [((0.0, y, z0), down, 0.1), ((wide, y, z0), down, 0.1), ((wide, y, z1), down, 0.1),
                               ((0.0, y, z1), down, 0.1)])
 
@@ -1100,74 +1353,85 @@ def build_tire(half, name, zc):
     cx = TRACK / 2
     hw = TIRE_WIDTH / 2
     r = WHEEL_R
-    profile = [(RIM_R - 0.004, hw - 0.022, -0.3, 1.0, 0.8), (0.285, hw - 0.001, 0.0, 1.0, 1.0), (0.310, hw - 0.002, 0.15, 1.0, 1.0),
-               (0.332, hw - 0.012, 0.55, 0.85, 1.0), (0.347, hw - 0.028, 0.88, 0.45, 1.0),
-               (r - 0.001, hw - 0.048, 1.0, 0.1, 1.0)]
-    tread = []
-    for g in (0.040, 0.0, -0.040):
-        tread += [(r, g + 0.006, 1.0, 0.0, 1.0), (r - 0.007, g + 0.004, 1.0, 0.0, 0.25),
-                  (r - 0.007, g - 0.004, 1.0, 0.0, 0.25), (r, g - 0.006, 1.0, 0.0, 1.0)]
-    profile += tread
-    profile += [(r - 0.001, -(hw - 0.048), 1.0, -0.1, 1.0), (0.332, -(hw - 0.012), 0.55, -0.85, 1.0),
+    profile = [(RIM_R - 0.003, hw - 0.016, -0.3, 1.0, 0.7), (RIM_R + 0.010, hw - 0.003, 0.0, 1.0, 1.0),
+               (0.330, hw, 0.10, 1.0, 1.0), (0.352, hw - 0.007, 0.50, 0.85, 1.0), (0.367, hw - 0.020, 0.85, 0.50, 1.0),
+               (r - 0.001, hw - 0.036, 1.0, 0.1, 1.0)]
+    for g in (0.034, -0.034):
+        profile += [(r, g + 0.006, 1.0, 0.0, 1.0), (r - 0.007, g + 0.004, 1.0, 0.0, 0.25),
+                    (r - 0.007, g - 0.004, 1.0, 0.0, 0.25), (r, g - 0.006, 1.0, 0.0, 1.0)]
+    profile += [(r - 0.001, -(hw - 0.036), 1.0, -0.1, 1.0), (0.345, -(hw - 0.006), 0.4, -0.9, 0.8),
                 (RIM_R, -(hw - 0.015), 0.0, -1.0, 0.6)]
     revolve(half, name, zc, [(a, cx + b, c, d, e) for a, b, c, d, e in profile])
 
 
 def build_rim(half, name, zc):
-    face = TRACK / 2 + TIRE_WIDTH / 2 - 0.016
-    # Aro: labio exterior y garganta.
-    lip = [(RIM_R, face - 0.012, 1.0, 0.3, 0.9), (RIM_R + 0.001, face + 0.002, 0.5, 1.0, 1.0),
-           (RIM_R - 0.006, face + 0.004, 0.0, 1.0, 1.0), (RIM_R - 0.013, face, -0.7, 0.7, 1.0),
-           (RIM_R - 0.020, face - 0.018, -1.0, 0.25, 0.70),
-           (RIM_R - 0.030, face - 0.115, -1.0, 0.0, 0.07)]
+    face = TRACK / 2 + TIRE_WIDTH / 2 - 0.010
+    # Aro: labio pulido y garganta oscura.
+    lip = [(RIM_R, face - 0.012, 1.0, 0.3, 0.9), (RIM_R + 0.001, face, 0.4, 1.0, 1.0),
+           (RIM_R - 0.011, face, 0.0, 1.0, 1.0), (RIM_R - 0.011, face, -1.0, 0.3, 0.22),
+           (RIM_R - 0.022, face - 0.028, -1.0, 0.3, 0.12)]
     revolve(half, name, zc, lip)
-    # Fondo oscuro, disco de freno y buje.
-    back = face - 0.115
-    revolve(half, name, zc, [(RIM_R - 0.028, back, 0.0, 1.0, 0.03), (0.165, back, 0.0, 1.0, 0.03)], 24)
-    revolve(half, name, zc, [(0.165, back + 0.022, 0.0, 1.0, 0.42),
-                             (0.095, back + 0.022, 0.0, 1.0, 0.42), (0.090, back + 0.03, 0.4, 1.0, 0.10),
-                             (0.040, back + 0.05, 0.0, 1.0, 0.10)], 24)
-    hub_x = face - 0.020
-    revolve(half, name, zc, [(0.060, hub_x - 0.030, 1.0, 0.1, 0.35), (0.058, hub_x - 0.004, 0.9, 0.5, 0.9),
-                             (0.052, hub_x + 0.001, 0.2, 1.0, 1.0), (0.033, hub_x + 0.001, 0.0, 1.0, 1.0),
-                             (0.031, hub_x - 0.003, 0.3, 1.0, 0.30), (0.028, hub_x + 0.002, 0.3, 1.0, 0.45),
-                             (0.0001, hub_x + 0.004, 0.0, 1.0, 0.45)], 24)
+    revolve(half, name, zc, [(RIM_R - 0.020, face - 0.026, -1.0, 0.1, 0.10), (RIM_R - 0.032, face - 0.130, -1.0, 0.0, 0.03)], 24)
+    # Fondo negro, disco de freno con su campana y pinza.
+    back = face - 0.130
+    revolve(half, name, zc, [(RIM_R - 0.030, back, 0.0, 1.0, 0.02), (0.195, back, 0.0, 1.0, 0.02)], 24)
+    revolve(half, name, zc, [(0.198, back + 0.020, 1.0, 0.2, 0.25), (0.197, back + 0.028, 0.0, 1.0, 0.50),
+                             (0.115, back + 0.028, 0.0, 1.0, 0.50), (0.112, back + 0.028, 0.3, 1.0, 0.10),
+                             (0.080, back + 0.045, 0.3, 1.0, 0.16)], 32)
+    build_caliper(half, name, zc, back + 0.030)
+    hub_x = face - 0.046
+    revolve(half, name, zc, [(0.064, hub_x - 0.040, 1.0, 0.1, 0.10), (0.060, hub_x - 0.002, 0.9, 0.5, 0.25),
+                             (0.056, hub_x + 0.002, 0.2, 1.0, 1.0), (0.036, hub_x + 0.002, 0.0, 1.0, 1.0),
+                             (0.036, hub_x + 0.002, 0.3, 1.0, 0.12), (0.030, hub_x + 0.005, 0.2, 1.0, 0.16),
+                             (0.0001, hub_x + 0.006, 0.0, 1.0, 0.16)], 20)
     for spoke in range(5):
         base = PI / 2 + 2 * PI * spoke / 5
         for lean in (-1.0, 1.0):
             build_spoke(half, name, zc, base, lean, face, hub_x)
 
 
+def build_caliper(half, name, zc, x):
+    rows = []
+    for k in range(5):
+        s, c = sincos(PI * (0.10 + 0.075 * k))
+        rows.append([(x + dx, WHEEL_R + r * s, zc - r * c)
+                     for r, dx in ((0.208, 0.0), (0.206, 0.026), (0.140, 0.026), (0.136, 0.0))])
+    for a, b in zip(rows, rows[1:]):
+        for j in range(3):
+            quad = [a[j], a[j + 1], b[j + 1], b[j]]
+            guide = ((0.1, quad[0][1] - WHEEL_R, quad[0][2] - zc), (1.0, 0.0, 0.0),
+                     (0.1, WHEEL_R - quad[0][1], zc - quad[0][2]))[j]
+            half.polygon(name, flat_face(quad, guide, 0.10 if j == 1 else 0.05))
+
+
+def flat_face(quad, guide, shade):
+    n = norm3(*cross(sub(quad[1], quad[0]), sub(quad[3], quad[0])))
+    if dot(n, guide) < 0:
+        n = (-n[0], -n[1], -n[2])
+    return [(p, n, shade) for p in quad]
+
+
 def build_spoke(half, name, zc, base, lean, face, hub_x):
-    """Un radio de sección trapezoidal, del buje al aro, algo abierto respecto de su pareja."""
+    """Radio en uve con su pareja: cara pulida plana, cantos negros y caída cóncava hacia el buje."""
     sb, cb = sincos(base)
     rows = []
-    for k in range(6):
-        t = k / 5
-        r = 0.045 + (RIM_R - 0.016 - 0.045) * t
-        side = lean * (0.021 + 0.022 * t + 0.012 * t * t)
-        half_w = 0.0165 - 0.002 * t + 0.006 * t * t
-        x = hub_x - 0.002 + (face - 0.010 - hub_x + 0.002) * t + 0.007 * 4 * t * (1 - t)
-        deep = 0.030 - 0.008 * t
+    for k in range(5):
+        t = k / 4
+        r = 0.050 + (RIM_R - 0.014 - 0.050) * t
+        side = lean * (0.019 + 0.010 * t + 0.018 * t * t)
+        half_w = 0.0170 - 0.004 * t + 0.007 * t * t
+        x = hub_x + (face - 0.004 - hub_x) * (0.30 * t + 0.70 * t * t)
         line = []
-        for w, d in ((-1.25, deep), (-1.0, 0.004), (-0.72, 0.0), (0.72, 0.0), (1.0, 0.004), (1.25, deep)):
+        for w, d in ((-1.35, 0.040 - 0.012 * t), (-1.0, 0.0), (1.0, 0.0), (1.35, 0.040 - 0.012 * t)):
             off = side + w * half_w
             # Eje radial (cb, sb) y tangencial (-sb, cb) en el plano (y, z).
-            y = WHEEL_R + r * cb - off * sb
-            z = zc + r * sb + off * cb
-            line.append((x - d, y, z))
+            line.append((x - d, WHEEL_R + r * cb - off * sb, zc + r * sb + off * cb))
         rows.append(line)
     for r0, r1 in zip(rows, rows[1:]):
-        for j in range(5):
+        for j in range(3):
             quad = [r0[j], r0[j + 1], r1[j + 1], r1[j]]
-            n = norm3(*cross(sub(quad[1], quad[0]), sub(quad[3], quad[0])))
-            want = (0.15, -sb * (j - 2), cb * (j - 2))
-            if dot(n, want) < 0:
-                n = (-n[0], -n[1], -n[2])
-            shade = (0.30, 0.9, 1.0, 0.9, 0.30)[j]
-            top = (0.60, 0.95, 1.0, 0.95, 0.60)[j]
-            order = (shade, top, top, shade) if j == 0 else (top, shade, shade, top) if j == 4 else (top,) * 4
-            half.polygon(name, [(p, n, s) for p, s in zip(quad, order)])
+            side = (j - 1) * 1.0
+            half.polygon(name, flat_face(quad, (0.15, -sb * side, cb * side), 1.0 if j == 1 else 0.07))
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -1179,7 +1443,7 @@ def shadow_alpha(x, z):
     u, v = x / rx, z / rz
     u2, v2 = u * u, v * v
     t = math.sqrt(math.sqrt(u2 * u2 + v2 * v2))
-    alpha = 0.62 * (1 - ease((t - 0.62) / 0.38))
+    alpha = 0.74 * (1 - ease((t - 0.70) / 0.30))
     for zc in (AXLE_FRONT, AXLE_REAR):
         dx, dz = (x - TRACK / 2) / 0.21, (z - zc) / 0.33
         d = math.sqrt(dx * dx + dz * dz)
@@ -1221,7 +1485,7 @@ def material_for(name):
     if name.startswith("TIRE_"):
         return {"pbrMetallicRoughness": pbr(TIRE, 0.0, 0.9), "alphaMode": "OPAQUE"}
     if name.startswith("RIM_"):
-        return {"pbrMetallicRoughness": pbr(RIM, 1.0, 0.22), "alphaMode": "OPAQUE"}
+        return {"pbrMetallicRoughness": pbr(RIM, 0.60, 0.24), "alphaMode": "OPAQUE"}
     if name == "TRIM":
         return {"pbrMetallicRoughness": pbr([0.035, 0.037, 0.04, 1.0], 0.0, 0.7), "alphaMode": "OPAQUE"}
     if name == "INTERIOR":
