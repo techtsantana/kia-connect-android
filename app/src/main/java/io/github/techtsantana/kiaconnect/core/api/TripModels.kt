@@ -54,17 +54,21 @@ data class DayTrips(val day: LocalDate, val summary: TripSummary?, val trips: Li
 /** `periodTarget` de `drvhistory`. */
 enum class DrivingPeriod(val periodTarget: Int) { LAST_30_DAYS(0), ALL_TIME(1) }
 
-/** Una entrada de `drivingInfo`. */
+/** Una entrada de `drivingInfo`. Las cuatro partes del consumo (#37) son null si no llegan. */
 data class DrivingPeriodStats(
     val drivingPeriod: Int?,
     val totalConsumed: Double?,
     val regenerated: Double?,
     val distance: Double?,
+    val engineConsumption: Double? = null,
+    val climateConsumption: Double? = null,
+    val electronicsConsumption: Double? = null,
+    val batteryCareConsumption: Double? = null,
 ) {
     override fun toString(): String = "DrivingPeriodStats(<redactado>)"
 }
 
-/** Una entrada de `drivingInfoDetail` (un día). */
+/** Una entrada de `drivingInfoDetail`: un día ([date]) o, en «desde siempre», un mes ([month], #37). Nunca los dos. */
 data class DailyDrivingStats(
     val date: LocalDate?,
     val totalConsumed: Double?,
@@ -74,6 +78,7 @@ data class DailyDrivingStats(
     val batteryCareConsumption: Double?,
     val regenerated: Double?,
     val distance: Double?,
+    val month: YearMonth? = null,
 ) {
     override fun toString(): String = "DailyDrivingStats(<redactado>)"
 }

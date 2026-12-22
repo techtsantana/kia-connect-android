@@ -21,6 +21,14 @@ Muestra:
 - En Ajustes, la «Ficha del coche»: año del modelo y fecha de alta, si Kia los da. La fecha puede ser la del alta en el servicio, no la de matriculación. Si
   elegiste el coche con una versión anterior, pulsa «Cambiar de vehículo» y elígelo otra vez para verla (1 petición).
 - En Ajustes, «Campos sin interpretar»: los nombres de los campos que manda el coche y la app no usa, sin sus valores.
+- En «Viajes»:
+  - Medias del mes: distancia por viaje y por día con viajes, y proporción de ralentí.
+  - Comparación con el mes anterior, por media diaria. Solo se pide al tocar el botón y **cuesta 1 petición** (3 si hay que renovar la sesión), o ninguna si ya habías abierto ese mes. Si alguno de los dos
+    meses tiene menos de 7 días contados, no da diferencia.
+  - El viaje más largo **de los días que hayas abierto**, no de todo el mes: Kia no lo da en el resumen. Abrir cada día cuesta 1 petición.
+- En «Estadísticas»: en qué se va la energía (motor, clima, electrónica y cuidado de la batería), si Kia da todas las partes; el consumo medio de combustible, si ya has leído «Estado»; y «Desde
+  siempre», ahora por meses y con gráfica. El reparto de la energía solo se ha comprobado con muestras de coches eléctricos: en gasolina, diésel e híbridos puede no ser correcto.
+- **Las unidades de los viajes y del consumo de energía están sin verificar.** La app lo avisa.
 
 **No da órdenes de control**: no abre, no cierra, no arranca y no programa nada. La única acción que llega al coche es «Forzar lectura», que lo
 despierta para pedirle datos nuevos.

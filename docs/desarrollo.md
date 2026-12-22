@@ -1,6 +1,6 @@
 # Desarrollo
 
-Actualizado: 2026-12-22
+Actualizado: 2026-12-23
 
 Para quien quiera compilar, cambiar o probar la app. Cómo se usa está en el [`README`](../README.md). Las capas, las reglas del código, las
 versiones y lo que hace la CI están en [`AGENTS.md`](../AGENTS.md); el porqué de cada decisión, en [`docs/adr/`](adr/).
@@ -98,8 +98,9 @@ decir que la respuesta fue «todo bien», sin anotar cada paso.
 | Q-T29 (#29) | 2026-12-22 | Textos en modo oscuro y colores en los dos temas. Global | [plan de #29](superpowers/plans/2026-12-21-29-mejoras-v3.md) |
 | Q-T30 (#30) | 2026-12-22 | Aspecto del coche nuevo y rótulo antes de leer. Global | [plan de #30](superpowers/plans/2026-12-22-30-coche-3d.md) |
 | Límites de color (#33) | 2026-12-22 | Los colores nuevos. Global | [resultado en #33](https://github.com/techtsantana/kia-connect-android/issues/33#issuecomment-7958580263) |
-| **Q-T10 (#10)** | **Pendiente** | Instalar 0.1.0 encima, conservar la sesión y la pantalla «Acerca de y licencias» | [plan de #10](superpowers/plans/2026-12-22-10-v0.1.0.md) |
+| Q-T10 (#10) | 2026-12-22 | [«Bien»](https://github.com/techtsantana/kia-connect-android/issues/10#issuecomment-7971177274), sobre el APK firmado de `db0552b`. Global: no consta qué pasos se miraron | [plan de #10](superpowers/plans/2026-12-22-10-v0.1.0.md) |
 | **Q-T36 (#36)** | **Pendiente** | «Marcha y alimentación», «Ficha del coche» y «Campos sin interpretar», instalando encima | [abajo](#q-t36-estado-completo-36) |
+| **Q-T37 (#37)** | **Pendiente** | Medias, comparación entre meses, viaje más largo, reparto de la energía y «Desde siempre» por meses | [abajo](#q-t37-viajes-y-consumo-37) |
 
 **Sin verificar en un móvil:** la lectura forzada, la renovación de la sesión, el móvil bloqueado, el borrado del portapapeles, TalkBack, la letra al
 200 %, las miniaturas de apps recientes y el calor con Inicio abierto.
@@ -121,3 +122,27 @@ las reglas de «Pruebas reales» de [`AGENTS.md`](../AGENTS.md): un paso cada ve
 **En la issue solo se anota** «bien» o «mal», el paso y la pantalla, y si hay campos sin interpretar y cuántos. **Nunca sus nombres**, ni valores, ni códigos.
 
 Aunque salga bien, quedará sin verificar qué significan los códigos, si los niveles de ventanilla son iguales en Europa y la miniatura de apps recientes de la pantalla nueva.
+
+### Q-T37: viajes y consumo (#37)
+
+**Pendiente, sin resultados.** Cuesta 5 peticiones; normalmente 7 si hay que renovar la sesión, y más si Kia rechaza el token. Con el APK release de `main`, instalado encima y sin «Forzar lectura». Valen
+las reglas de «Pruebas reales» de [`AGENTS.md`](../AGENTS.md): un paso cada vez, y parar ante un código de límite.
+
+Se puede hacer justo después de Q-T36, sin cerrar la app: «Estado» ya estará leído y el paso 4 no cuesta nada. Al revés sale más caro: Q-T36 cambia de vehículo, y eso olvida lo leído. Hace falta que el mes
+en curso tenga viajes; si no, las tarjetas de los pasos 1 a 3 no salen.
+
+| Paso | Qué se hace y qué tiene que salir | Peticiones |
+|---|---|---|
+| 1 | «Viajes»: «Medias de lo que va de mes», y la tarjeta «Viaje más largo» sin datos, que pide abrir un día | 1 |
+| 2 | «Comparar con el mes anterior»: dice por qué día va el mes y compara medias por día. En los seis primeros días del mes sale «pocos días para comparar». Si el mes anterior no tiene viajes, lo dice | 1 |
+| 3 | Con «‹», ir al mes anterior y volver: no se pide nada. La comparación se cierra y su botón dice que no gasta peticiones; tocarlo otra vez | 0 |
+| 4 | Inicio → «Leer estado» | 1 |
+| 5 | «Viajes» y abrir un día con viajes: el viaje más largo dice «1 de N», o solo «de todos los viajes» si era el único | 1 |
+| 6 | «Estadísticas»: el consumo medio de combustible (en un eléctrico no sale), y el reparto o el texto que explica por qué no se calcula | 1 |
+| 7 | Cambiar el tema del móvil y volver a mirar los pasos 3, 5 y 6. En Ajustes, «En esta visita» cuadra con lo gastado | 0 |
+
+Opcional, 1 petición más: «Desde siempre» tiene que salir por meses.
+
+**En la issue solo se anota** «bien» o «mal», el paso y la pantalla. **Ni cifras, ni qué datos manda el coche.**
+
+Aunque salga bien, quedará sin verificar en qué unidades llegan los datos, qué son los periodos 1 y 2 y si el reparto es correcto en otros tipos de motor.

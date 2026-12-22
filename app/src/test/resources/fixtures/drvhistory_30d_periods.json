@@ -1,0 +1,16 @@
+{
+  "retCode": "S",
+  "resCode": "0000",
+  "resMsg": {
+    "drivingInfo": [
+      { "drivingPeriod": 0, "totalPwrCsp": 1000, "motorPwrCsp": 800, "climatePwrCsp": 150, "eDPwrCsp": 50, "batteryMgPwrCsp": 0, "regenPwr": 120, "calculativeOdo": 40 },
+      { "drivingPeriod": 1, "totalPwrCsp": 500, "motorPwrCsp": 400, "climatePwrCsp": 75, "eDPwrCsp": 25, "batteryMgPwrCsp": 0, "regenPwr": 60, "calculativeOdo": 20 },
+      { "drivingPeriod": 2, "totalPwrCsp": 333, "motorPwrCsp": 300, "climatePwrCsp": 30, "eDPwrCsp": 3, "batteryMgPwrCsp": 0, "regenPwr": 11, "calculativeOdo": 7 }
+    ],
+    "drivingInfoDetail": [
+      { "drivingDate": "20200101", "totalPwrCsp": 600, "motorPwrCsp": 480, "climatePwrCsp": 90, "eDPwrCsp": 30, "batteryMgPwrCsp": 0, "regenPwr": 70, "calculativeOdo": 24 },
+      { "drivingDate": "20200102", "totalPwrCsp": 400, "motorPwrCsp": 320, "climatePwrCsp": 60, "eDPwrCsp": 20, "batteryMgPwrCsp": 0, "regenPwr": 50, "calculativeOdo": 16 }
+    ]
+  },
+  "msgId": "00000000-0000-0000-0000-000000000099"
+}

@@ -114,8 +114,6 @@ object StatusFormat {
 
     private fun energy(status: VehicleStatus, engine: EngineType, unavailable: Unavailable): InfoBlock {
         val unit = status.range.unit
-        val economy = status.fuel.averageEconomy
-        val economyUnit = economy?.unitCode
         return InfoBlock(
             "Combustible, autonomía y odómetro",
             listOfNotNull(
@@ -125,18 +123,27 @@ object StatusFormat {
                 evRange(status, engine, unavailable),
                 iceRange(status, engine, unavailable),
                 InfoRow("Odómetro", status.odometerKm?.let { "${number(it)} km" } ?: NO_READING),
-                unavailable.row(StatusField.ECONOMY_ACCUMULATED) {
-                    InfoRow("Consumo medio acumulado", economyText(economy?.accumulated, economyUnit))
-                },
-                unavailable.row(StatusField.ECONOMY_DRIVE) {
-                    InfoRow("Consumo medio del trayecto", economyText(economy?.drive, economyUnit))
-                },
-                unavailable.row(StatusField.ECONOMY_AFTER_REFUEL) {
-                    InfoRow("Consumo medio desde el repostaje", economyText(economy?.afterRefuel, economyUnit))
-                },
-                InfoRow("Listo para conducir", yesNo(status.engineRunning)),
-            ),
+            ) + economyRows(status, unavailable) + InfoRow("Listo para conducir", yesNo(status.engineRunning)),
             BlockKind.ENERGY,
+        )
+    }
+
+    /** Los consumos medios que envía el coche (#37), los mismos de «Estado»; vacía si no envía ninguno. */
+    internal fun economy(status: VehicleStatus): List<InfoRow> = economyRows(status, Unavailable(status.notReported))
+
+    private fun economyRows(status: VehicleStatus, unavailable: Unavailable): List<InfoRow> {
+        val economy = status.fuel.averageEconomy
+        val unit = economy?.unitCode
+        return listOfNotNull(
+            unavailable.row(StatusField.ECONOMY_ACCUMULATED) {
+                InfoRow("Consumo medio acumulado", economyText(economy?.accumulated, unit))
+            },
+            unavailable.row(StatusField.ECONOMY_DRIVE) {
+                InfoRow("Consumo medio del trayecto", economyText(economy?.drive, unit))
+            },
+            unavailable.row(StatusField.ECONOMY_AFTER_REFUEL) {
+                InfoRow("Consumo medio desde el repostaje", economyText(economy?.afterRefuel, unit))
+            },
         )
     }
 

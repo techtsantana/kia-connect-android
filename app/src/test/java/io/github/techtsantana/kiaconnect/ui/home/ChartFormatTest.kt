@@ -189,6 +189,47 @@ class ChartFormatTest {
         )
     }
 
+    /** CA20 de #37: «desde siempre» se dibuja por meses; con más de 31, el resumen dice que está recortado. */
+    @Test
+    fun perMonthCharts() {
+        val history = success(
+            KiaResponseParser.parseDrivingHistory(Fixtures.read("drvhistory_alltime_months.json"), DrivingPeriod.ALL_TIME),
+        )
+        val consumption = required(ChartFormat.consumptionPerMonth(history))
+        assertEquals("Consumo por mes", consumption.title)
+        assertEquals(listOf("01/20", "02/20"), consumption.bars.map { it.label })
+        assertEquals(
+            "Consumo por mes (desde siempre): 45 $UNVERIFIED en 2 meses con consumo; máximo 30 en 01/20.",
+            consumption.summary,
+        )
+        assertEquals(
+            "Distancia por mes (desde siempre): 12 km $UNVERIFIED en 2 meses con distancia; máximo 8 en 01/20.",
+            required(ChartFormat.distancePerMonth(history)).summary,
+        )
+        assertNull(ChartFormat.consumptionPerDay(history))
+        assertNull(ChartFormat.distancePerDay(history))
+
+        val start = YearMonth.of(2018, 1)
+        fun months(count: Int) = DrivingHistory(
+            DrivingPeriod.ALL_TIME,
+            emptyList(),
+            (0 until count).map { daily(null, it + 1.0, 1.0).copy(month = start.plusMonths(it.toLong())) }.reversed(),
+            empty,
+        )
+        val cut = required(ChartFormat.consumptionPerMonth(months(32)))
+        assertEquals(ChartFormat.MAX_BARS, cut.bars.size)
+        assertEquals("02/18", cut.bars.first().label)
+        assertEquals("08/20", cut.bars.last().label)
+        assertTrue(cut.summary, cut.summary.startsWith("Consumo por mes (últimos 31 meses con datos): ${number(527.0)} "))
+        assertTrue(required(ChartFormat.consumptionPerMonth(months(31))).summary.contains("(desde siempre)"))
+
+        val byDay = success(
+            KiaResponseParser.parseDrivingHistory(Fixtures.read("drvhistory_30d.json"), DrivingPeriod.LAST_30_DAYS),
+        )
+        assertNull(ChartFormat.consumptionPerMonth(byDay))
+        assertNull(ChartFormat.distancePerMonth(byDay))
+    }
+
     /** Menor 3 del reviewer (PR B): un día a 0 tiene dato, pero no cuenta como día con consumo o con distancia. */
     @Test
     fun zeroDaysAreNotCountedAsConsumption() {

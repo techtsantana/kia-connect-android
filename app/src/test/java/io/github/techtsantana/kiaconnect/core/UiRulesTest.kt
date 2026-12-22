@@ -64,7 +64,7 @@ class UiRulesTest {
             setOf("BudgetFormat.kt", "ForcePreview.kt") + "GeoUri.kt" + setOf("AppColors.kt", "DashboardFormat.kt") +
             setOf("CarDiagram.kt", "ChartFormat.kt") + "AppLayout.kt" + setOf("CarSceneModel.kt", "CarSceneSupport.kt") +
             setOf("LevelBands.kt", "CarEnvironment.kt") + "LicenseCatalog.kt" +
-            setOf("UnusedFieldsFormat.kt", "VehicleDetailsFormat.kt")
+            setOf("UnusedFieldsFormat.kt", "VehicleDetailsFormat.kt") + setOf("TripsSummaryFormat.kt", "ConsumptionFormat.kt")
         val pure = sources(ui).filter { it.name.endsWith("ViewModel.kt") || it.name in named }
         assertTrue("Faltan ViewModels o formateadores en ui/", pure.size >= 11)
         assertTrue("Faltan formateadores en ui/", pure.map { it.name }.containsAll(named))
@@ -207,7 +207,8 @@ class UiRulesTest {
         // Nunca tres nombres alfanuméricos seguidos: la regla kia-fingerprint-triplet de gitleaks los marcaría.
         val forbidden = listOf(".location", ".monthTrips") + listOf(".dayTrips", ".history") +
             listOf(".rawEntries", "openInMaps(") + listOf(".raw", "ParkLocation") + listOf("MonthTrips", "DayTrips") +
-            listOf("DrivingHistory", "RawEntry")
+            listOf("DrivingHistory", "RawEntry") + listOf(".previousMonth", ".openedDays") +
+            listOf("TripsSummaryFormat", "ConsumptionFormat")
         val hits = files.flatMap { name ->
             val file = File(home, name)
             assertTrue("No existe ui/home/$name", file.isFile)

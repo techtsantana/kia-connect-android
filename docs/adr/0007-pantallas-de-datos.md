@@ -83,3 +83,18 @@ La decisión sigue en pie; cambia la forma de moverse y el papel de `OVERVIEW`:
 - **Sección nueva `UNUSED_FIELDS`** («Campos sin interpretar»), que se abre desde Ajustes: nombres de campo filtrados, sin valores. No hace peticiones, Atrás vuelve a
   `SETTINGS` y **lleva `FLAG_SECURE`**, que ahora cubre cinco secciones.
 - La vista en crudo no cambia: sigue sin redactar las claves. El filtro de nombres solo vale para la sección nueva.
+
+## Enmienda (#37, 2026-12-23)
+Decide Tomás. Las reglas de petición por gesto, caché de la visita y ventana segura siguen igual; se aplican a dos cosas nuevas de «Viajes»:
+- **Comparar con el mes anterior es un gesto más**: un botón que dice su coste. Hace 1 petición, o ninguna si ese mes ya está leído en la visita; al abrir «Viajes» no se pide.
+  Mientras compara no se puede cambiar de mes, abrir un día ni actualizar el mes. La diferencia sale de la media por día natural, no de los totales, que engañan con un mes a medias.
+- **El viaje más largo sale solo de los días abiertos en la visita**, y la tarjeta dice cuántos son. Kia no lo da en el resumen del mes, y cada día cuesta 1 petición.
+
+| Opción | A favor | En contra |
+|---|---|---|
+| **Solo los días abiertos** | Ninguna petición añadida | Casi nunca es el del mes entero; hay que decirlo |
+| Botón que lea los días que faltan | Daría el del mes | De 1 a 31 peticiones seguidas, con la cuota de Kia sin verificar ([ADR-0005](0005-presupuesto-de-peticiones.md)): riesgo de límite o de bloqueo de la cuenta — descartada por Tomás |
+
+- **Sin verificar:** todo en un móvil (Q-T37) y las unidades. Revisar la opción descartada solo si se llega a conocer la cuota de Kia, con plan nuevo.
+
+Fórmulas y límites: «Viajes y consumo (#37)» de [`AGENTS.md`](../../AGENTS.md) y [plan de #37](../superpowers/plans/2026-12-22-37-viajes-consumo.md).

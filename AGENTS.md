@@ -1,11 +1,11 @@
 # AGENTS.md — kia-connect-android
 
-Actualizado: 2026-12-22
+Actualizado: 2026-12-23
 
 App Android nativa (Kotlin + Jetpack Compose) de **solo lectura** para ver datos de un Kia vía la API no oficial de Kia Connect Europa. Repo
-público, un único permiso (`INTERNET`). **Versión 0.1.0 (`versionCode` 100): la v1 (#1) está completa en el código. Publicar v0.1.0 y probarla en un móvil (Q-T10)
-están pendientes.** La release lleva etiqueta y notas, **sin APK** ([ADR-0011](docs/adr/0011-version-publicacion-y-licencias.md)). Lo de #36 es posterior a la
-0.1.0 y no va en ella.
+público, un único permiso (`INTERNET`). **Versión 0.1.0 (`versionCode` 100): la v1 (#1) está completa en el código. La release v0.1.0 es un
+borrador en GitHub, sin publicar** (comprobado el 2026-12-23); su prueba en el móvil, Q-T10, dio «bien». Llevará etiqueta y notas, **sin APK**
+([ADR-0011](docs/adr/0011-version-publicacion-y-licencias.md)). Lo de #36 y #37 es posterior a la 0.1.0 y no va en ella.
 
 La UI solo habla con `AppGateway`; tras elegir coche, `Home` ofrece nueve secciones con una barra inferior de cuatro pestañas. Lo confirmado en un móvil
 real y lo que falta está en «Pruebas reales»; lo que solo se apoya en MockWebServer, vectores sintéticos o tests JVM sigue sin probar contra Kia.
@@ -30,7 +30,7 @@ Módulo único `:app`, paquete `io.github.techtsantana.kiaconnect` (`app/src/mai
 | `core/read/SelectedVehicleCodec.kt` | Ficha mínima del vehículo elegido (#8), con año y fecha de alta desde #36 (formato v2): `encode`, `decode`, `minimal`; sin VIN ni `raw` | Kotlin puro |
 | `core/RawJsonRedactor.kt` | Redactor del JSON en crudo (#9): `redact(JsonElement)` y `toRedactedText`; subárboles de ubicación, claves por palabra y valores por forma | Kotlin puro. Ver «Interfaz (`ui/`)» |
 | `AppContainer.kt` / `KiaConnectApp.kt` | Instancia única de `SecureStore` y de `RequestBudget` por proceso y cableado; implementa `AppGateway`; `session`, `budget` y `reader` son `private` | `SecureStoreFactory.create` solo se llama aquí (`SingleSecureStoreTest`) |
-| `ui/` | Compose y ViewModel (#8). `AppGateway` (frontera), `AppViewModel` (`AppRoute`, `Screen`), `RouteScopes`, `KiaConnectRoot`, `SecureWindowEffect`, `UnreadableScreen`; subpaquetes `login/`, `profile/` (`BoundedTextReader`, `ProfileSources`), `vehicles/`, `home/` y `theme/` (`Theme.kt`, desde #21 `AppColors.kt` y desde #27 `AppLayout.kt` y `Surfaces.kt`); `AppViewModel` gana `HomeTab`; `home/LevelBands.kt` (#29, puro): umbrales y textos de los escalones; `home/LicensesScreen.kt` y `home/LicenseCatalog.kt` (#10); `home/UnusedFieldsScreen.kt`, `home/UnusedFieldsFormat.kt` y `home/VehicleDetailsFormat.kt` (#36). Ver «Interfaz (`ui/`)», «Interfaz nueva (#21)», «Mejoras v3 (#29)», «Licencias y versión (#10)» y «Estado completo (#36)» | La UI solo conoce `AppGateway`; los `*ViewModel`, `RouteScopes` y `BoundedTextReader` no importan `android.*` |
+| `ui/` | Compose y ViewModel (#8). `AppGateway` (frontera), `AppViewModel` (`AppRoute`, `Screen`), `RouteScopes`, `KiaConnectRoot`, `SecureWindowEffect`, `UnreadableScreen`; subpaquetes `login/`, `profile/` (`BoundedTextReader`, `ProfileSources`), `vehicles/`, `home/` y `theme/` (`Theme.kt`, desde #21 `AppColors.kt` y desde #27 `AppLayout.kt` y `Surfaces.kt`); `AppViewModel` gana `HomeTab`; `home/LevelBands.kt` (#29, puro): umbrales y textos de los escalones; `home/LicensesScreen.kt` y `home/LicenseCatalog.kt` (#10); `home/UnusedFieldsScreen.kt`, `home/UnusedFieldsFormat.kt` y `home/VehicleDetailsFormat.kt` (#36); `home/TripsSummaryFormat.kt`, `home/ConsumptionFormat.kt` y `home/SummaryCards.kt` (#37). Ver «Interfaz (`ui/`)», «Interfaz nueva (#21)», «Mejoras v3 (#29)», «Licencias y versión (#10)», «Estado completo (#36)» y «Viajes y consumo (#37)» | La UI solo conoce `AppGateway`; los `*ViewModel`, `RouteScopes` y `BoundedTextReader` no importan `android.*` |
 | `MainActivity.kt` | Punto de entrada: `KiaConnectRoot(container)` | |
 | `app/src/main/assets/licenses/` | Textos de licencia de la app y de terceros (#10) | Solo `.txt`, y solo los abre `LicensesScreen.kt` (`UiRulesTest.assetsAreClosed`) |
 | `tools/car-model/` | Script `generate_car_glb.py` (Python, solo biblioteca estándar) que genera `app/src/main/res/raw/car_v1.glb`, y su `README.md` (#27, #30) | Fuera de `app/`; la CI lo regenera y compara byte a byte. Ver «Coche 3D nuevo (#30)» |
@@ -226,8 +226,8 @@ Decisión y alternativas: [ADR-0007](docs/adr/0007-pantallas-de-datos.md). Plan,
   sigue al cambiar de sección y muere al salir de `Home`. Pantallas en `ui/home/`; formateadores puros (`StatusFormat`,
   `TripsFormat`, `BudgetFormat`, `ForcePreview`, `GeoUri`) con literales en español.
 - **Peticiones solo por gesto**: llegar a `Home` no pide nada. La primera apertura de «Estado», «Ubicación», «Viajes» (mes en
-  curso) y «Estadísticas» (30 días) hace **una** petición; volver no la repite («Actualizar» sí); un día, otro mes o
-  «Desde siempre» se piden al tocarlos. «Datos en crudo», «Ajustes», «Acerca de y licencias» y «Campos sin interpretar» no piden nada a Kia. Un error no se reintenta solo.
+  curso) y «Estadísticas» (30 días) hace **una** petición; volver no la repite («Actualizar» sí); un día, otro mes,
+  «Desde siempre» o «Comparar con el mes anterior» (#37) se piden al tocarlos. «Datos en crudo», «Ajustes», «Acerca de y licencias» y «Campos sin interpretar» no piden nada a Kia. Un error no se reintenta solo.
 - **Lectura forzada**: solo con el estado ya leído y CCS2; `ForceRefreshDialog` muestra coste, cupo y la 12 V con su
   antigüedad. `VehicleReader` decide de verdad. Tras doble toque solo se lanza una (`confirmForceRefresh()`).
 - **Vista en crudo**: siempre redactada, **sin interruptor «Mostrar sin redactar»** (QT9-2). El único camino del JSON a la UI
@@ -324,7 +324,7 @@ PR: el A (`feat/21-interfaz`, `Refs #21`) y el B (`feat/21-graficas`, `Closes #2
   `distancePerDay`, `niceMax`, `MAX_BARS = 31`; devuelve `BarChartData` con `summary` textual, o `null` si no hay ninguna barra
   mayor que 0) y `ui/home/BarChart.kt` (Compose: tarjeta con título, unidad, `Canvas` de 160 dp con ejes 0 y `axisMax`, barras
   `null` en discontinuo, y el resumen visible y como `contentDescription`). Viajes muestra viajes por día y distancia por viaje;
-  Estadísticas, consumo y distancia por día; sin datos sale «Sin datos para la gráfica». **Sin peticiones nuevas**: solo leen lo
+  Estadísticas, consumo y distancia por día o, en «Desde siempre», por mes (#37: `consumptionPerMonth`, `distancePerMonth`); sin datos sale «Sin datos para la gráfica». **Sin peticiones nuevas**: solo leen lo
   ya cargado en la pantalla (`VehicleDataViewModelTest` sin cambios). Sus `toString` no llevan valores: `Bar(<redactado>)` y
   `BarChartData(title=…, bars=N)` (S6). Las tarjetas de resumen se titulan «Resumen del mes» y «Resumen del día». El marcador de
   la silueta usa `AppColors.marker` (= fondo, ≥ 3:1 sobre aviso y problema; `AppColorsTest.markerMeetsGraphicContrast`).
@@ -514,7 +514,8 @@ Decisión y alternativas: [ADR-0011](docs/adr/0011-version-publicacion-y-licenci
   - `UiRulesTest.nativeOwnersRetained` no ve un `ToneMapper` creado con argumentos ni un `Builder(` importado sin su clase.
   - `UiRulesTest.assetsAreClosed` no ve un alias de `context.assets`, un salto de línea antes de `.open(` ni `getResourceAsStream`.
   - `LicensesScreen` no captura un fallo al leer un texto: cerraría la app. Muy improbable, el fichero va dentro del APK.
-- **No verificado en dispositivo** (Q-T10): la pantalla y la instalación encima del APK anterior.
+- **Q-T10** (2026-12-22, APK firmado de `db0552b`): [«bien»](https://github.com/techtsantana/kia-connect-android/issues/10#issuecomment-7971177274), respuesta global. No consta anotado ningún paso concreto, tampoco la pantalla de licencias ni que
+  la sesión se conservara al instalar encima.
 
 #### Estado completo (#36)
 
@@ -553,17 +554,52 @@ peticiones, permisos, dependencias ni subida de versión.
 - **Medido en CI** ([run 51190031102](https://github.com/techtsantana/kia-connect-android/actions/runs/51190031102)): 654 tests, 0 fallos; lint 0 errores y 7 avisos; permisos, componentes y
   módulos sin cambios.
 
+#### Viajes y consumo (#37)
+
+Decisión: enmienda (#37) de [ADR-0007](docs/adr/0007-pantallas-de-datos.md). Plan, fuentes, contrato completo y desviaciones:
+`docs/superpowers/plans/2026-12-22-37-viajes-consumo.md`. Rama `feat/37-viajes-consumo`, apilada sobre la de #36: **se mergea después, y nunca con la rama de #36 como base**. Sin
+permisos, dependencias, disco ni subida de versión.
+
+- **Ficheros** (`ui/home/`): `TripsSummaryFormat.kt` (medias, viaje más largo y comparación) y `ConsumptionFormat.kt` (reparto), puros; `SummaryCards.kt` (Compose, fuera de `Cards.kt`
+  porque ese es de Inicio). Ampliados `TripsScreen.kt`, `StatsScreen.kt`, `TripsFormat.kt`, `ChartFormat.kt`, `StatusFormat.kt` (`economy`) y `VehicleDataViewModel.kt`.
+- **Una sola petición nueva, y por gesto**: «Comparar con el mes anterior» (`compareWithPreviousMonth`) cuesta 1, o 0 si ese mes ya está leído en la visita. El mes leído queda en la misma
+  caché: ir a él con «‹» no cuesta. Mientras compara, no se cambia de mes, no se abre un día ni se actualiza el mes. Lo demás sale de lo ya leído.
+- **Medias del mes** (`averages`): distancia ÷ viajes; distancia ÷ días con viajes; ralentí ÷ tiempo de conducción, como proporción («equivale al N %»): no se sabe si uno incluye al otro.
+- **Viaje más largo** (`longestTrip`): la mayor distancia **de los días abiertos en la visita**; Kia no lo da en el resumen del mes. «K de N»: K, días abiertos con viajes cuyo número cuadra
+  con el del mes; N, días con viajes del mes. Solo dice «de todos los viajes» si están todos y cuadran. **No hay botón para leer el mes entero (de 1 a 31 peticiones): lo descartó
+  Tomás el 2026-12-23 por el riesgo para la cuenta.** No añadirlo sin plan nuevo.
+- **Comparación** (`compare`): (media por día natural de este mes − la del anterior) ÷ la del anterior; la velocidad media se compara directa. Los días son los que cubre la lectura
+  (`coveredDays`, hora de Madrid, según cuándo se leyó). Con menos de 7 en alguno (`MIN_DAYS`), «pocos días para comparar». Los totales se enseñan, pero no se comparan.
+- **«En qué se va la energía»** (`ConsumptionFormat.share`): cada parte (motor, clima, electrónica, cuidado de la batería) ÷ la suma de las cuatro; si suman menos del 98 % del total de Kia,
+  ÷ el total, con una quinta parte «Sin repartir por Kia». Sale solo de la entrada con `drivingPeriod` 0. Si falta una parte o suman más del 102 %, no hay porcentajes y se dice por qué. Los
+  enteros suman 100. La regenerada va aparte.
+- **Consumo medio de combustible** en Estadísticas: las filas de `StatusFormat.economy`, solo con «Estado» ya leído; si no, un texto por caso (`fuelPending`). No sale en un eléctrico.
+- **`drivingPeriod`**: 0 «total»; 1 «media por día con datos (sin verificar)»; el resto, también el 2, «código N»: no se sabe qué es. **No se suman entradas entre sí.**
+- **«Desde siempre» llega por meses**: `drivingDate` de 6 cifras (`yyyyMM`, años 2000 a 2099) va a `DailyDrivingStats.month`; de 8, a `date`. Antes cada mes salía como «Día», sin fecha ni
+  gráfica. Ahora hay gráfica de consumo y de distancia por mes, con los 31 meses más recientes como mucho; si recorta, el resumen lo dice.
+- **Reglas**: ningún cero, negativo, NaN o infinito entra en una media ni en un porcentaje, y nada se redondea sin comprobar que es finito (`roundToInt` con NaN cerraría la app). Sin verde ni rojo en
+  la comparación. `toString` sin valores ni fechas (`OpenedDays`, `MonthComparison`, `ComparisonRow`, `ConsumptionShare`, `SharePart`). `TRIPS` y `STATS` siguen con ventana segura.
+  `UiRulesTest`: `viewModelsArePure` incluye los dos formateadores, y `overviewShowsOnlyStatus` prohíbe en Inicio `.previousMonth`, `.openedDays` y esos formateadores.
+- **Huecos conocidos (menores)**:
+  - Un día abierto no se vuelve a leer en la visita. Si después se conduce y se actualiza el mes, ese día deja de contar en K y la nota dice que puede faltar algún viaje.
+  - La comparación no relee el mes anterior: «Actualizar» solo pide el mes visible. Para releerlo hay que ir a él con «‹» y tocar «Actualizar» (1 petición).
+  - Los textos fijos de las tarjetas (el aviso de que el reparto solo se ha comprobado con eléctricos, y el del 0) no tienen prueba.
+  - En el historial, `49400ee` y `a3a4f0c` están en rojo a propósito, y el segundo lleva código sin salvaguardas: saltarlos en un `git bisect`.
+- **No verificado** (Q-T37, pendiente). En un móvil, nada: aspecto en los dos temas, TalkBack, letra grande y longitud de las pantallas. Contra Kia: las unidades, qué son los periodos 1 y 2,
+  y qué llega en gasolina, diésel e híbridos. Lo que se sabe del reparto, de los periodos y de los meses sale de muestras públicas de coches eléctricos.
+- **Medido en CI** ([run 51199335706](https://github.com/techtsantana/kia-connect-android/actions/runs/51199335706)): 681 tests, 0 fallos; lint 0 errores y 7 avisos; dependencias sin cambios.
+
 ### Pruebas reales
 
-Qué confirmó cada una (Q-T1, Q-T9, Q-T20, Q-T21, Q-T27, Q-T29 y Q-T30), con su procedimiento, y lo que sigue sin verificar: tabla de
-[`docs/desarrollo.md`](docs/desarrollo.md#pruebas-en-un-móvil-real). **Pendientes: Q-T10 (#10) y Q-T36 (#36).** Al terminar una, se actualizan esa tabla, el ADR y la sección de aquí.
+Qué confirmó cada una (Q-T1, Q-T9, Q-T20, Q-T21, Q-T27, Q-T29, Q-T30 y Q-T10), con su procedimiento, y lo que sigue sin verificar: tabla de
+[`docs/desarrollo.md`](docs/desarrollo.md#pruebas-en-un-móvil-real). **Pendientes: Q-T36 (#36) y Q-T37 (#37).** Al terminar una, se actualizan esa tabla, el ADR y la sección de aquí.
 
 Reglas de toda prueba en el móvil:
 
 - Es de Tomás, con el APK release de `main` (nunca el debug), instalado **encima**, sin desinstalar, sin borrar datos y sin «Forzar lectura».
 - No reinstalar para «resetear»: borra la sesión y pone a cero el contador de ADR-0005. Un paso cada vez, y parar ante un código de límite.
 - **Un solo intento de login** si sale esa pantalla. El perfil, solo por «Abrir fichero…», y el fichero nunca en el repo, un worktree ni el scratchpad.
-- En la issue, solo «bien / mal», el paso y la pantalla: ni capturas, ni valores del coche, ni coordenadas; de los campos sin interpretar (#36), solo si hay y cuántos, nunca sus nombres. Antes de probar capturas, pausar la copia de fotos en la nube.
+- En la issue, solo «bien / mal», el paso y la pantalla: ni capturas, ni valores del coche, ni coordenadas; de los campos sin interpretar (#36), solo si hay y cuántos, nunca sus nombres; de viajes y consumo (#37), ni cifras ni qué datos llegan. Antes de probar capturas, pausar la copia de fotos en la nube.
 - Si la app **se cierra al abrir Inicio**: reabrir **una sola vez** (debe salir la silueta 2D por la marca de arranque), anotar «cierre» y no usar «Volver a probar el
   coche en 3D» hasta la revisión.
 - Al terminar, dejar la letra al 100 %, TalkBack apagado y las animaciones activadas.
@@ -641,6 +677,10 @@ triplete (`kia-fingerprint-triplet`) **no dependen del nombre del campo**.
   `KiaResponseParserTest` (`vehicleDetailsAreNormalized`), `SelectedVehicleCodecTest` (v1, v2 y peor caso), `StatusFormatTest`, `AppViewModelTest`, `VehicleDataViewModelTest`
   (`unusedFieldsMakesNoRequests`) y `core/UiRulesTest`. Último run verde (654 tests, 0 fallos; lint 0 errores y 7 avisos) sobre el código de `761d6ad`:
   https://github.com/techtsantana/kia-connect-android/actions/runs/51190031102
+- #37: `ui/home/TripsSummaryFormatTest` y `ConsumptionFormatTest` (nuevos), y las fixtures sintéticas `drvhistory_30d_periods.json` y `drvhistory_alltime_months.json`; ampliados
+  `TripStatsMapperTest` (`monthlyDetail`), `TripsFormatTest` (`monthlyBlocks`), `ChartFormatTest` (`perMonthCharts`), `StatusFormatTest` (`economyRows`), `VehicleDataViewModelTest`
+  (los `compare…` y `openedDaysFollowVisibleMonth`), `FakeAppGateway` y `core/UiRulesTest`. Último run verde (681 tests, 0 fallos; lint 0 errores y 7 avisos) sobre el código de `f3e95a0`:
+  https://github.com/techtsantana/kia-connect-android/actions/runs/51199335706
 - #21 (PR B), `ui/`: `ui/home/ChartFormatTest` (12 casos) y `ui/theme/AppColorsTest` (`markerMeetsGraphicContrast`); `core/UiRulesTest`
   con `ChartFormat.kt` en `viewModelsArePure`. Último run verde (482 tests, 0 fallos; lint sin errores; permisos y
   componentes del manifiesto sin cambios) sobre el código de `6547dad`:
@@ -735,7 +775,7 @@ Decisión y consecuencias: [`docs/adr/0004-firma-del-apk-release.md`](docs/adr/0
   (`pending_deployments`). Solo Tomás, y solo de commits que reconozca.
 - La clave es de Tomás y su copia de seguridad también; perderla obliga a desinstalar la app. Creación del
   environment, keystore y secretos: plan de #5, apartado «Lo que hace Tomás».
-- Desde #10, `verify-release-apk.sh` imprime también la versión (`Versión: 0.1.0 (100)`), sin que sea motivo de fallo. En este workflow aún no se ha visto: se verá tras el merge.
+- Desde #10, `verify-release-apk.sh` imprime también la versión (`Versión: 0.1.0 (100)`), sin que sea motivo de fallo. Visto en `main` en el [run 51172949786](https://github.com/techtsantana/kia-connect-android/actions/runs/51172949786) (`db0552b`).
 - **Verificado en `main`** ([run 51107114338](https://github.com/techtsantana/kia-connect-android/actions/runs/51107114338), `bd72efd`): el job `sign`
   terminó en verde con el keystore del environment, con la firma, la alineación y el «no depurable» comprobados y la huella del
   certificado del APK igual a la del keystore. Antes de un merge solo se prueba el mismo camino con keystore efímero en `APK Android`.
@@ -797,5 +837,5 @@ Señal de problema: el workflow `APK Android` en rojo en `main`, o un APK que no
 
 ## Todavía no existe
 
-Copiar la vista en crudo, mapa embebido (descartado en #21), órdenes remotas (#23), interruptor de tema en la app, lectura forzada de vehículos sin CCS2 (`GET …/status` en formato antiguo, con su mapper; fuera de alcance de #7 y #20, #24) y `GET …/location` (fuera de alcance de #7), caché en disco de los datos del coche, trabajo en segundo plano, desglose del contador por tipo de petición, escalones de presión de neumáticos y de consumo (falta una referencia del coche), instalación en móviles de 32 bits (solo `arm64-v8a`), emulador o tests instrumentados para el motor 3D, carrocería según el coche (desde #30 es siempre un SUV genérico), color del coche elegible, color en la ficha del coche (hasta donde se sabe, solo llega un código sin tabla), datos de la batería de tracción y la carga (#39), puertas que se abren animadas, tests de UI de Compose (ADR-0006) e instrumentados, *certificate pinning*, APK en las releases y workflow de publicación (descartados en ADR-0011), licencias accesibles antes de iniciar sesión, aviso privado de vulnerabilidades, R8 en release, Dependabot,
+Copiar la vista en crudo, mapa embebido (descartado en #21), órdenes remotas (#23), interruptor de tema en la app, lectura forzada de vehículos sin CCS2 (`GET …/status` en formato antiguo, con su mapper; fuera de alcance de #7 y #20, #24) y `GET …/location` (fuera de alcance de #7), caché en disco de los datos del coche, trabajo en segundo plano, desglose del contador por tipo de petición, lectura de todos los días de un mes de una vez (descartada en #37), consumo por distancia, escalones de presión de neumáticos y de consumo (falta una referencia del coche), instalación en móviles de 32 bits (solo `arm64-v8a`), emulador o tests instrumentados para el motor 3D, carrocería según el coche (desde #30 es siempre un SUV genérico), color del coche elegible, color en la ficha del coche (hasta donde se sabe, solo llega un código sin tabla), datos de la batería de tracción y la carga (#39), puertas que se abren animadas, tests de UI de Compose (ADR-0006) e instrumentados, *certificate pinning*, APK en las releases y workflow de publicación (descartados en ADR-0011), licencias accesibles antes de iniciar sesión, aviso privado de vulnerabilidades, R8 en release, Dependabot,
 `gradle/verification-metadata.xml` (incluidas kotlinx-serialization y Filament: de Filament solo hay huellas por CI). El secret scanning y la push protection de GitHub sí están activados.

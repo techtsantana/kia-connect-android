@@ -337,6 +337,21 @@ class StatusFormatTest {
         assertEquals(InfoRow(label, StatusFormat.NO_READING), row("null", "null"))
     }
 
+    /** CA21 de #37: los mismos consumos medios de «Estado», y ninguno si el coche no los envía. */
+    @Test
+    fun economyRows() {
+        val hev = status("carstatus_latest_hev.json")
+        val rows = StatusFormat.economy(hev)
+        assertEquals(
+            listOf("Consumo medio acumulado", "Consumo medio del trayecto") + "Consumo medio desde el repostaje",
+            rows.map { it.label },
+        )
+        val energy = StatusFormat.blocks(hev, EngineType.HEV).first().rows
+        assertEquals(rows, energy.filter { it.label.startsWith("Consumo medio") })
+        assertEquals("Listo para conducir", energy.last().label)
+        assertEquals(emptyList<InfoRow>(), StatusFormat.economy(status("carstatus_latest_no_ccs2.json")))
+    }
+
     private fun driving(blocks: List<InfoBlock>): InfoBlock? = blocks.singleOrNull { it.kind == BlockKind.DRIVING }
 
     private fun value(blocks: List<InfoBlock>, label: String): String =

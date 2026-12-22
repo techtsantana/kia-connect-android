@@ -45,8 +45,8 @@ Fijarla dentro del script sigue siendo un endurecimiento posible; hoy ese script
 - Una dependencia nueva sin declarar pone la CI en rojo. **No se detecta** un cambio de licencia al subir de versión, porque la lista va sin versiones, ni lo que hay
   dentro de una librería nativa: se mira a mano (`AGENTS.md`, «Licencias y versión (#10)»).
 - La pantalla de licencias solo se alcanza con sesión y coche elegido; los mismos textos están en el repo.
-- **Sin verificar:** la pantalla y la instalación encima con `versionCode` 100 en un móvil (Q-T10), y el procedimiento de publicación. La suficiencia legal de los avisos la
-  valida una persona.
+- **Q-T10 (2026-12-22), sobre el APK firmado de `db0552b`:** [«bien»](https://github.com/techtsantana/kia-connect-android/issues/10#issuecomment-7971177274), respuesta global, sin anotar cada paso.
+- **Sin verificar:** el procedimiento de publicación hasta el final; el 2026-12-23, v0.1.0 es un borrador sin publicar. La suficiencia legal de los avisos la valida una persona.
 - **Revisar si** se decide publicar el APK (antes: aviso privado de vulnerabilidades, releases inmutables y qué pasa si se pierde la clave), si se publica a menudo, o cuando Android exija
   desarrolladores verificados.
 

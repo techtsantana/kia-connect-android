@@ -72,12 +72,20 @@ data class RawEntry(val title: String, val fetchedAtMillis: Long, val text: Stri
 }
 
 /**
+ * Los días leídos del mes visible (#37), por fecha. Una lista suelta diría en su `toString` qué días se ha conducido.
+ */
+class OpenedDays(val days: List<DayTrips>) {
+    override fun toString(): String = "OpenedDays(days=${days.size})"
+}
+
+/**
  * Datos del coche elegido durante UNA visita a `Home` (#9). Vive en el dueño de la ruta (`RouteScopes`): cambiar de
  * sección lo conserva y salir de `Home` lo borra, con todo lo leído. Nada se guarda en disco.
  *
  * - Crearlo no hace ninguna petición. Abrir una sección de datos por primera vez en la visita hace su petición (una);
  *   volver a ella no repite nada. Repetir es «Actualizar» ([refreshStatus]…), y solo si el error lo ofrece.
  * - Un mes, un día o un periodo ya leídos en la visita no se vuelven a pedir.
+ * - El mes anterior solo se pide al tocar «Comparar» ([compareWithPreviousMonth], #37) y solo si no está ya leído.
  * - Tras cada lectura se relee el contador (local, sin petición).
  * - La vista en crudo solo recibe texto ya redactado: el JSON de Kia sin redactar no sale de esta clase
  *   (UiRulesTest.rawOnlyThroughRedactor).
@@ -96,6 +104,9 @@ class VehicleDataViewModel(
     private val _monthTrips = MutableStateFlow<Load<MonthTrips>>(Load.Idle)
     private val _selectedDay = MutableStateFlow<LocalDate?>(null)
     private val _dayTrips = MutableStateFlow<Load<DayTrips>>(Load.Idle)
+    private val _previousMonth = MutableStateFlow<Load<MonthTrips>>(Load.Idle)
+    private val _previousMonthRead = MutableStateFlow(false)
+    private val _openedDays = MutableStateFlow(OpenedDays(emptyList()))
     private val _historyPeriod = MutableStateFlow(DrivingPeriod.LAST_30_DAYS)
     private val _history = MutableStateFlow<Load<DrivingHistory>>(Load.Idle)
     private val _budget = MutableStateFlow<BudgetStatus?>(null)
@@ -119,6 +130,15 @@ class VehicleDataViewModel(
     val monthTrips: StateFlow<Load<MonthTrips>> = _monthTrips.asStateFlow()
     val selectedDay: StateFlow<LocalDate?> = _selectedDay.asStateFlow()
     val dayTrips: StateFlow<Load<DayTrips>> = _dayTrips.asStateFlow()
+
+    /** El mes anterior al visible, para comparar (#37). Idle hasta tocar «Comparar». */
+    val previousMonth: StateFlow<Load<MonthTrips>> = _previousMonth.asStateFlow()
+
+    /** El mes anterior ya está leído en la visita: comparar no cuesta nada. */
+    val previousMonthRead: StateFlow<Boolean> = _previousMonthRead.asStateFlow()
+
+    /** Los días del mes visible ya leídos en la visita. */
+    val openedDays: StateFlow<OpenedDays> = _openedDays.asStateFlow()
     val historyPeriod: StateFlow<DrivingPeriod> = _historyPeriod.asStateFlow()
     val history: StateFlow<Load<DrivingHistory>> = _history.asStateFlow()
 
@@ -160,7 +180,9 @@ class VehicleDataViewModel(
         if (canRefresh(_location.value)) loadLocation()
     }
 
+    /** Conserva la comparación, que se rehace con el dato nuevo. Con la comparación en marcha, nada (#37). */
     fun refreshMonth() {
+        if (_previousMonth.value == Load.Loading) return
         if (canRefresh(_monthTrips.value)) loadMonth(_month.value)
     }
 
@@ -170,13 +192,30 @@ class VehicleDataViewModel(
 
     /** Hasta el mes en curso (`Europe/Madrid`); lo leído en la visita se reutiliza. Con una carga en marcha, nada. */
     fun showMonth(month: YearMonth) {
+        if (_previousMonth.value == Load.Loading) return
         if (month.isAfter(currentMonth()) || _monthTrips.value == Load.Loading || _dayTrips.value == Load.Loading) return
         if (month == _month.value && _monthTrips.value != Load.Idle) return
         _month.value = month
         _selectedDay.value = null
         _dayTrips.value = Load.Idle
+        _previousMonth.value = Load.Idle
+        updateFromVisit()
         val cached = monthCache[month]
         if (cached != null) _monthTrips.value = cached else loadMonth(month)
+    }
+
+    /**
+     * Compara el mes visible con el anterior (#37), solo al tocar el botón. Cuesta 1 petición, o 0 si ese mes ya está leído
+     * en la visita. Con una carga en marcha, sin el mes visible leído o con la comparación ya hecha, nada; tras un error,
+     * solo si ofrece reintentar.
+     */
+    fun compareWithPreviousMonth() {
+        if (_monthTrips.value !is Load.Loaded || _dayTrips.value == Load.Loading) return
+        val current = _previousMonth.value
+        if (current is Load.Loaded || current == Load.NoData || !canRefresh(current)) return
+        val month = _month.value.minusMonths(1)
+        val cached = monthCache[month]
+        if (cached != null) _previousMonth.value = cached else loadPreviousMonth(month)
     }
 
     /**
@@ -184,6 +223,7 @@ class VehicleDataViewModel(
      * su error ofrece reintentar («Reintentar» de la pantalla).
      */
     fun openDay(day: LocalDate) {
+        if (_previousMonth.value == Load.Loading) return
         if (_dayTrips.value == Load.Loading || _monthTrips.value == Load.Loading) return
         val current = _dayTrips.value
         if (day == _selectedDay.value && current != Load.Idle && !(current is Load.Failed && canRefresh(current))) return
@@ -260,15 +300,42 @@ class VehicleDataViewModel(
         _monthTrips,
         call = { gateway.monthTrips(vehicle, month) },
         wrap = { it },
-        onDone = { monthCache[month] = it },
+        onDone = {
+            monthCache[month] = it
+            updateFromVisit()
+        },
+    )
+
+    /** El mes para comparar queda en la misma caché: ir después a él con «‹» no cuesta nada. */
+    private fun loadPreviousMonth(month: YearMonth) = load(
+        _previousMonth,
+        call = { gateway.monthTrips(vehicle, month) },
+        wrap = { it },
+        onDone = {
+            monthCache[month] = it
+            updateFromVisit()
+        },
     )
 
     private fun loadDay(day: LocalDate) = load(
         _dayTrips,
         call = { gateway.dayTrips(vehicle, day) },
         wrap = { it },
-        onDone = { dayCache[day] = it },
+        onDone = {
+            dayCache[day] = it
+            updateFromVisit()
+        },
     )
+
+    /** Rehace [openedDays] y [previousMonthRead] con lo leído en la visita, para el mes visible. Sin peticiones. */
+    private fun updateFromVisit() {
+        val month = _month.value
+        _previousMonthRead.value = monthCache.containsKey(month.minusMonths(1))
+        _openedDays.value = OpenedDays(
+            dayCache.filterKeys { YearMonth.from(it) == month }.toSortedMap().values
+                .mapNotNull { (it as? Load.Loaded<DayTrips>)?.value },
+        )
+    }
 
     private fun loadHistory(period: DrivingPeriod) = load(
         _history,
