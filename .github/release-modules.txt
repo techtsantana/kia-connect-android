@@ -1,0 +1,127 @@
+androidx.activity:activity	AndroidX y Jetpack Compose
+androidx.activity:activity-compose	AndroidX y Jetpack Compose
+androidx.activity:activity-ktx	AndroidX y Jetpack Compose
+androidx.annotation:annotation	AndroidX y Jetpack Compose
+androidx.annotation:annotation-experimental	AndroidX y Jetpack Compose
+androidx.annotation:annotation-jvm	AndroidX y Jetpack Compose
+androidx.arch.core:core-common	AndroidX y Jetpack Compose
+androidx.arch.core:core-runtime	AndroidX y Jetpack Compose
+androidx.autofill:autofill	AndroidX y Jetpack Compose
+androidx.collection:collection	AndroidX y Jetpack Compose
+androidx.collection:collection-jvm	AndroidX y Jetpack Compose
+androidx.collection:collection-ktx	AndroidX y Jetpack Compose
+androidx.compose.animation:animation	AndroidX y Jetpack Compose
+androidx.compose.animation:animation-android	AndroidX y Jetpack Compose
+androidx.compose.animation:animation-core	AndroidX y Jetpack Compose
+androidx.compose.animation:animation-core-android	AndroidX y Jetpack Compose
+androidx.compose.foundation:foundation	AndroidX y Jetpack Compose
+androidx.compose.foundation:foundation-android	AndroidX y Jetpack Compose
+androidx.compose.foundation:foundation-layout	AndroidX y Jetpack Compose
+androidx.compose.foundation:foundation-layout-android	AndroidX y Jetpack Compose
+androidx.compose.material3:material3	AndroidX y Jetpack Compose
+androidx.compose.material3:material3-android	AndroidX y Jetpack Compose
+androidx.compose.material3:material3-ripple	AndroidX y Jetpack Compose
+androidx.compose.material3:material3-ripple-android	AndroidX y Jetpack Compose
+androidx.compose.material:material-ripple	AndroidX y Jetpack Compose
+androidx.compose.material:material-ripple-android	AndroidX y Jetpack Compose
+androidx.compose.runtime:runtime	AndroidX y Jetpack Compose
+androidx.compose.runtime:runtime-android	AndroidX y Jetpack Compose
+androidx.compose.runtime:runtime-annotation	AndroidX y Jetpack Compose
+androidx.compose.runtime:runtime-annotation-android	AndroidX y Jetpack Compose
+androidx.compose.runtime:runtime-retain	AndroidX y Jetpack Compose
+androidx.compose.runtime:runtime-retain-android	AndroidX y Jetpack Compose
+androidx.compose.runtime:runtime-saveable	AndroidX y Jetpack Compose
+androidx.compose.runtime:runtime-saveable-android	AndroidX y Jetpack Compose
+androidx.compose.ui:ui	AndroidX y Jetpack Compose
+androidx.compose.ui:ui-android	AndroidX y Jetpack Compose
+androidx.compose.ui:ui-geometry	AndroidX y Jetpack Compose
+androidx.compose.ui:ui-geometry-android	AndroidX y Jetpack Compose
+androidx.compose.ui:ui-graphics	AndroidX y Jetpack Compose
+androidx.compose.ui:ui-graphics-android	AndroidX y Jetpack Compose
+androidx.compose.ui:ui-text	AndroidX y Jetpack Compose
+androidx.compose.ui:ui-text-android	AndroidX y Jetpack Compose
+androidx.compose.ui:ui-tooling-preview	AndroidX y Jetpack Compose
+androidx.compose.ui:ui-tooling-preview-android	AndroidX y Jetpack Compose
+androidx.compose.ui:ui-unit	AndroidX y Jetpack Compose
+androidx.compose.ui:ui-unit-android	AndroidX y Jetpack Compose
+androidx.compose.ui:ui-util	AndroidX y Jetpack Compose
+androidx.compose.ui:ui-util-android	AndroidX y Jetpack Compose
+androidx.compose:compose-bom	AndroidX y Jetpack Compose
+androidx.concurrent:concurrent-futures	AndroidX y Jetpack Compose
+androidx.core:core	AndroidX y Jetpack Compose
+androidx.core:core-ktx	AndroidX y Jetpack Compose
+androidx.core:core-viewtree	AndroidX y Jetpack Compose
+androidx.customview:customview-poolingcontainer	AndroidX y Jetpack Compose
+androidx.datastore:datastore	AndroidX y Jetpack Compose
+androidx.datastore:datastore-android	AndroidX y Jetpack Compose
+androidx.datastore:datastore-core	AndroidX y Jetpack Compose
+androidx.datastore:datastore-core-android	AndroidX y Jetpack Compose
+androidx.datastore:datastore-core-okio	AndroidX y Jetpack Compose
+androidx.datastore:datastore-core-okio-jvm	AndroidX y Jetpack Compose
+androidx.datastore:datastore-preferences	AndroidX y Jetpack Compose
+androidx.datastore:datastore-preferences-android	AndroidX y Jetpack Compose
+androidx.datastore:datastore-preferences-core	AndroidX y Jetpack Compose
+androidx.datastore:datastore-preferences-core-android	AndroidX y Jetpack Compose
+androidx.datastore:datastore-preferences-external-protobuf	Protobuf (dentro de DataStore)
+androidx.datastore:datastore-preferences-proto	AndroidX y Jetpack Compose
+androidx.emoji2:emoji2	AndroidX y Jetpack Compose
+androidx.graphics:graphics-path	AndroidX y Jetpack Compose
+androidx.graphics:graphics-shapes	AndroidX y Jetpack Compose
+androidx.graphics:graphics-shapes-android	AndroidX y Jetpack Compose
+androidx.interpolator:interpolator	AndroidX y Jetpack Compose
+androidx.lifecycle:lifecycle-common	AndroidX y Jetpack Compose
+androidx.lifecycle:lifecycle-common-java8	AndroidX y Jetpack Compose
+androidx.lifecycle:lifecycle-common-jvm	AndroidX y Jetpack Compose
+androidx.lifecycle:lifecycle-livedata-core	AndroidX y Jetpack Compose
+androidx.lifecycle:lifecycle-process	AndroidX y Jetpack Compose
+androidx.lifecycle:lifecycle-runtime	AndroidX y Jetpack Compose
+androidx.lifecycle:lifecycle-runtime-android	AndroidX y Jetpack Compose
+androidx.lifecycle:lifecycle-runtime-compose	AndroidX y Jetpack Compose
+androidx.lifecycle:lifecycle-runtime-compose-android	AndroidX y Jetpack Compose
+androidx.lifecycle:lifecycle-runtime-ktx	AndroidX y Jetpack Compose
+androidx.lifecycle:lifecycle-runtime-ktx-android	AndroidX y Jetpack Compose
+androidx.lifecycle:lifecycle-viewmodel	AndroidX y Jetpack Compose
+androidx.lifecycle:lifecycle-viewmodel-android	AndroidX y Jetpack Compose
+androidx.lifecycle:lifecycle-viewmodel-compose	AndroidX y Jetpack Compose
+androidx.lifecycle:lifecycle-viewmodel-compose-android	AndroidX y Jetpack Compose
+androidx.lifecycle:lifecycle-viewmodel-ktx	AndroidX y Jetpack Compose
+androidx.lifecycle:lifecycle-viewmodel-savedstate	AndroidX y Jetpack Compose
+androidx.lifecycle:lifecycle-viewmodel-savedstate-android	AndroidX y Jetpack Compose
+androidx.navigationevent:navigationevent	AndroidX y Jetpack Compose
+androidx.navigationevent:navigationevent-android	AndroidX y Jetpack Compose
+androidx.navigationevent:navigationevent-compose	AndroidX y Jetpack Compose
+androidx.navigationevent:navigationevent-compose-android	AndroidX y Jetpack Compose
+androidx.profileinstaller:profileinstaller	AndroidX y Jetpack Compose
+androidx.savedstate:savedstate	AndroidX y Jetpack Compose
+androidx.savedstate:savedstate-android	AndroidX y Jetpack Compose
+androidx.savedstate:savedstate-compose	AndroidX y Jetpack Compose
+androidx.savedstate:savedstate-compose-android	AndroidX y Jetpack Compose
+androidx.savedstate:savedstate-ktx	AndroidX y Jetpack Compose
+androidx.startup:startup-runtime	AndroidX y Jetpack Compose
+androidx.tracing:tracing	AndroidX y Jetpack Compose
+androidx.tracing:tracing-android	AndroidX y Jetpack Compose
+androidx.versionedparcelable:versionedparcelable	AndroidX y Jetpack Compose
+androidx.window:window	AndroidX y Jetpack Compose
+androidx.window:window-core	AndroidX y Jetpack Compose
+androidx.window:window-core-android	AndroidX y Jetpack Compose
+com.google.android.filament:filament-android	Filament
+com.google.android.filament:gltfio-android	Filament
+com.google.guava:listenablefuture	JetBrains annotations, JSpecify y Guava
+com.squareup.okhttp3:okhttp	OkHttp y Okio
+com.squareup.okhttp3:okhttp-android	OkHttp y Okio
+com.squareup.okio:okio	OkHttp y Okio
+com.squareup.okio:okio-jvm	OkHttp y Okio
+org.jetbrains.kotlin:kotlin-stdlib	Kotlin y kotlinx
+org.jetbrains.kotlinx:atomicfu	Kotlin y kotlinx
+org.jetbrains.kotlinx:atomicfu-jvm	Kotlin y kotlinx
+org.jetbrains.kotlinx:kotlinx-coroutines-android	Kotlin y kotlinx
+org.jetbrains.kotlinx:kotlinx-coroutines-bom	Kotlin y kotlinx
+org.jetbrains.kotlinx:kotlinx-coroutines-core	Kotlin y kotlinx
+org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm	Kotlin y kotlinx
+org.jetbrains.kotlinx:kotlinx-serialization-bom	Kotlin y kotlinx
+org.jetbrains.kotlinx:kotlinx-serialization-core	Kotlin y kotlinx
+org.jetbrains.kotlinx:kotlinx-serialization-core-jvm	Kotlin y kotlinx
+org.jetbrains.kotlinx:kotlinx-serialization-json	Kotlin y kotlinx
+org.jetbrains.kotlinx:kotlinx-serialization-json-jvm	Kotlin y kotlinx
+org.jetbrains:annotations	JetBrains annotations, JSpecify y Guava
+org.jspecify:jspecify	JetBrains annotations, JSpecify y Guava
