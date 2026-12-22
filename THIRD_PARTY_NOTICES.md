@@ -112,6 +112,7 @@ Ficheros derivados (rutas bajo `app/src/main/java/io/github/techtsantana/kiaconn
 |---|---|---|
 | `core/api/Ccs2StatusMapper.kt` | `hyundai_kia_connect_api/ApiImplType1.py` y `hyundai_kia_connect_api/utils.py` | `125bf82d93e5b7b8fd3f683acab15b11070a4ede` |
 | `core/api/StatusCodes.kt` | `hyundai_kia_connect_api/const.py` | `125bf82d93e5b7b8fd3f683acab15b11070a4ede` |
+| `core/api/StatusPath.kt` | `hyundai_kia_connect_api/ApiImplType1.py` | `125bf82d93e5b7b8fd3f683acab15b11070a4ede` |
 | `core/api/KiaResponseParser.kt` | `hyundai_kia_connect_api/ApiImplType1.py` | `125bf82d93e5b7b8fd3f683acab15b11070a4ede` |
 | `core/api/JsonPaths.kt` | `hyundai_kia_connect_api/utils.py` | `125bf82d93e5b7b8fd3f683acab15b11070a4ede` |
 | `core/api/ApiError.kt` | `hyundai_kia_connect_api/ApiImplType1.py` | `125bf82d93e5b7b8fd3f683acab15b11070a4ede` |
