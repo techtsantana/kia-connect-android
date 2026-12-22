@@ -67,3 +67,5 @@ Código en `core/secure/` y `data/secure/` (ver `AGENTS.md`).
   restaurar en otro móvil, y el tamaño real del APK con DataStore.
 - **Actualizaciones posteriores (Q-T9, Q-T20 y Q-T30):** fueron instalando encima. No consta anotado que la sesión se conservara: lo comprueba Q-T10
   (#10, pendiente). El móvil bloqueado sigue sin verificar.
+- **Enmienda de #36** ([ADR-0012](0012-rutas-del-estado-y-ficha-del-coche.md)): `SELECTED_VEHICLE` pasa al formato v2 y suma el año del modelo y la fecha de alta sin
+  hora. No cambian `storageKey`, la clave, el cifrado ni el borrado. La v1 se sigue leyendo; una versión anterior no lee la v2 y pide elegir el coche.

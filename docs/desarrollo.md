@@ -99,6 +99,25 @@ decir que la respuesta fue «todo bien», sin anotar cada paso.
 | Q-T30 (#30) | 2026-12-22 | Aspecto del coche nuevo y rótulo antes de leer. Global | [plan de #30](superpowers/plans/2026-12-22-30-coche-3d.md) |
 | Límites de color (#33) | 2026-12-22 | Los colores nuevos. Global | [resultado en #33](https://github.com/techtsantana/kia-connect-android/issues/33#issuecomment-7958580263) |
 | **Q-T10 (#10)** | **Pendiente** | Instalar 0.1.0 encima, conservar la sesión y la pantalla «Acerca de y licencias» | [plan de #10](superpowers/plans/2026-12-22-10-v0.1.0.md) |
+| **Q-T36 (#36)** | **Pendiente** | «Marcha y alimentación», «Ficha del coche» y «Campos sin interpretar», instalando encima | [abajo](#q-t36-estado-completo-36) |
 
 **Sin verificar en un móvil:** la lectura forzada, la renovación de la sesión, el móvil bloqueado, el borrado del portapapeles, TalkBack, la letra al
 200 %, las miniaturas de apps recientes y el calor con Inicio abierto.
+
+### Q-T36: estado completo (#36)
+
+**Pendiente, sin resultados.** Cuesta 2 peticiones, o 4 si hay que renovar la sesión. Con el APK release de `main`, instalado encima y sin «Forzar lectura». Valen
+las reglas de «Pruebas reales» de [`AGENTS.md`](../AGENTS.md): un paso cada vez, y parar ante un código de límite.
+
+| Paso | Qué se hace y qué tiene que salir | Peticiones |
+|---|---|---|
+| 1 | Abrir la app: sigue en el mismo coche, sin pedir la lista | 0 |
+| 2 | Ajustes → «Ficha del coche»: dice que todavía no está guardada | 0 |
+| 3 | «Cambiar de vehículo» y elegir el mismo: la tarjeta ya tiene filas | 1 |
+| 4 | «Estado»: «Marcha y alimentación» con su nota, y las filas nuevas de Clima. Lo que el coche no manda sale en «No disponible en este coche» | 1 |
+| 5 | Ajustes → «Campos sin interpretar»: solo nombres, ningún valor. Contar cuántos hay y, aparte, los ocultos. Atrás vuelve a Ajustes | 0 |
+| 6 | Cambiar el tema del móvil y volver a mirar los pasos 4 y 5 | 0 |
+
+**En la issue solo se anota** «bien» o «mal», el paso y la pantalla, y si hay campos sin interpretar y cuántos. **Nunca sus nombres**, ni valores, ni códigos.
+
+Aunque salga bien, quedará sin verificar qué significan los códigos, si los niveles de ventanilla son iguales en Europa y la miniatura de apps recientes de la pantalla nueva.

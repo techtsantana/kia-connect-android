@@ -13,6 +13,15 @@ Muestra:
 - Los viajes y las estadísticas de conducción, con gráficas.
 - Los datos en crudo que devuelve Kia, con los datos sensibles tapados.
 
+**Añadido después de la versión 0.1.0, que no lo trae**, y sin probar todavía con un coche real:
+
+- En «Estado»: marcha y posición de la transmisión, modo de conducción, alimentación, modo de reposo, parabrisas térmico, indicador del purificador de aire, nivel
+  del volante en el clima remoto y ventanillas abiertas o entreabiertas. Algunos salen como «código N», porque no se conoce qué significa cada número. **La app no
+  enseña el freno de estacionamiento**: la librería de referencia no lee ese dato.
+- En Ajustes, la «Ficha del coche»: año del modelo y fecha de alta, si Kia los da. La fecha puede ser la del alta en el servicio, no la de matriculación. Si
+  elegiste el coche con una versión anterior, pulsa «Cambiar de vehículo» y elígelo otra vez para verla (1 petición).
+- En Ajustes, «Campos sin interpretar»: los nombres de los campos que manda el coche y la app no usa, sin sus valores.
+
 **No da órdenes de control**: no abre, no cierra, no arranca y no programa nada. La única acción que llega al coche es «Forzar lectura», que lo
 despierta para pedirle datos nuevos.
 
@@ -67,14 +76,15 @@ Queda guardado y cifrado en el móvil. Si Kia cambia la firma, hará falta uno n
 - **Condiciones de uso.** Usar una app no oficial puede incumplir las condiciones de Kia. **Este proyecto no las ha analizado**: la decisión es tuya.
 - **Batería de 12 V.** «Forzar lectura» despierta el coche y gasta batería. La app permite 2 al día, con 30 minutos entre ellas, y no lo hace si la
   batería está baja. Esta función no se ha probado todavía con un coche real.
-- **Seguridad.** Los datos pueden ser antiguos o incorrectos. No los uses para decidir si el coche está cerrado o si es seguro conducir.
+- **Seguridad.** Los datos pueden ser antiguos o incorrectos. No los uses para decidir si el coche está cerrado, frenado o apagado, ni si es seguro conducir.
 - **Sin garantía**, como dice la licencia MIT.
 
 ## Privacidad
 
 | Qué | Dónde se guarda | Cómo se borra |
 |---|---|---|
-| Usuario, sesión, identificador del dispositivo, perfil de firma y coche elegido | En el móvil, cifrado | «Cerrar sesión» o desinstalar |
+| Usuario, sesión, identificador del dispositivo y perfil de firma | En el móvil, cifrado | «Cerrar sesión» o desinstalar |
+| Coche elegido: su identificador en Kia, el nombre que le pusiste, el del modelo, el tipo de motor, si admite el formato de datos nuevo de Kia y, después de la 0.1.0, el **año del modelo y la fecha de alta** (sin hora). Ni el número de bastidor ni el color | En el móvil, cifrado | «Cambiar de vehículo», «Cerrar sesión», entrar con otro usuario o desinstalar |
 | Contraseña, **solo si marcas «Recordar contraseña»** | En el móvil, cifrada | «Olvidar contraseña», «Cerrar sesión» o desinstalar |
 | Contadores de peticiones y de intentos de acceso, con sus horas, y una marca del coche en 3D | En el móvil, sin cifrar y sin datos de la cuenta ni del coche | Desinstalar |
 | Estado, ubicación, viajes y estadísticas | Solo en memoria | Al cerrar la app, cambiar de coche o cerrar sesión |
@@ -87,8 +97,8 @@ Queda guardado y cifrado en el móvil. Si Kia cambia la firma, hará falta uno n
 - **Con quién habla la app:** solo con Kia. No tiene analítica ni avisos automáticos de fallos, y no entra en las copias de seguridad de Android.
 - **«Abrir en mapas»** entrega la posición del coche a la app de mapas, que puede enviarla a su servicio.
 - **Capturas de pantalla.** La lista de vehículos, Inicio, «Estado» y Ajustes se pueden capturar y salen en la miniatura de apps recientes. Inicio y
-  «Estado» enseñan datos del coche; la lista, su nombre y los cuatro últimos caracteres del número de bastidor (VIN). Las pantallas de acceso, del
-  perfil, Ubicación, Viajes, Estadísticas y los datos en crudo están protegidas contra capturas.
+  «Estado» enseñan datos del coche; Ajustes, el año del modelo y la fecha de alta; la lista, su nombre y los cuatro últimos caracteres del número de bastidor (VIN). Las pantallas de acceso, del
+  perfil, Ubicación, Viajes, Estadísticas, los datos en crudo y «Campos sin interpretar» están protegidas contra capturas.
 - **Fuera del control de la app:** el teclado puede guardar en su historial un perfil copiado, y el controlador gráfico del móvil puede guardar
   una caché de dibujo, sin datos del coche ni de la cuenta.
 
