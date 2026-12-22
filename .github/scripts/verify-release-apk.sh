@@ -110,6 +110,11 @@ elif grep -qE 'debuggable\([^)]*\)=(true|0x[fF]+|-1)' <<< "$xmltree_out"; then
   fail debuggable "el manifiesto declara android:debuggable"
 fi
 
+# Versión, solo para mostrarla: no es un motivo de fallo (#10). En badging: package: … versionCode='…' versionName='…'.
+version_name="$(sed -nE "s/^package:.* versionName='([^']*)'.*/\1/p" <<< "$badging_out")"
+version_code="$(sed -nE "s/^package:.* versionCode='([^']*)'.*/\1/p" <<< "$badging_out")"
+version="${version_name:-no disponible} (${version_code:-no disponible})"
+
 # 5. Alineación del APK final.
 if ! "$build_tools/zipalign" -c -P 16 4 "$apk" > /dev/null 2>&1; then
   fail alineacion "zipalign -c -P 16 4 no da el APK por alineado"
@@ -117,6 +122,7 @@ fi
 
 # Las dos huellas son públicas: el certificado va dentro de cada APK.
 apk_digest="$(sha256sum "$apk" | cut -d' ' -f1)"
+echo "Versión: $version"
 echo "SHA-256 del certificado del keystore: ${keystore_digest:-no disponible}"
 echo "SHA-256 del APK: $apk_digest"
 
@@ -131,6 +137,7 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   {
     echo "### Comprobación del APK release"
     echo ""
+    echo "- Versión: \`$version\`"
     echo "- SHA-256 del certificado del keystore: \`${keystore_digest:-no disponible}\`"
     echo "- SHA-256 del APK: \`$apk_digest\`"
     echo "- Resultado: $result"
