@@ -7,7 +7,7 @@
 
 ## Contexto
 La lectura de estado trae más de lo que la app enseñaba, y no había forma de saber qué campos manda un coche que la app no usa. Las rutas que leía el
-mapper estaban escritas como texto en dos sitios. La lista de vehículos trae además año y fecha de alta, que [ADR-0006](0006-ui-viewmodel-y-vehiculo-elegido.md)
+mapper estaban escritas como texto en dos sitios. La lista de vehículos trae además año y fecha de alta (visto en una muestra pública de Hyundai Europa, sin verificar en Kia), que [ADR-0006](0006-ui-viewmodel-y-vehiculo-elegido.md)
 dejó fuera de lo guardado; como con un coche elegido no se pide esa lista, sin guardarlos no se verían al reabrir la app. Límites: sin peticiones
 nuevas, sin inventar significados y sin que un dato personal salga disfrazado de nombre de campo.
 

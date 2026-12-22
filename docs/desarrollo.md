@@ -106,7 +106,7 @@ decir que la respuesta fue «todo bien», sin anotar cada paso.
 
 ### Q-T36: estado completo (#36)
 
-**Pendiente, sin resultados.** Cuesta 2 peticiones, o 4 si hay que renovar la sesión. Con el APK release de `main`, instalado encima y sin «Forzar lectura». Valen
+**Pendiente, sin resultados.** Cuesta 2 peticiones; normalmente 4 si hay que renovar la sesión, y más si Kia rechaza el token. Con el APK release de `main`, instalado encima y sin «Forzar lectura». Valen
 las reglas de «Pruebas reales» de [`AGENTS.md`](../AGENTS.md): un paso cada vez, y parar ante un código de límite.
 
 | Paso | Qué se hace y qué tiene que salir | Peticiones |
