@@ -24,5 +24,5 @@ object VehicleDetailsFormat {
     }
 
     /** «aaaa-mm-dd» (ya validada en `core/`) → «dd/mm/aaaa». */
-    private fun dayMonthYear(isoDate: String): String = isoDate.split('-').reversed().joinToString("/")
+    private fun dayMonthYear(isoDate: String): String = isoDate.split('-').asReversed().joinToString("/")
 }
