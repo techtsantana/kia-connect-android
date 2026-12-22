@@ -67,6 +67,7 @@ fun VehicleHomeScreen(
         HomeSection.TRIPS -> TripsScreen(data, callbacks, onOpenSection, modifier)
         HomeSection.STATS -> StatsScreen(data, callbacks, onOpenSection, modifier)
         HomeSection.RAW -> RawJsonScreen(data, { onOpenSection(HomeSection.SETTINGS) }, modifier)
+        HomeSection.LICENSES -> Unit
         HomeSection.SETTINGS -> SettingsScreen(
             data = data,
             busy = busy,

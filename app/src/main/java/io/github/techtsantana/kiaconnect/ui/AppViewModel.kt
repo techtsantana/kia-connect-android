@@ -36,7 +36,7 @@ enum class LoginReason { SIGN_IN, NEEDS_PASSWORD }
  * Secciones de la ruta `Home` (#9). No son parte de [AppRoute]: cambiar de sección no cambia de ruta, así que el dueño
  * de la visita (y su `VehicleDataViewModel`, con lo ya leído) se conserva.
  */
-enum class HomeSection { OVERVIEW, STATUS, LOCATION, TRIPS, STATS, RAW, SETTINGS }
+enum class HomeSection { OVERVIEW, STATUS, LOCATION, TRIPS, STATS, RAW, SETTINGS, LICENSES }
 
 /**
  * Pestañas de la barra inferior de `Home` (#21). Cada una abre su sección raíz con `openSection`: la barra no cambia de
@@ -52,7 +52,7 @@ enum class HomeTab(val root: HomeSection) {
     companion object {
         /** OVERVIEW, STATUS → HOME; LOCATION → LOCATION; TRIPS, STATS → TRIPS; SETTINGS, RAW → SETTINGS. */
         fun of(section: HomeSection): HomeTab = when (section) {
-            HomeSection.OVERVIEW, HomeSection.STATUS -> HOME
+            HomeSection.OVERVIEW, HomeSection.STATUS, HomeSection.LICENSES -> HOME
             HomeSection.LOCATION -> LOCATION
             HomeSection.TRIPS, HomeSection.STATS -> TRIPS
             HomeSection.SETTINGS, HomeSection.RAW -> SETTINGS

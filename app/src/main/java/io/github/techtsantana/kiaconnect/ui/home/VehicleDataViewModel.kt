@@ -144,7 +144,7 @@ class VehicleDataViewModel(
             HomeSection.TRIPS -> if (_monthTrips.value == Load.Idle) loadMonth(_month.value)
             HomeSection.STATS -> if (_history.value == Load.Idle) loadHistory(_historyPeriod.value)
             HomeSection.RAW -> rebuildRaw()
-            HomeSection.OVERVIEW, HomeSection.SETTINGS -> viewModelScope.launch { readBudget() }
+            HomeSection.OVERVIEW, HomeSection.SETTINGS, HomeSection.LICENSES -> viewModelScope.launch { readBudget() }
         }
     }
 
