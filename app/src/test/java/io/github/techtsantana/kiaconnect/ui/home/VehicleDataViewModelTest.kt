@@ -6,6 +6,7 @@ import io.github.techtsantana.kiaconnect.core.api.DrivingPeriod
 import io.github.techtsantana.kiaconnect.core.api.Fixtures
 import io.github.techtsantana.kiaconnect.core.api.KiaResponseParser
 import io.github.techtsantana.kiaconnect.core.api.MalformedReason
+import io.github.techtsantana.kiaconnect.core.api.MonthTrips
 import io.github.techtsantana.kiaconnect.core.api.ParkLocation
 import io.github.techtsantana.kiaconnect.core.api.ServerErrorKind
 import io.github.techtsantana.kiaconnect.core.api.VehicleStatus
@@ -54,6 +55,7 @@ class VehicleDataViewModelTest {
             as ApiResult.Success
         ).value
     private val january = YearMonth.of(2020, 1)
+    private val december = YearMonth.of(2019, 12)
 
     private fun newVm(fake: FakeAppGateway = gateway) = VehicleDataViewModel(fake, vehicle, clock = { now })
 
@@ -68,6 +70,15 @@ class VehicleDataViewModelTest {
             success(KiaResponseParser.parseDrivingHistory(Fixtures.read("drvhistory_30d.json"), DrivingPeriod.LAST_30_DAYS)),
         )
         fake.budget = budget
+    }
+
+    private fun monthOf(month: YearMonth): ReadResult<MonthTrips> =
+        ReadResult.Success(success(KiaResponseParser.parseMonthTrips(Fixtures.read("tripinfo_month.json"), month)))
+
+    /** Enero y diciembre, cada uno con su mes (#37). */
+    private fun programMonths() {
+        programAll()
+        for (month in listOf(january, december)) gateway.monthResults[month] = monthOf(month)
     }
 
     /** CA10. */
@@ -251,6 +262,140 @@ class VehicleDataViewModelTest {
         vm.showHistory(DrivingPeriod.ALL_TIME)
         assertEquals(listOf(DrivingPeriod.LAST_30_DAYS, DrivingPeriod.ALL_TIME), gateway.periods.toList())
         assertEquals(DrivingPeriod.ALL_TIME, vm.historyPeriod.value)
+    }
+
+    /** CA11 de #37: comparar cuesta 1 petición, solo al tocar; ese mes queda leído para «‹» y para volver a comparar. */
+    @Test
+    fun compareReadsPreviousMonthOnce() {
+        programMonths()
+        val vm = newVm()
+        vm.compareWithPreviousMonth()
+        assertEquals(0, gateway.count("monthTrips"))
+
+        vm.onSectionOpened(HomeSection.TRIPS)
+        assertEquals(listOf(january), gateway.months.toList())
+        assertEquals(Load.Idle, vm.previousMonth.value)
+        assertFalse(vm.previousMonthRead.value)
+
+        vm.compareWithPreviousMonth()
+        assertEquals(listOf(january, december), gateway.months.toList())
+        assertEquals(december, (vm.previousMonth.value as Load.Loaded).value.month)
+        assertEquals(january, vm.month.value)
+        assertTrue(vm.previousMonthRead.value)
+        vm.compareWithPreviousMonth()
+
+        vm.showMonth(december)
+        assertEquals(Load.Idle, vm.previousMonth.value)
+        assertFalse(vm.previousMonthRead.value)
+        assertEquals(december, (vm.monthTrips.value as Load.Loaded).value.month)
+        vm.showMonth(january)
+        assertEquals(Load.Idle, vm.previousMonth.value)
+        vm.compareWithPreviousMonth()
+        assertTrue(vm.previousMonth.value is Load.Loaded)
+        assertEquals(2, gateway.count("monthTrips"))
+
+        // «Actualizar» el mes visible cuesta la suya y conserva la comparación.
+        vm.refreshMonth()
+        assertEquals(3, gateway.count("monthTrips"))
+        assertTrue(vm.previousMonth.value is Load.Loaded)
+    }
+
+    /** CA12 de #37. */
+    @Test
+    fun compareReusesVisitCache() {
+        programMonths()
+        val vm = newVm()
+        vm.onSectionOpened(HomeSection.TRIPS)
+        vm.showMonth(december)
+        vm.showMonth(january)
+        assertTrue(vm.previousMonthRead.value)
+        val before = gateway.calls.toList()
+
+        vm.compareWithPreviousMonth()
+
+        assertEquals(before, gateway.calls.toList())
+        assertEquals(december, (vm.previousMonth.value as Load.Loaded).value.month)
+    }
+
+    /** CA13 de #37: nada se mueve mientras se compara, y no se compara mientras se lee otra cosa. */
+    @Test
+    fun compareBlocksOtherReads() {
+        programMonths()
+        val vm = newVm()
+        vm.onSectionOpened(HomeSection.TRIPS)
+        val gate = CompletableDeferred<ReadResult<MonthTrips>>()
+        gateway.monthGate = gate
+        vm.compareWithPreviousMonth()
+        val before = gateway.calls.toList()
+
+        vm.compareWithPreviousMonth()
+        vm.showMonth(december)
+        vm.openDay(LocalDate.of(2020, 1, 5))
+        vm.refreshMonth()
+
+        assertEquals(before, gateway.calls.toList())
+        assertEquals(Load.Loading, vm.previousMonth.value)
+        assertEquals(january, vm.month.value)
+        assertNull(vm.selectedDay.value)
+        gate.complete(monthOf(december))
+        assertEquals(december, (vm.previousMonth.value as Load.Loaded).value.month)
+
+        // Con el mes visible sin leer, comparar no hace nada.
+        val other = newVm()
+        gateway.monthGate = CompletableDeferred()
+        other.onSectionOpened(HomeSection.TRIPS)
+        val calls = gateway.calls.toList()
+        other.compareWithPreviousMonth()
+        assertEquals(calls, gateway.calls.toList())
+        assertEquals(Load.Idle, other.previousMonth.value)
+    }
+
+    /** CA14 de #37. */
+    @Test
+    fun compareFailureKeepsMonth() {
+        programMonths()
+        gateway.monthResults[december] = ReadResult.Failure(ReadError.Network)
+        val vm = newVm()
+        vm.onSectionOpened(HomeSection.TRIPS)
+        val visible = vm.monthTrips.value
+
+        vm.compareWithPreviousMonth()
+        assertEquals(Load.Failed(ReadError.Network.userMessage, DataAction.RETRY), vm.previousMonth.value)
+        assertSame(visible, vm.monthTrips.value)
+        assertFalse(vm.previousMonthRead.value)
+        assertEquals(2, gateway.count("monthTrips"))
+
+        gateway.monthResults[december] = ReadResult.Failure(ReadError.RateLimited(1L))
+        vm.compareWithPreviousMonth()
+        assertEquals(3, gateway.count("monthTrips"))
+        assertEquals(DataAction.NONE, (vm.previousMonth.value as Load.Failed).action)
+        vm.compareWithPreviousMonth()
+        assertEquals(3, gateway.count("monthTrips"))
+        assertSame(visible, vm.monthTrips.value)
+    }
+
+    /** Días abiertos del mes visible (#37): por fecha, solo los leídos con éxito, y se conservan al volver al mes. */
+    @Test
+    fun openedDaysFollowVisibleMonth() {
+        programMonths()
+        val vm = newVm()
+        vm.onSectionOpened(HomeSection.TRIPS)
+        assertTrue(vm.openedDays.value.days.isEmpty())
+
+        for (day in listOf(12, 5)) {
+            val date = LocalDate.of(2020, 1, day)
+            gateway.dayResult = ReadResult.Success(success(KiaResponseParser.parseDayTrips(Fixtures.read("tripinfo_day.json"), date)))
+            vm.openDay(date)
+        }
+        gateway.dayResult = ReadResult.Failure(ReadError.Network)
+        vm.openDay(LocalDate.of(2020, 1, 20))
+        assertEquals(listOf(5, 12), vm.openedDays.value.days.map { it.day.dayOfMonth })
+
+        vm.showMonth(december)
+        assertTrue(vm.openedDays.value.days.isEmpty())
+        vm.showMonth(january)
+        assertEquals(2, vm.openedDays.value.days.size)
+        assertEquals(3, gateway.count("dayTrips"))
     }
 
     /** CA13: sin estado leído en la visita, «Forzar lectura» no hace nada; con un motivo de rechazo, no se fuerza. */
@@ -585,10 +730,11 @@ class VehicleDataViewModelTest {
     /** CA19: ningún toString ni estado publicado lleva posición, VIN, el id completo, el 12 V ni cifras de viajes. */
     @Test
     fun toStringsHideData() {
-        programAll()
+        programMonths()
         val vm = newVm()
         for (section in HomeSection.entries) vm.onSectionOpened(section)
         vm.openDay(LocalDate.of(2020, 1, 5))
+        vm.compareWithPreviousMonth()
         vm.requestForceRefresh()
         vm.onSectionOpened(HomeSection.RAW)
 
@@ -598,9 +744,12 @@ class VehicleDataViewModelTest {
         val published = listOf(
             vm.status.value, vm.location.value, vm.monthTrips.value, vm.dayTrips.value, vm.history.value,
             vm.force.value, vm.rawEntries.value, vm.notice.value, vm.month.value, vm.selectedDay.value,
+            vm.previousMonth.value, vm.previousMonthRead.value, vm.openedDays.value,
         ).joinToString(" ") { it.toString() }
         val forbidden = listOf(FakeAppGateway.VIN, LAT, FakeAppGateway.VEHICLE_ID, "12345", "90", "120", "42,5", "85")
         for (value in forbidden) assertFalse("dato en un toString", published.contains(value))
+        assertTrue(vm.previousMonth.value is Load.Loaded)
+        assertEquals("OpenedDays(days=1)", vm.openedDays.value.toString())
         assertTrue(published.contains("ForcePreview(denial=null, unsupported=false)"))
     }
 

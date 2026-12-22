@@ -26,7 +26,7 @@ import java.util.Collections
 
 /**
  * [AppGateway] programable para los tests de ViewModel (#8). Anota cada llamada en [calls] con el nombre del método.
- * Con [loginGate], [vehiclesGate], [statusGate] o [forceGate], la llamada espera a que el test los complete; [logout]
+ * Con [loginGate], [vehiclesGate], [statusGate], [monthGate] o [forceGate], la llamada espera a que el test los complete; [logout]
  * completa [loginGate] con Cancelled, como hace la sesión real con un login en marcha. Las lecturas de #9 devuelven
  * por defecto `ReadError.Network`, para que un test que no programa el resultado no vea datos. Solo existe bajo
  * `src/test`.
@@ -62,6 +62,10 @@ class FakeAppGateway : AppGateway {
     var forceGate: CompletableDeferred<ReadResult<VehicleStatus>>? = null
     var locationResult: ReadResult<ParkLocation> = ReadResult.Failure(ReadError.Network)
     var monthResult: ReadResult<MonthTrips> = ReadResult.Failure(ReadError.Network)
+
+    /** Resultado por mes (#37); los que no están usan [monthResult]. */
+    val monthResults: MutableMap<YearMonth, ReadResult<MonthTrips>> = Collections.synchronizedMap(mutableMapOf())
+    var monthGate: CompletableDeferred<ReadResult<MonthTrips>>? = null
     var dayResult: ReadResult<DayTrips> = ReadResult.Failure(ReadError.Network)
     var historyResult: ReadResult<DrivingHistory> = ReadResult.Failure(ReadError.Network)
     var budget: BudgetStatus? = null
@@ -169,7 +173,7 @@ class FakeAppGateway : AppGateway {
     override suspend fun monthTrips(vehicle: Vehicle, month: YearMonth): ReadResult<MonthTrips> {
         calls += "monthTrips"
         months += month
-        return monthResult
+        return monthGate?.await() ?: monthResults[month] ?: monthResult
     }
 
     override suspend fun dayTrips(vehicle: Vehicle, day: LocalDate): ReadResult<DayTrips> {

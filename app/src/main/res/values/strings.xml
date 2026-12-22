@@ -138,6 +138,9 @@
     <string name="trips_day_title">Viajes del %1$s</string>
     <string name="trips_day_unknown">Día sin fecha reconocible: %1$s</string>
     <string name="trips_day_empty">Sin viajes este día.</string>
+    <string name="trips_compare">Comparar con el mes anterior</string>
+    <string name="trips_compare_free">No gasta peticiones: ese mes ya está leído.</string>
+    <string name="trips_compare_loading">Leyendo el mes anterior…</string>
     <string name="trips_month_summary">Resumen del mes</string>
     <string name="trips_day_summary">Resumen del día</string>
     <string name="chart_empty">Sin datos para la gráfica</string>
@@ -148,6 +151,11 @@
     <string name="stats_no_data">Kia no devuelve estadísticas para este coche o este periodo.</string>
     <string name="stats_last_30">Últimos 30 días</string>
     <string name="stats_all_time">Desde siempre</string>
+    <string name="stats_share_title">En qué se va la energía</string>
+    <string name="stats_share_zero">Un 0 puede querer decir que el coche no lo mide.</string>
+    <string name="stats_fuel_title">Consumo medio de combustible</string>
+    <string name="stats_fuel_note">Son medias que da el coche, no del periodo elegido. Dato del coche: %1$s.</string>
+    <string name="stats_fuel_unread">El consumo medio de combustible sale aquí después de leer «Estado» (1 petición).</string>
     <string name="stats_none">Sin estadísticas en este periodo.</string>
 
     <!-- Datos en crudo -->
@@ -169,7 +177,7 @@
     <string name="settings_forced">Lecturas forzadas hoy: %1$d de 2</string>
     <string name="settings_limit">Tope diario: %1$d peticiones</string>
     <string name="settings_limit_help">La app deja de llamar a Kia al llegar al tope; Kia no publica su límite.</string>
-    <string name="settings_costs">Cuenta cada llamada a Kia: abrir una sección por primera vez en la visita, 1; «Actualizar», 1; cada día de viajes, 1; renovar la sesión, 2; iniciar sesión, unas 15; «Forzar lectura», 2. Volver a una sección ya leída, «Datos en crudo» y «Ajustes» no cuentan. Al cerrar la app o cambiar de coche se olvida lo leído, y abrir una sección vuelve a costar.</string>
+    <string name="settings_costs">Cuenta cada llamada a Kia: abrir una sección por primera vez en la visita, 1; «Actualizar», 1; cada día de viajes, 1; comparar con el mes anterior, 1 si no lo has leído; renovar la sesión, 2; iniciar sesión, unas 15; «Forzar lectura», 2. Volver a una sección ya leída, «Datos en crudo» y «Ajustes» no cuentan. Al cerrar la app o cambiar de coche se olvida lo leído, y abrir una sección vuelve a costar.</string>
     <!-- Coche en 3D de Inicio (#27) -->
     <string name="car_rotate_left">Girar a la izquierda</string>
     <string name="car_rotate_right">Girar a la derecha</string>

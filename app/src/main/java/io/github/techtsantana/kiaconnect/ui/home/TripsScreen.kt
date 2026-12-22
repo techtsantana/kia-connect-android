@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.techtsantana.kiaconnect.R
+import io.github.techtsantana.kiaconnect.core.api.MonthTrips
 import io.github.techtsantana.kiaconnect.ui.HomeSection
 import io.github.techtsantana.kiaconnect.ui.ScreenColumn
 import io.github.techtsantana.kiaconnect.ui.ScreenTitle
@@ -37,6 +38,7 @@ import java.time.format.DateTimeFormatter
 /**
  * «Viajes» (#9): el mes con «‹» y «›» (sin pasar del mes en curso), su resumen, la lista de días y, al tocar uno, sus
  * viajes. Cada mes y cada día se piden una vez por visita. Sin capturas (QT9-1 = a). Raíz de la pestaña «Viajes» (#21).
+ * Las medias, la comparación con el mes anterior (1 petición, solo al tocar su botón) y el viaje más largo son de #37.
  * Las gráficas (#21) solo dibujan lo ya leído; la lista de días sigue siendo la vía accesible y la que pide cada día.
  */
 @Composable
@@ -50,7 +52,9 @@ internal fun TripsScreen(
     val monthTrips by data.monthTrips.collectAsStateWithLifecycle()
     val selectedDay by data.selectedDay.collectAsStateWithLifecycle()
     val dayTrips by data.dayTrips.collectAsStateWithLifecycle()
-    val loading = monthTrips == Load.Loading || dayTrips == Load.Loading
+    val previousMonth by data.previousMonth.collectAsStateWithLifecycle()
+    val openedDays by data.openedDays.collectAsStateWithLifecycle()
+    val loading = monthTrips == Load.Loading || dayTrips == Load.Loading || previousMonth == Load.Loading
     val current = YearMonth.now(ZoneId.of("Europe/Madrid"))
     val previousLabel = stringResource(R.string.trips_prev)
     val nextLabel = stringResource(R.string.trips_next)
@@ -79,10 +83,15 @@ internal fun TripsScreen(
             is Load.Loaded -> {
                 val trips = state.value
                 SummaryCard(stringResource(R.string.trips_month_summary), TripsFormat.summary(trips.summary))
+                TripsSummaryFormat.averages(trips, state.fetchedAtMillis)?.let { averages ->
+                    InfoBlockCard(averages)
+                    Comparison(data, state, callbacks, enabled = !loading)
+                }
                 if (trips.days.isEmpty()) {
                     EmptyState(stringResource(R.string.trips_none))
                 } else {
                     ChartFormat.tripsPerDay(trips)?.let { BarChart(it) } ?: StatusText(stringResource(R.string.chart_empty))
+                    TripsSummaryFormat.longestTrip(trips, openedDays.days, state.fetchedAtMillis)?.let { InfoBlockCard(it) }
                     BlockTitle(stringResource(R.string.trips_days))
                     trips.days.forEach { entry ->
                         val day = TripsFormat.dayOf(entry.day, month)
@@ -145,6 +154,33 @@ internal fun TripsStatsSwitch(selected: HomeSection, onOpenSection: (HomeSection
             icon = { Icon(painterResource(R.drawable.ic_chart), contentDescription = null, modifier = Modifier.size(18.dp)) },
             label = { Text(stringResource(R.string.home_stats), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         )
+    }
+}
+
+/** El botón de comparar con su coste y, tras tocarlo, la comparación (#37). Al abrir la pantalla no se pide nada. */
+@Composable
+private fun Comparison(
+    data: VehicleDataViewModel,
+    month: Load.Loaded<MonthTrips>,
+    callbacks: DataCallbacks,
+    enabled: Boolean,
+) {
+    val previous by data.previousMonth.collectAsStateWithLifecycle()
+    val alreadyRead by data.previousMonthRead.collectAsStateWithLifecycle()
+    val none = TripsSummaryFormat.noPrevious(month.value.month.minusMonths(1))
+    when (val state = previous) {
+        Load.Idle -> {
+            OutlinedWideButton(R.string.trips_compare, enabled = enabled, onClick = data::compareWithPreviousMonth)
+            SecondaryText(stringResource(if (alreadyRead) R.string.trips_compare_free else R.string.home_read_cost))
+        }
+        Load.Loading -> LoadingRow(stringResource(R.string.trips_compare_loading))
+        Load.NoData -> EmptyState(none)
+        is Load.Failed -> LoadFailure(state, data::compareWithPreviousMonth, callbacks)
+        is Load.Loaded -> {
+            val comparison =
+                TripsSummaryFormat.compare(month.value, month.fetchedAtMillis, state.value, state.fetchedAtMillis)
+            if (comparison == null) EmptyState(none) else MonthComparisonCard(comparison)
+        }
     }
 }
 
