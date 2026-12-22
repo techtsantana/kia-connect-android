@@ -32,9 +32,8 @@ GENERATOR = "kia-connect car-model v2"
 # Cotas (m), redondas e inventadas.
 # ---------------------------------------------------------------------------------------------------------------
 
-LENGTH = 4.32
+LENGTH = 4.22
 WIDTH = 1.85
-HEIGHT = 1.61
 WHEEL_BASE = 2.65
 AXLE_FRONT = 1.35
 AXLE_REAR = AXLE_FRONT - WHEEL_BASE
@@ -44,7 +43,7 @@ TIRE_WIDTH = 0.225
 RIM_R = 0.292
 CLEARANCE = 0.18
 ARCH_R = 0.422
-CLADDING_R = 0.468
+CLADDING_R = 0.476
 SEAM = 0.006
 STEP = 0.012
 
@@ -179,26 +178,26 @@ def spline(points):
 # Estrechamiento en planta hacia las puntas.
 PLAN = spline([(-2.3, -0.095), (-1.9, -0.034), (-1.3, -0.002), (0.0, 0.0), (1.3, -0.003), (1.8, -0.035), (2.2, -0.095)])
 # Perfil del frontal y de la trasera (z según la altura).
-NOSE = spline([(0.10, 2.00), (0.22, 2.085), (0.34, 2.128), (0.50, 2.140), (0.68, 2.142), (0.80, 2.122), (0.90, 2.075),
-               (1.00, 1.99)])
-TAIL = spline([(0.10, 2.00), (0.22, 2.075), (0.36, 2.120), (0.52, 2.135), (0.70, 2.140), (0.88, 2.128), (1.00, 2.088),
-               (1.12, 2.030), (1.26, 1.955), (1.40, 1.868), (1.52, 1.788), (1.70, 1.66)])
+NOSE = spline([(0.1, 1.99), (0.22, 2.06), (0.34, 2.095), (0.5, 2.108), (0.72, 2.11), (0.88, 2.098), (0.97, 2.062),
+               (1.07, 1.97)])
+TAIL = spline([(0.1, 1.97), (0.22, 2.04), (0.36, 2.085), (0.55, 2.1), (0.8, 2.104), (0.98, 2.095), (1.12, 2.055),
+               (1.26, 1.995), (1.4, 1.925), (1.52, 1.86), (1.7, 1.755)])
 # Altura de la chapa superior en el eje: capó, y base de la cabina.
-DECK = spline([(-2.3, 1.09), (-1.8, 1.115), (-1.0, 1.115), (0.0, 1.105), (1.0, 1.108), (1.4, 1.082), (1.8, 1.022),
-               (2.05, 0.955), (2.2, 0.90)])
+DECK = spline([(-2.3, 1.145), (-1.8, 1.172), (-1.0, 1.188), (0.0, 1.188), (1.0, 1.17), (1.4, 1.135), (1.8, 1.08),
+               (2.0, 1.03), (2.2, 0.96)])
 # Cabina: media anchura según la altura, línea del parabrisas (z según altura) y techo (altura según z).
-CABIN = spline([(0.90, 0.822), (1.08, 0.800), (1.20, 0.766), (1.35, 0.712), (1.50, 0.650), (1.62, 0.597)])
-SCREEN = spline([(0.95, 1.51), (1.08, 1.265), (1.20, 1.020), (1.32, 0.755), (1.44, 0.470), (1.53, 0.240), (1.62, -0.01)])
-ROOFLINE = spline([(-2.1, 1.445), (-1.6, 1.516), (-1.1, 1.566), (-0.6, 1.597), (-0.15, 1.607), (0.2, 1.598),
-                   (0.55, 1.560), (1.0, 1.47)])
+CABIN = spline([(0.9, 0.866), (1.13, 0.842), (1.25, 0.812), (1.38, 0.765), (1.52, 0.704), (1.62, 0.655)])
+SCREEN = spline([(1.0, 1.47), (1.13, 1.21), (1.24, 0.985), (1.35, 0.745), (1.45, 0.51), (1.54, 0.28), (1.62, 0.06)])
+ROOFLINE = spline([(-2.1, 1.485), (-1.6, 1.547), (-1.1, 1.585), (-0.6, 1.602), (-0.15, 1.607), (0.2, 1.598),
+               (0.55, 1.56), (1.0, 1.47)])
 # Borde superior de la moldura negra de bajos.
-SILL = spline([(-2.3, 0.505), (-1.9, 0.485), (-1.55, 0.40), (-1.0, 0.325), (0.0, 0.320), (1.0, 0.325), (1.6, 0.335),
-               (1.9, 0.340), (2.3, 0.340)])
+SILL = spline([(-2.3, 0.525), (-1.9, 0.51), (-1.55, 0.425), (-1.0, 0.352), (0.0, 0.345), (1.0, 0.352), (1.6, 0.385),
+               (1.9, 0.4), (2.3, 0.4)])
 
 
 def crease(z):
     """Altura de la única línea de carácter, de la esquina del faro a la del piloto."""
-    return 0.925 - 0.022 * z
+    return 0.975 - 0.015 * z
 
 
 def wheel_distance(y, z):
@@ -220,53 +219,50 @@ def rounded(u, v, cu, cv, hu, hv, r):
 
 
 def lamp_top(x):
-    return 0.868 + 0.010 * x
+    return 0.928 + 0.008 * x
 
 
 def f_lamp_housing(p):
     x, y, z = p
-    f = smax(y - lamp_top(x), 0.797 - 0.020 * (x - 0.5) - y, 0.03)
-    f = smax(f, 0.480 - x + 0.35 * (0.87 - y), 0.03)
-    return smax(f, 1.800 - z, 0.03)
+    f = smax(y - lamp_top(x), 0.858 - 0.015 * (x - 0.5) - y, 0.03)
+    f = smax(f, 0.480 - x + 0.35 * (0.93 - y), 0.03)
+    return smax(f, 1.765 - z, 0.03)
 
 
 def f_lamp_rear(p):
     x, y, z = p
-    f = smax(y - 0.962, 0.892 - y, 0.03)
-    return smax(smax(f, 0.360 - x, 0.05), z + 1.840, 0.03)
+    f = smax(y - 1.012, 0.944 - y, 0.03)
+    return smax(smax(f, 0.360 - x, 0.05), z + 1.800, 0.03)
 
 
 def f_slot(p):
-    return max(rounded(p[0], p[1], 0.0, 0.824, 0.390, 0.017, 0.014), 1.5 - p[2])
+    """Pliegue de la chapa que enlaza los dos faros."""
+    return max(rounded(p[0], p[1], 0.0, 0.893, 0.430, 0.026, 0.016), 1.5 - p[2])
 
 
 def f_grille(p):
-    return max(rounded(p[0], p[1], 0.0, 0.552, 0.575, 0.152, 0.042), 1.5 - p[2])
+    return max(rounded(p[0], p[1], 0.0, 0.585, 0.565, 0.116, 0.036), 1.5 - p[2])
 
 
 def f_intake(p):
-    return max(rounded(p[0], p[1], 0.733, 0.552, 0.062, 0.125, 0.024), 1.5 - p[2])
-
-
-def f_plate(p):
-    return max(rounded(p[0], p[1], 0.0, 0.752, 0.305, 0.076, 0.030), 1.5 + p[2])
+    return max(rounded(p[0], p[1], 0.728, 0.585, 0.062, 0.066, 0.020), 1.5 - p[2])
 
 
 def f_rib(p):
     """Nervio del capó: converge hacia el morro."""
     x, y, z = p
-    return max(x - 0.42 - 0.190 * (2.0 - z), 1.29 - z, 0.86 - y)
+    return max(x - 0.42 - 0.190 * (2.0 - z), 1.10 - z, 0.95 - y)
 
 
 def f_ledge(p):
     """Escalón de los paragolpes, delante y detrás."""
-    return p[1] - (0.742 if p[2] > 0 else 0.606)
+    return p[1] - (0.796 if p[2] > 0 else 0.640)
 
 
 # Relieves: (contorno, ancho de la pared, altura hacia fuera). La pared queda por dentro del contorno.
-RELIEFS = [(f_lamp_housing, 0.010, -0.024), (f_slot, 0.008, -0.022), (f_grille, 0.012, -0.030),
-           (f_intake, 0.018, -0.022), (f_lamp_rear, 0.012, 0.012), (f_plate, 0.008, -0.008)]
-RIB_WIDTH, RIB_HEIGHT = 0.026, 0.014
+RELIEFS = [(f_lamp_housing, 0.010, -0.024), (f_slot, 0.012, -0.010), (f_grille, 0.012, -0.030),
+           (f_intake, 0.014, -0.020), (f_lamp_rear, 0.012, 0.012)]
+RIB_WIDTH, RIB_HEIGHT = 0.014, 0.008
 LEDGE_WIDTH, LEDGE_DEPTH = 0.012, 0.015
 
 
@@ -283,16 +279,15 @@ def relief(x, y, z):
                 out += height * min(1.0, -v / width)
         ledge = 1 - clamp(f_ledge(p) / LEDGE_WIDTH, 0.0, 1.0)
         out += LEDGE_DEPTH * ledge * ease((abs(z) - 1.70) / 0.20)
-    if y > 0.86 and z > 1.29:
-        out += RIB_HEIGHT * (1 - clamp(f_rib(p) / RIB_WIDTH, 0.0, 1.0)) * ease((2.03 - z) / 0.22) * ease((z - 1.29) / 0.12)
+    if y > 0.95 and z > 1.12:
+        out += RIB_HEIGHT * (1 - clamp(f_rib(p) / RIB_WIDTH, 0.0, 1.0)) * ease((2.00 - z) / 0.08) * ease((z - 1.13) / 0.06)
     return out
 
 
 def side_width(y, z):
     c = crease(z)
-    low = 0.892 + 0.105 * (y - c) + 0.034 * ease((0.74 - y) / 0.44)
-    flare = 0.024 * (1 - ease((wheel_distance(y, z) - 0.44) / 0.30))
-    return smin(low, 0.892 - 0.52 * (y - c), 0.012) + flare
+    low = 0.906 + 0.045 * (y - c) + 0.018 * ease((0.72 - y) / 0.36)
+    return smin(low, 0.906 - 0.38 * (y - c), 0.010)
 
 
 def cabin_sides(x, y, z, rear):
@@ -328,7 +323,7 @@ def body_parts(x, y, z):
     side = x - side_width(y, z) - PLAN(z)
     front = z - NOSE(y) + 0.085 * x2 + 0.21 * x6
     rear = rear_field(x, y, z)
-    top = y - DECK(z) + 0.090 * x2
+    top = y - DECK(z) + 0.052 * x2
     lower = smax(smax(side, front, 0.11), rear, 0.09)
     lower = smax(lower, top, 0.045)
     lower = smax(lower, CLEARANCE - y, 0.04)
@@ -365,7 +360,7 @@ def body_normal(p):
 
 
 # Caja de rayos: cada rayo sale del núcleo (losa interior) hacia un punto de la caja exterior.
-CORE_X, CORE_Y, CORE_Z = 0.36, (0.40, 0.80), (-1.75, 1.65)
+CORE_X, CORE_Y, CORE_Z = 0.36, (0.40, 0.90), (-1.72, 1.62)
 BOX_X, BOX_Y, BOX_Z = 1.15, (-0.50, 1.80), (-2.60, 2.60)
 
 
@@ -436,12 +431,12 @@ def polygon(points, k):
 
 
 def belt(z):
-    return 1.088 - 0.020 * z
+    return 1.135 - 0.012 * z
 
 
 # Vista lateral (z, y).
-GLASS_SIDE = polygon([(-1.62, 1.10), (0.985, 1.065), (0.27, 1.478), (-0.40, 1.506), (-1.36, 1.458)], 0.05)
-DOOR_FRONT = polygon([(-0.273, 0.10), (0.770, 0.10), (0.900, 1.20), (-0.273, 1.20)], 0.02)
+GLASS_SIDE = polygon([(-1.68, 1.14), (0.960, 1.115), (0.29, 1.480), (-0.40, 1.512), (-1.45, 1.480)], 0.05)
+DOOR_FRONT = polygon([(-0.273, 0.10), (0.832, 0.10), (0.832, 1.20), (-0.273, 1.20)], 0.02)
 DOOR_REAR = polygon([(-1.12, 0.10), (-0.279, 0.10), (-0.279, 1.20), (-1.12, 1.20)], 0.02)
 
 
@@ -466,57 +461,67 @@ def f_door_front(p):
 
 
 def f_door_rear(p):
-    arch = 0.522 - wheel_distance(max(p[1], WHEEL_R + 0.10), p[2])
-    return max(smax(DOOR_REAR(p[2], p[1]), arch, 0.05), p[1] - belt(p[2]) + 0.002)
+    arch = 0.532 - wheel_distance(max(p[1], WHEEL_R + 0.10), p[2])
+    return max(smax(DOOR_REAR(p[2], p[1]), arch, 0.10), p[1] - belt(p[2]) + 0.002)
 
 
-def valley(x):
-    """z del encuentro entre el capó y el parabrisas."""
-    return 1.262 - 0.075 * x * x
+def valley_at(x):
+    lo, hi = 0.9, 1.5
+    for _ in range(40):
+        z = (lo + hi) / 2
+        if z - SCREEN(DECK(z) - 0.052 * x * x) + 0.20 * x * x < 0:
+            lo = z
+        else:
+            hi = z
+    return lo
+
+
+# z del encuentro entre el capó y el parabrisas, según x.
+valley = spline([(0.2 * i, valley_at(0.2 * i)) for i in range(6)])
 
 
 # Vista superior (x, z).
 def f_hood(p):
     x, y, z = p
-    f = smax(x - 0.728 + 0.05 * (z - 1.0), z - 2.030 + 0.16 * x * x, 0.06)
-    return max(f, valley(x) + 0.018 - z, 0.80 - y)
+    f = smax(x - 0.752 + 0.06 * (z - 1.0), z - 2.005 + 0.16 * x * x, 0.06)
+    return max(f, valley(x) + 0.018 - z, 0.90 - y)
 
 
 def f_cowl(p):
     x, y, z = p
-    return max(x - 0.732, abs(z - valley(x) - 0.001) - 0.017, 0.95 - y)
+    return max(x - 0.750, abs(z - valley(x) - 0.001) - 0.017, 0.95 - y)
 
 
 def f_roof(p):
     x, y, z = p
-    f = smax(x - 0.545, z - 0.285 + 0.19 * x * x, 0.05)
-    return max(smax(f, -1.590 - z, 0.05), 1.38 - y)
+    f = smax(x - 0.575, z - 0.285 + 0.19 * x * x, 0.05)
+    return max(smax(f, -1.660 - z, 0.05), 1.38 - y)
 
 
 def f_sunroof(p):
     x, y, z = p
-    f = smax(smax(x - 0.44, z - 0.13 + 0.15 * x * x, 0.07), -0.98 - z, 0.07)
+    f = smax(smax(x - 0.46, z - 0.13 + 0.15 * x * x, 0.07), -0.98 - z, 0.07)
     return max(f, 1.40 - y)
 
 
 # Vistas delantera y trasera (x, y).
 def f_windshield(p):
     x, y, z = p
-    f = smax(x - 0.728 + 0.36 * (y - 1.08), y - 1.518 + 0.09 * x * x, 0.05)
+    f = smax(x - 0.766 + 0.36 * (y - 1.13), y - 1.520 + 0.09 * x * x, 0.05)
     return max(f, 0.45 * (z - valley(x) + 0.014), -z, 0.95 - y)
 
 
 def f_tailgate(p):
     x, y, z = p
-    f = smax(x - 0.720, x - 0.720 + 0.34 * (y - 1.02), 0.05)
+    f = smax(x - 0.720, x - 0.720 + 0.30 * (y - 1.08), 0.05)
     f = smax(f, y - 1.60, 0.05)
-    return max(smax(f, 0.622 - y, 0.06), z + 1.50)
+    return max(smax(f, 0.656 - y, 0.06), z + 1.50)
 
 
 def f_rear_glass(p):
     x, y, z = p
-    f = smax(x - 0.640 + 0.36 * (y - 1.12), y - 1.462 + 0.05 * x * x, 0.05)
-    return max(smax(f, 1.115 - y, 0.05), z + 1.50)
+    f = smax(x - 0.665 + 0.36 * (y - 1.17), y - 1.488 + 0.05 * x * x, 0.05)
+    return max(smax(f, 1.168 - y, 0.05), z + 1.50)
 
 
 def f_arch(p):
@@ -556,7 +561,7 @@ def is_wall(p):
         return True
     if abs(p[2]) > 1.70 and 0 < f_ledge(p) < LEDGE_WIDTH:
         return True
-    if p[1] > 0.86 and p[2] > 1.29 and 0 < f_rib(p) < RIB_WIDTH:
+    if p[1] > 0.95 and p[2] > 1.12 and 0 < f_rib(p) < RIB_WIDTH:
         return True
     return any(-wall < contour(p) < 0 for contour, wall, _ in RELIEFS)
 
@@ -569,10 +574,8 @@ def owner_of(p):
         return "HOUSING" if f_lamp_housing(p) < -0.010 else "POCKET"
     if f_lamp_rear(p) < 0:
         return "LAMP_REAR"
-    if min(f_slot(p), f_grille(p), f_intake(p)) < 0:
+    if min(f_grille(p), f_intake(p)) < 0:
         return "POCKET"
-    if f_plate(p) < 0:
-        return "TRUNK"
     if f_cladding(p) < STEP:
         return "TRIM"
     if f_window_front(p) < 0:
@@ -826,8 +829,8 @@ def steps(points):
     return out
 
 
-GRID_X = steps([(0.0, 3), (0.376, 1), (0.470, 1), (0.545, 1), (0.620, 1), (0.790, 1), (0.890, 1), (0.990, 2), (BOX_X, 0)])
-GRID_Y = steps([(BOX_Y[0], 3), (0.08, 2), (0.30, 1), (0.375, 1), (0.440, 2), (0.665, 1), (0.750, 1), (0.795, 1), (0.842, 6),
+GRID_X = steps([(0.0, 3), (0.412, 1), (0.470, 1), (0.532, 1), (0.620, 1), (0.790, 1), (0.890, 1), (0.990, 2), (BOX_X, 0)])
+GRID_Y = steps([(BOX_Y[0], 3), (0.08, 2), (0.30, 1), (0.375, 1), (0.494, 1), (0.538, 1), (0.632, 1), (0.677, 1), (0.780, 1), (0.880, 1), (0.906, 5),
                 (1.15, 9), (BOX_Y[1], 0)])
 GRID_Z = steps([(BOX_Z[0], 7), (-1.90, 5), (AXLE_REAR, 1), (-1.170, 1), (-1.096, 2), (-0.85, 2), (-0.320, 1), (-0.216, 3),
                 (0.85, 5), (AXLE_FRONT, 5), (1.90, 7), (BOX_Z[1], 0)])
@@ -896,20 +899,20 @@ def pieces(skin, face):
 def delicate(p):
     """Esquinas de ventanilla y extremos de faro y piloto en el lateral: curvas cerradas que piden celdas menores."""
     x, y, z = p
-    if x > 0.55 and 1.40 < y < 1.54 and min(abs(z - 0.25), abs(z + 1.36)) < 0.05:
+    if x > 0.55 and 1.40 < y < 1.54 and min(abs(z - 0.28), abs(z + 1.44)) < 0.05:
         return True
-    if x > 0.6 and 1.03 < y < 1.11 and 0.93 < z < 1.02:
+    if x > 0.6 and 1.08 < y < 1.16 and 0.90 < z < 1.00:
         return True
-    if 0.62 < x < 0.76 and 0.58 < y < 0.68 and z < -2.0:
+    if 0.62 < x < 0.76 and 0.61 < y < 0.72 and z < -1.95:
         return True
-    if z > 1.9 and min(abs(y - 0.415), abs(y - 0.690)) < 0.022 and (0.53 < x < 0.58 or 0.665 < x < 0.80):
+    if z > 1.9 and min(abs(y - 0.480), abs(y - 0.690)) < 0.02 and 0.52 < x < 0.58:
         return True
     ring = wheel_distance(y, z)
     if x > 0.78 and y < 0.90 and abs(ring - CLADDING_R) < 0.028:
         return True
-    if x > 0.78 and 0.42 < y < 0.60 and -0.86 < z < -0.74:
+    if x > 0.78 and 0.42 < y < 0.60 and -0.86 < z < -0.72:
         return True
-    return x > 0.80 and 0.86 < y < 0.99 and -1.95 < z < -1.78
+    return x > 0.80 and 0.91 < y < 1.04 and -1.91 < z < -1.74
 
 
 def loses_corner(skin, face):
@@ -1003,14 +1006,18 @@ def emit_skin(half, owner, verts, center):
     elif glass:
         half.polygon(owner, [(p, n, 1.0) for p, n in verts])
     else:
-        ao = 0.76 if owner == "HOOD" and 0 < f_rib(center) < RIB_WIDTH else 1.0
+        ao = 0.70 if owner == "HOOD" and 0 < f_rib(center) < RIB_WIDTH else 1.0
         half.polygon(owner, [(p, n, ao * occlusion(p, n)) for p, n in verts])
+    if glass and owner != "SUNROOF":
+        # Forro que solo se ve desde dentro: no asoma el fondo ni el capó a través de dos cristales.
+        half.polygon("INTERIOR", [(offset(p, n, -0.020), (-n[0], -n[1], -n[2]), 0.6) for p, n in verts])
     if owner == "REAR_WINDOW":
         # Fondo oscuro tras la luneta y las ventanillas fijas traseras.
         half.polygon("INTERIOR", [(offset(p, n, -0.010), n, 0.6) for p, n in verts])
-    if center[1] > 1.12 and owner in ("BODY", "TRUNK", "FRAME") and normal_up(verts) < 0.80:
+    if center[1] > 1.06 and -2.0 < center[2] < 1.25 and (owner == "FRAME" or normal_up(verts) < 0.92) and (
+            owner in ("BODY", "TRUNK", "FRAME", "SEAM") or owner.startswith("DOOR")):
         # Forro interior oscuro de montantes y techo.
-        half.polygon("INTERIOR", [(offset(p, n, -0.022), (-n[0], -n[1], -n[2]), 0.8) for p, n in verts])
+        half.polygon("INTERIOR", [(offset(p, n, -0.020), (-n[0], -n[1], -n[2]), 0.8) for p, n in verts])
 
 
 def offset(p, n, d):
@@ -1134,26 +1141,26 @@ def side_plate(half, name, cz, cy, hz, hy, lift, shade, tilt=0.0):
 
 def build_details(half):
     """Lamas, matrículas lisas sin texto, luces, protectores y manillas."""
-    for y in (0.432, 0.472, 0.512, 0.552, 0.592, 0.632, 0.672):
-        strip(half, "TRIM", True, span(0.0, 0.548, 8), y, 0.011, 0.016, 1.0)
-    for y in (0.468, 0.510, 0.552, 0.594, 0.636):
-        strip(half, "TRIM", True, span(0.690, 0.774, 3), y, 0.010, 0.010, 1.0)
+    for y in (0.503, 0.544, 0.585, 0.626, 0.667):
+        strip(half, "TRIM", True, span(0.0, 0.540, 8), y, 0.007, 0.012, 0.8)
+    for y in (0.562, 0.608):
+        strip(half, "TRIM", True, span(0.694, 0.768, 3), y, 0.007, 0.008, 0.8)
     # Matrícula delantera sobre soporte.
-    strip(half, "TRIM", True, span(0.0, 0.268, 3), 0.532, 0.116, 0.022, 0.5)
-    patch(half, "BODY", True, span(0.0, 0.260, 3), level(0.479), level(0.585), 0.026, 0.90, 1)
-    patch(half, "BODY", False, span(0.0, 0.260, 3), level(0.698), level(0.806), 0.006, 0.90, 1)
-    patch(half, "TRIM", False, span(0.0, 0.266, 3), level(0.692), level(0.812), 0.003, 0.4, 1)
+    strip(half, "TRIM", True, span(0.0, 0.268, 3), 0.570, 0.110, 0.022, 0.5)
+    patch(half, "BODY", True, span(0.0, 0.260, 3), level(0.520), level(0.620), 0.026, 0.90, 1)
+    patch(half, "BODY", False, span(0.0, 0.260, 3), level(0.752), level(0.852), 0.006, 0.90, 1)
+    patch(half, "TRIM", False, span(0.0, 0.266, 3), level(0.746), level(0.858), 0.003, 0.4, 1)
     # Protectores de bajos, en gris satinado.
-    for front, low, high in ((True, 0.222, 0.296), (False, 0.262, 0.372)):
+    for front, low, high in ((True, 0.232, 0.335), (False, 0.280, 0.400)):
         patch(half, "BODY", front, span(0.0, 0.50, 5, 0.05), level(low), level(high), 0.006, 0.40, 2, 0.05)
     # Firma diurna: una línea fina y horizontal; debajo, tres lentes bajas.
-    strip(half, "LAMP_FRONT", True, span(0.492, 0.838, 12), 0.853, 0.011, 0.012, 1.0, 1.0, 0.010)
+    strip(half, "LAMP_FRONT", True, span(0.492, 0.838, 12), 0.915, 0.010, 0.012, 1.0, 1.0, 0.008)
     for x in (0.535, 0.622, 0.709):
-        strip(half, "LAMP_FRONT", True, span(x, x + 0.056, 2), 0.819, 0.018, 0.006, 0.8, 0.5)
+        strip(half, "LAMP_FRONT", True, span(x, x + 0.056, 2), 0.882, 0.015, 0.006, 0.8, 0.5)
     # Pilotos: línea de luz sobre la tulipa oscura.
-    strip(half, "LAMP_REAR", False, span(0.385, 0.800, 9), 0.942, 0.013, 0.003, 1.0, 1.0)
-    strip(half, "LAMP_REAR", False, span(0.385, 0.800, 9), 0.911, 0.007, 0.003, 0.8, 0.8)
-    strip(half, "LAMP_REAR", False, span(0.60, 0.76, 4), 0.548, 0.018, 0.004, 0.5, 0.4)
+    strip(half, "LAMP_REAR", False, span(0.385, 0.800, 9), 0.992, 0.013, 0.003, 1.0, 1.0)
+    strip(half, "LAMP_REAR", False, span(0.385, 0.800, 9), 0.963, 0.007, 0.003, 0.8, 0.8)
+    strip(half, "LAMP_REAR", False, span(0.60, 0.76, 4), 0.578, 0.018, 0.004, 0.5, 0.4)
     for name, z in (("DOOR_FRONT", -0.145), ("DOOR_REAR", -0.935)):
         y = crease(z) - 0.062
         side_plate(half, "TRIM", z, y, 0.098, 0.0175, 0.0015, 0.12, -0.022)
@@ -1163,7 +1170,7 @@ def build_details(half):
 def build_mirrors(half):
     """Carcasa en gota: morro afilado delante, luna plana detrás, mitad inferior negra y pie fino."""
     rows, columns = 9, 12
-    cx, cy, cz = 0.930, 1.158, 0.790
+    cx, cy, cz = 0.940, 1.205, 0.780
 
     def point(i, j):
         """i: de la raíz (0) a la punta; j: del canto trasero de arriba, por delante, al de abajo."""
@@ -1176,7 +1183,7 @@ def build_mirrors(half):
         else:
             v, w = sincos(PI / 2 - PI * (j - 1) / (columns - 2))
             v = v * (1.12 - 0.12 * v * v)
-        return (cx + 0.092 * u, cy + 0.058 * v * slim + 0.012 * u,
+        return (cx + 0.082 * u, cy + 0.058 * v * slim + 0.012 * u,
                 cz + 0.088 * w * slim * (1 - 0.12 * u) - 0.026 * u * u - 0.020 * u)
 
     grid = [[point(i, j) for j in range(columns + 1)] for i in range(rows + 1)]
@@ -1201,20 +1208,20 @@ def build_mirrors(half):
         half.polygon("MIRROR", flat_face(back, (0.0, 0.0, -1.0), 0.04))
     for i, side in ((0, -1.0), (rows, 1.0)):
         half.polygon("TRIM", [(p, (side, 0.0, 0.0), 0.6) for p in grid[i]])
-    rounded_block(half, "TRIM", (0.838, 1.098, 0.775), (0.056, 0.011, 0.028), shade=0.7, rows=6, columns=10)
+    rounded_block(half, "TRIM", (0.855, 1.147, 0.765), (0.045, 0.011, 0.028), shade=0.7, rows=6, columns=10)
 
 
 def build_spoiler(half):
     """Alerón corto: un labio que prolonga el techo sobre la luneta."""
-    xs = steps([(0.0, 6), (0.45, 6), (0.575, 0)])
+    xs = steps([(0.0, 6), (0.45, 6), (0.600, 0)])
     section = [(0.0, 0.010), (0.10, 0.010), (0.20, 0.003), (0.265, -0.006), (0.275, -0.016), (0.255, -0.026),
                (0.14, -0.034), (0.02, -0.040)]
     rows = []
     for x in xs:
-        t = x / 0.575
+        t = x / 0.600
         t4 = t * t * t * t
         shrink = 1 - 0.55 * t4 * t4
-        back = -1.640 + 0.12 * x * x
+        back = -1.705 + 0.12 * x * x
         roof = ROOFLINE(back) - 0.085 * x * x
         slope = 0.135
         row = []
@@ -1251,7 +1258,7 @@ def build_rails(half):
     for z in stations:
         t = min((0.02 - z) / 0.12, (z + 1.62) / 0.12)
         rise = ease(clamp(t, 0.0, 1.0))
-        x = 0.575 - 0.045 * ease((-0.9 - z) / 1.0) - 0.03 * ease((z + 0.5) / 0.8)
+        x = 0.600 - 0.045 * ease((-0.9 - z) / 1.0) - 0.03 * ease((z + 0.5) / 0.8)
         lo, hi = 1.2, 1.7
         for _ in range(40):
             mid = (lo + hi) / 2
@@ -1311,19 +1318,22 @@ def build_underbody(half):
 
 def build_interior(half):
     up = (0.0, 1.0, 0.0)
-    deck = [(0.0, 1.00), (0.70, 0.80), (0.76, 0.40), (0.76, -1.50), (0.66, -1.95), (0.0, -2.02)]
-    half.polygon("INTERIOR", [((x, 1.045, z), up, 0.5) for x, z in deck])
+    deck = [(0.0, 1.16), (0.70, 1.10), (0.77, 0.80), (0.76, -1.50), (0.66, -1.95), (0.0, -2.02)]
+    half.polygon("INTERIOR", [((x, 1.092, z), up, 0.5) for x, z in deck])
+    # Mampara: tapa el vano del motor visto desde dentro.
+    half.polygon("INTERIOR", [((x, y, 1.19), (0.0, 0.0, -1.0), 0.5)
+                              for x, y in ((0.0, 0.70), (0.80, 0.70), (0.80, 1.105), (0.40, 1.140), (0.0, 1.148))])
     # Techo interior (cortinilla cerrada): oscuro por las dos caras.
-    zs, xs = (0.12, -0.35, -0.80, -1.20), (0.0, 0.25, 0.50)
+    zs, xs = (0.12, -0.35, -0.80, -1.20), (0.0, 0.30, 0.62)
     for z0, z1 in zip(zs, zs[1:]):
         for x0, x1 in zip(xs, xs[1:]):
             for side in (1.0, -1.0):
                 half.polygon("INTERIOR", [((x, ROOFLINE(z) - 0.095 * x * x - 0.045, z), (0.0, side, 0.0), 0.7)
                                           for x, z in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))])
-    rounded_block(half, "INTERIOR", (0.355, 1.06, 0.74), (0.345, 0.070, 0.16), rows=6, columns=12)
+    rounded_block(half, "INTERIOR", (0.355, 1.10, 0.70), (0.345, 0.070, 0.16), rows=6, columns=12)
     for z, h in ((-0.25, 0.19), (-1.12, 0.16)):
-        rounded_block(half, "INTERIOR", (0.36, 1.09, z), (0.22, h - 0.02, 0.055), tilt=-0.22, rows=6, columns=12)
-        rounded_block(half, "INTERIOR", (0.36, 1.08 + h + 0.035, z - 0.055), (0.125, 0.062, 0.045), tilt=-0.15,
+        rounded_block(half, "INTERIOR", (0.36, 1.12, z), (0.22, h - 0.02, 0.055), tilt=-0.22, rows=6, columns=12)
+        rounded_block(half, "INTERIOR", (0.36, 1.10 + h + 0.035, z - 0.055), (0.125, 0.062, 0.045), tilt=-0.15,
                       rows=6, columns=10)
 
 
@@ -1359,8 +1369,7 @@ def build_tire(half, name, zc):
     for g in (0.034, -0.034):
         profile += [(r, g + 0.006, 1.0, 0.0, 1.0), (r - 0.007, g + 0.004, 1.0, 0.0, 0.25),
                     (r - 0.007, g - 0.004, 1.0, 0.0, 0.25), (r, g - 0.006, 1.0, 0.0, 1.0)]
-    profile += [(r - 0.001, -(hw - 0.036), 1.0, -0.1, 1.0), (0.345, -(hw - 0.006), 0.4, -0.9, 0.8),
-                (RIM_R, -(hw - 0.015), 0.0, -1.0, 0.6)]
+    profile += [(r - 0.001, -(hw - 0.036), 1.0, -0.1, 1.0), (RIM_R, -(hw - 0.015), 0.0, -1.0, 0.6)]
     revolve(half, name, zc, [(a, cx + b, c, d, e) for a, b, c, d, e in profile])
 
 
@@ -1453,7 +1462,7 @@ def shadow_alpha(x, z):
 
 def build_shadow(mesh):
     rx, rz = WIDTH / 2 * 1.12, LENGTH / 2 * 1.12
-    nx, nz = 14, 36
+    nx, nz = 12, 30
     rows = []
     for i in range(nz + 1):
         z = -rz + 2 * rz * i / nz
@@ -1483,11 +1492,11 @@ def material_for(name):
     if name in ("SUNROOF", "WINDSHIELD", "REAR_WINDOW") or name.startswith("WINDOW_"):
         return {"pbrMetallicRoughness": pbr(GLASS, 0.0, 0.03), "alphaMode": "BLEND", "doubleSided": True}
     if name.startswith("TIRE_"):
-        return {"pbrMetallicRoughness": pbr(TIRE, 0.0, 0.9), "alphaMode": "OPAQUE"}
+        return {"pbrMetallicRoughness": pbr(TIRE, 0.0, 0.55), "alphaMode": "OPAQUE"}
     if name.startswith("RIM_"):
         return {"pbrMetallicRoughness": pbr(RIM, 0.60, 0.24), "alphaMode": "OPAQUE"}
     if name == "TRIM":
-        return {"pbrMetallicRoughness": pbr([0.035, 0.037, 0.04, 1.0], 0.0, 0.7), "alphaMode": "OPAQUE"}
+        return {"pbrMetallicRoughness": pbr([0.075, 0.079, 0.084, 1.0], 0.0, 0.55), "alphaMode": "OPAQUE"}
     if name == "INTERIOR":
         return {"pbrMetallicRoughness": pbr([0.02, 0.021, 0.023, 1.0], 0.0, 0.9), "alphaMode": "OPAQUE"}
     if name == "LAMP_FRONT":
