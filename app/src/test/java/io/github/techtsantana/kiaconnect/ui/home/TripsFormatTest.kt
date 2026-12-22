@@ -56,5 +56,27 @@ class TripsFormatTest {
         assertTrue(blocks.none { it.title.contains("2020") })
     }
 
+    /** CA20 de #37: «Desde siempre» llega por meses; los periodos 0 y 1 tienen rótulo y el 2 no se interpreta. */
+    @Test
+    fun monthlyBlocks() {
+        val allTime = success(
+            KiaResponseParser.parseDrivingHistory(Fixtures.read("drvhistory_alltime_months.json"), DrivingPeriod.ALL_TIME),
+        )
+        val months = TripsFormat.history(allTime).drop(2)
+        assertEquals(listOf("Mes", "Mes"), months.map { it.title })
+        assertEquals(listOf("Mes: enero de 2020", "Mes: febrero de 2020"), months.map { "${it.rows[0].label}: ${it.rows[0].value}" })
+        assertEquals("30 $UNVERIFIED", months[0].rows[1].value)
+
+        val periods = success(
+            KiaResponseParser.parseDrivingHistory(Fixtures.read("drvhistory_30d_periods.json"), DrivingPeriod.LAST_30_DAYS),
+        )
+        val blocks = TripsFormat.history(periods)
+        val labels = blocks.take(3).map { it.rows[0].value }
+        assertEquals("total", labels[0])
+        assertEquals("media por día con datos (sin verificar)", labels[1])
+        assertEquals("código 2", labels[2])
+        assertEquals(listOf("Día", "Día"), blocks.drop(3).map { it.title })
+    }
+
     private fun <T> success(result: ApiResult<T>): T = (result as ApiResult.Success).value
 }
