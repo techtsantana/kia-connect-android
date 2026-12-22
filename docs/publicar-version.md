@@ -27,7 +27,8 @@ contrasta una vez con su keystore antes de la primera publicación.
 
 ## Pasos
 
-Las órdenes son de PowerShell, salvo la del certificado.
+Las órdenes son de PowerShell, salvo la del certificado. Los bloques `& { … }` se pegan enteros: así, si algo falla, se para todo el bloque también en una
+consola. Un error en rojo significa parar y mirar, no seguir con el paso siguiente.
 
 ```powershell
 $repo = 'techtsantana/kia-connect-android'
@@ -48,9 +49,15 @@ if ($sha -cnotmatch '^[0-9a-f]{40}$') { throw 'Hace falta el SHA completo' }
 3. **Comprobar el APK firmado.** Es para la prueba en el móvil de Tomás; no se publica.
 
    ```powershell
-   gh run view $run -R $repo --json headSha,headBranch,event,status,conclusion
-   gh run download $run -R $repo -n kia-connect-release-apk -D $dir
-   (Get-FileHash "$dir\app-release.apk" -Algorithm SHA256).Hash.ToLower()
+   & {
+     $ErrorActionPreference = 'Stop'
+     if (Test-Path "$dir\app-release.apk") { throw 'La carpeta ya tiene un APK: usa una vacía' }
+     gh run view $run -R $repo --json headSha,headBranch,event,status,conclusion
+     if ($LASTEXITCODE -ne 0) { throw 'No se ha podido leer el run' }
+     gh run download $run -R $repo -n kia-connect-release-apk -D $dir
+     if ($LASTEXITCODE -ne 0) { throw 'No se ha podido descargar el APK' }
+     (Get-FileHash "$dir\app-release.apk" -Algorithm SHA256 -ErrorAction Stop).Hash.ToLower()
+   }
    ```
 
    Tiene que cumplirse todo:
@@ -70,20 +77,27 @@ if ($sha -cnotmatch '^[0-9a-f]{40}$') { throw 'Hace falta el SHA completo' }
    Si algo falla, no se publica: se arregla en otro PR y se empieza de nuevo.
 
 5. **Notas finales y borrador.** Las notas se leen **del commit `$sha`**, no de la carpeta de trabajo, y se guardan fuera del repo con los dos valores puestos.
-   La primera línea hace que PowerShell 5.1 lea bien los acentos; las llaves de `${sha}` son necesarias, porque van seguidas de dos puntos:
+   El borrador solo se crea si todo lo anterior ha ido bien. `OutputEncoding` hace que PowerShell 5.1 lea bien los acentos; las llaves de `${sha}` son
+   necesarias, porque van seguidas de dos puntos:
 
    ```powershell
-   [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
-   $notas = "$dir\notas.md"
-   $apk   = (Get-FileHash "$dir\app-release.apk" -Algorithm SHA256).Hash.ToLower()
-   git -C $clon fetch origin main
-   $lineas = git -C $clon show "${sha}:docs/releases/v$v.md"
-   if ($LASTEXITCODE -ne 0) { throw 'No se han podido leer las notas de ese commit' }
-   $texto = ($lineas -join "`n") + "`n"
-   $texto = $texto.Replace('{{COMMIT}}', $sha).Replace('{{SHA256_APK}}', $apk)
-   if ($texto.Contains('{{')) { throw 'Queda una marca sin sustituir' }
-   [IO.File]::WriteAllText($notas, $texto)
-   gh release create "v$v" --draft --target $sha --title "Lector KC $v" --notes-file $notas -R $repo
+   & {
+     $ErrorActionPreference = 'Stop'
+     [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
+     if ($sha -cnotmatch '^[0-9a-f]{40}$') { throw 'Hace falta el SHA completo' }
+     $notas = "$dir\notas.md"
+     $apk = (Get-FileHash "$dir\app-release.apk" -Algorithm SHA256 -ErrorAction Stop).Hash.ToLower()
+     git -C $clon fetch origin main
+     if ($LASTEXITCODE -ne 0) { throw 'No se ha podido actualizar el clon' }
+     $lineas = git -C $clon show "${sha}:docs/releases/v$v.md"
+     if ($LASTEXITCODE -ne 0) { throw 'No se han podido leer las notas de ese commit' }
+     $texto = ($lineas -join "`n") + "`n"
+     $texto = $texto.Replace('{{COMMIT}}', $sha).Replace('{{SHA256_APK}}', $apk)
+     if ($texto.Contains('{{')) { throw 'Queda una marca sin sustituir' }
+     [IO.File]::WriteAllText($notas, $texto)
+     gh release create "v$v" --draft --target $sha --title "Lector KC $v" --notes-file $notas -R $repo
+     if ($LASTEXITCODE -ne 0) { throw 'gh ha fallado: mira si el borrador existe antes de repetir' }
+   }
    ```
 
 6. **Comprobar el borrador:**
@@ -92,7 +106,7 @@ if ($sha -cnotmatch '^[0-9a-f]{40}$') { throw 'Hace falta el SHA completo' }
    gh release view "v$v" -R $repo --json isDraft,targetCommitish,name,body,assets
    ```
 
-   `isDraft` = `true`, `targetCommitish` = `$sha`, el título, el texto igual a `$notas` (los finales de línea pueden variar) y **ningún fichero adjunto**.
+   `isDraft` = `true`, `targetCommitish` = `$sha`, el título, el texto igual a `$dir\notas.md` (los finales de línea pueden variar) y **ningún fichero adjunto**.
    Si no coincide: borrar ese borrador (`gh release delete "v$v" --yes -R $repo`) y volver al paso 5. `--yes` quita la pregunta de confirmación: solo se
    usa con un borrador (`isDraft` = `true`) o con el OK de Tomás.
 
@@ -105,7 +119,7 @@ if ($sha -cnotmatch '^[0-9a-f]{40}$') { throw 'Hace falta el SHA completo' }
    4. **Si da error**, no repetirlo a ciegas: mirar `isDraft`. Con `false`, ya está publicada. Con `true`, volver al punto 2 y reintentar una vez. Si vuelve a
       fallar, o no se puede leer, parar y avisar.
 
-8. **Comprobar la etiqueta**, que GitHub crea al publicar: `git ls-remote --tags origin "v$v"` tiene que dar `$sha`. Si no, avisar a Tomás enseguida.
+8. **Comprobar la etiqueta**, que GitHub crea al publicar: `git -C $clon ls-remote --tags origin "v$v"` tiene que dar `$sha`. Si no, avisar a Tomás enseguida.
 
 9. **Cerrar las issues** de la versión con el enlace. Tomás guarda su copia del APK: el artefacto caduca a los 30 días.
 

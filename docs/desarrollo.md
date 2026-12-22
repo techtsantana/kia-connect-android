@@ -18,6 +18,8 @@ Hace falta:
 - JDK 17, `bash` y `sha256sum`.
 - Android SDK con la plataforma `android-37.1` y las Build-tools 37.0.0, y `ANDROID_HOME` apuntando a él.
 
+Son órdenes de `bash`. **Pega cada bloque por separado** y espera a que termine: los dos últimos piden la contraseña.
+
 ```bash
 git clone https://github.com/techtsantana/kia-connect-android.git
 cd kia-connect-android
@@ -26,21 +28,28 @@ git checkout <etiqueta>    # una de las que salen en Releases
 # 1. Pruebas y APK sin firmar
 ./gradlew testDebugUnitTest assembleRelease
 sin_firmar=$(ls app/build/outputs/apk/release/*.apk)
+```
 
+```bash
 # 2. Tu clave, una sola vez y fuera del repo. keytool pide la contraseña
 keytool -genkeypair -storetype PKCS12 -keystore ~/lector-kc.p12 -alias lector-kc \
   -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Lector KC propio"
+```
 
-# 3. Firmar y comprobar. La contraseña entra por una variable, nunca en la orden
+```bash
+# 3. Firmar, comprobar e instalar encima por ADB, solo si todo ha ido bien. Las llaves hacen que el bloque se lea entero antes de pedir la contraseña,
+#    que entra por una variable y nunca en la orden
+{
+printf 'Contraseña de la clave (no se ve al escribir): '
 read -rs KIA_RELEASE_STORE_PASSWORD && export KIA_RELEASE_STORE_PASSWORD
+echo
 comprobado=no
 bash .github/scripts/sign-release-apk.sh "$sin_firmar" ~/lector-kc.apk ~/lector-kc.p12 lector-kc \
   && bash .github/scripts/verify-release-apk.sh ~/lector-kc.apk ~/lector-kc.p12 lector-kc \
   && comprobado=si
 unset KIA_RELEASE_STORE_PASSWORD
-
-# 4. Instalar encima de la versión anterior, por ADB, solo si la comprobación ha ido bien
 if [ "$comprobado" = si ]; then adb install -r ~/lector-kc.apk; else echo "No lo instales: la firma o la comprobación han fallado"; fi
+}
 ```
 
 - **Guarda la clave y su contraseña en un sitio seguro y con copia.** Sin ella no podrás actualizar: habrá que desinstalar, y se pierden la sesión y el perfil.

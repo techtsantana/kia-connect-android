@@ -83,8 +83,8 @@ GitHub/Google/Gradle en lectura.
 |---|---|---|---|
 | Licencia de la librería | MIT, © 2021 Fuat Akgun | `gh api repos/Hyundai-Kia-Connect/hyundai_kia_connect_api/contents/LICENSE` → «MIT License / Copyright (c) 2021, Fuat Akgun» | **verificado** |
 | X-Fingerprint HMAC con piezas por marca, que rotan con las versiones de la app | sí | Algoritmo de la firma en `hyundai_kia_connect_api` | **verificado**. Este plan no contiene ningún valor |
-| Host región 1 Kia y service-id | sí (el host está en `KiaEuEndpoints.kt`; el identificador no se copia) | `kia_src/KiaUvoApiEU.py` | **verificado** |
-| CCI API Kia | sí (el host está en `KiaEuEndpoints.kt`) | `KiaUvoApiEU.py:166` | **verificado** |
+| Host región 1 Kia | sí (está en `KiaEuEndpoints.kt`) | Código de `hyundai_kia_connect_api` | **verificado** |
+| CCI API Kia | sí (el host está en `KiaEuEndpoints.kt`) | Código de `hyundai_kia_connect_api` | **verificado** |
 | Detección del bloqueo WAF («abusing») | sí | `KiaUvoApiEU.py:266-268` | **verificado** |
 | Refresh por `/auth/v2/token-refresh` | sí | `KiaUvoApiEU.py:417` | **verificado** |
 | Estado cacheado `ccs2/carstatus/latest` y forzado `ccs2/carstatus` | sí | `KiaUvoApiEU.py:492` y `:587` | **verificado** |

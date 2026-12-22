@@ -565,7 +565,7 @@ class AccountSecrets(private val store: SecureStore) {
 ### Red — `data/net/` (sin `android.*`)
 
 ```kotlin
-/** Bases de los tres hosts. PRODUCTION: valores de KiaUvoApiEU.py:105-106,112,166 @125bf82 (https). */
+/** Bases de los tres hosts, con https. */
 class KiaEuEndpoints(val idpBase: HttpUrl, val cciBase: HttpUrl, val ccapiBase: HttpUrl) {
     companion object { val PRODUCTION: KiaEuEndpoints }
 }
@@ -842,7 +842,7 @@ Reglas para el implementer:
 - `gitleaks-canary.sh <config>`:
   1. Crea `$(mktemp -d)` y genera **en ejecución, con aleatoriedad del runner**: un JSON con `fingerprintSecret` (11
      alfanuméricos **distintos**) y `stampKeyBase64` (base64 de 50 bytes de `openssl rand`); un `.py` con un triplete
-     `("<11>", "<11>", "<10>")` de caracteres distintos y un `CFB = base64.b64decode(\n    "<base64 de 50 bytes>"\n)`;
+     `("<11>", "<11>", "<10>")` de caracteres distintos y una asignación con un base64 de 50 bytes en otra línea;
      un `.kt` con un UUID aleatorio (`/proc/sys/kernel/random/uuid`); un JSON con `"cciPackageId": "com.<8 letras
      aleatorias>.app"` (S5); y `mixto.py` con un triplete `("TESTpiece001", "<11 distintos>", "<10 distintos>")`, que
      **debe** detectarse (S6).
@@ -990,7 +990,7 @@ run (paso 16).
    `logoutClearsEverything`. · patrón: `data/secure/DataStoreSecureStore.kt:28-43` (`get` con solo `IOException`) ·
    test: `DataStoreSecureStoreTest.storedEntriesListsPresentBlobsWithoutDecrypting`,
    `…storedEntriesIoErrorIsNull` y `AccountSecretsTest.saveDeviceIdOverridesRandom` (CA10).
-10. **Cliente HTTP** — `KiaEuEndpoints` (copiar los 3 hosts de las líneas citadas de upstream **sin escribirlos en
+10. **Cliente HTTP** — `KiaEuEndpoints` (los 3 hosts, **sin escribirlos en
     ningún comentario, documento, commit ni informe** más allá de esa constante: Q-T2, revisión 3),
     `KiaHttpClientFactory`, `InMemoryCookieJar` y `CallAwait`. · patrón: sin precedente en el repo; la API de OkHttp
     5.5.1 · test: `KiaHttpClientFactoryTest` (CA11) e `InMemoryCookieJarTest`.
