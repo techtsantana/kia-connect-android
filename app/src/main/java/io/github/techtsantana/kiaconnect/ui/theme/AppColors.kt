@@ -45,6 +45,8 @@ class Palette(
     val carTire: Long,
     val carRim: Long,
     val carGhostAlpha: Float,
+    val carStatusTint: Float,
+    val carFloor: Long,
     /** Naranja del escalón LOW (#29), entre `problem` y `warning`. */
     val caution: Long,
     /** Opacidad de la barra inferior sobre el degradado (#29; antes una constante de HomeNavigationBar.kt). */
@@ -79,6 +81,8 @@ object AppColors {
         carTire = 0xFF16191C,
         carRim = 0xFFB9C3CB,
         carGhostAlpha = 0.28f,
+        carStatusTint = 0f,
+        carFloor = 0L,
         caution = 0xFFFF9A4D,
         barAlpha = 0.92f,
     )
@@ -106,6 +110,8 @@ object AppColors {
         carTire = 0xFF202428,
         carRim = 0xFFA9B4BD,
         carGhostAlpha = 0.30f,
+        carStatusTint = 0f,
+        carFloor = 0L,
         caution = 0xFFA54A00,
         barAlpha = 0.92f,
     )

@@ -200,6 +200,10 @@ object DashboardFormat {
         else -> GaugeBadge.NONE
     }
 
+    const val CAR_NOTICE = ""
+
+    fun carNotice(load: Load<*>): String? = if (load == Load.Idle) CAR_NOTICE else null
+
     /** «hace 12 min» y «21/12/2026 10:32» (#29); sin hora, [StatusFormat.UNKNOWN_TIME] y null. */
     fun freshness(updatedAt: Instant?, nowMillis: Long, zone: ZoneId): Freshness {
         if (updatedAt == null) return Freshness(StatusFormat.UNKNOWN_TIME, null)

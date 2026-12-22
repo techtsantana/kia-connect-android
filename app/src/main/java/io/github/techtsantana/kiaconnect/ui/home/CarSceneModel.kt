@@ -35,7 +35,21 @@ data class ScreenPoint(val x: Float, val y: Float, val facing: Boolean)
  * su estado y el giro inicial. Sin `android.*` ni Filament: se prueba en JVM. Los anclajes salen del modelo generado por
  * `tools/car-model/generate_car_glb.py` (CarModelGlbTest comprueba que caen sobre su pieza).
  */
+data class FloorEllipse(val cx: Float, val cy: Float, val rx: Float, val ry: Float)
+
 object CarSceneModel {
+    const val PRIMER = 0xFF7E858CL
+
+    fun floorEllipse(aspect: Float, camera: OrbitCamera = OrbitCamera(0f)): FloorEllipse =
+        project(TARGET, TARGET, camera, aspect).let { FloorEllipse(it.x, it.y, 0.1f, 0.1f) }
+
+    fun unknownColor(part: CarPart, palette: Palette): Long = baseColor(part, palette)
+
+    fun tinted(palette: Palette, level: StatusLevel): Long = if (level == StatusLevel.OK) 0L else palette.carPaint
+
+    fun looks(states: Map<CarPart, PartState>, palette: Palette, hasReading: Boolean): Map<CarPart, PartLook> =
+        if (hasReading) emptyMap() else CarPart.entries.associateWith { look(it, states[it], palette) }
+
     /** Tres cuartos delantero izquierdo. */
     const val DEFAULT_YAW = 35f
     const val DEG_PER_DP = 0.5f

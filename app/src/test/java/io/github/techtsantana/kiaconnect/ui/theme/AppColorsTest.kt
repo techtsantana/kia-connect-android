@@ -214,6 +214,48 @@ class AppColorsTest {
         for ((name, palette) in palettes()) assertTrue("$name: barAlpha", palette.barAlpha in 0.85f..1f)
     }
 
+    /** CA8 de #30: pintura blanca, la misma en los dos temas, con margen para no quemarse. */
+    @Test
+    fun carPaintIsWhiteWithHeadroom() {
+        assertEquals(AppColors.Dark.carPaint, AppColors.Light.carPaint)
+        for ((name, palette) in palettes()) {
+            val paint = palette.carPaint
+            assertEquals("$name: opaca", 0xFFL, (paint shr 24) and 0xFF)
+            val linear = AppColors.toLinear(paint)
+            val luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+            assertTrue("$name: luminancia $luminance", luminance in 0.70..0.80)
+            val r = (paint shr 16) and 0xFF
+            val g = (paint shr 8) and 0xFF
+            val b = paint and 0xFF
+            assertTrue("$name: croma", kotlin.math.abs(r - g) <= 8 && kotlin.math.abs(g - b) <= 8)
+        }
+    }
+
+    /** CA8 de #30. */
+    @Test
+    fun carStatusTintInRange() {
+        for ((name, palette) in palettes()) assertTrue("$name: carStatusTint", palette.carStatusTint in 0.2f..0.6f)
+    }
+
+    /** CA19 de #30: óvalo de suelo sutil en el tema oscuro y ninguno en el claro. */
+    @Test
+    fun carFloorOnlyDark() {
+        val dark = AppColors.Dark
+        val alpha = (dark.carFloor shr 24) and 0xFF
+        assertTrue("Dark: alfa $alpha", alpha in 0x1AL..0x40L)
+        for ((stop, bg) in mapOf("backgroundTop" to dark.backgroundTop, "backgroundBottom" to dark.backgroundBottom)) {
+            val ratio = AppColors.contrast(AppColors.composite(dark.carFloor, alpha / 255f, bg), bg)
+            assertTrue("Dark: suelo sobre $stop = $ratio", ratio in 1.15..1.6)
+        }
+        assertEquals("Light: sin óvalo", 0L, (AppColors.Light.carFloor shr 24) and 0xFF)
+    }
+
+    /** CA22 de #30: las ventanillas con estado se pintan como el cristal del modelo. */
+    @Test
+    fun carGlassMatchesModel() {
+        for ((name, palette) in palettes()) assertEquals(name, 0xC71C2126L, palette.carGlass)
+    }
+
     private fun palettes(): List<Pair<String, Palette>> = listOf("Dark" to AppColors.Dark, "Light" to AppColors.Light)
 
     private fun texts(palette: Palette): Map<String, Long> =
