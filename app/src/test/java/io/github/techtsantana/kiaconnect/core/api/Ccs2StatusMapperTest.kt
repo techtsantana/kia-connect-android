@@ -211,6 +211,7 @@ class Ccs2StatusMapperTest {
             ),
             warnings = Warnings(null, null, null, null),
             drivingState = DrivingState(null, null, null, null, null, null),
+            unusedFields = UnusedFields(emptyMap(), hidden = 0, truncated = false),
             notReported = StatusField.entries.toSet(),
             raw = JsonObject(emptyMap()),
         )

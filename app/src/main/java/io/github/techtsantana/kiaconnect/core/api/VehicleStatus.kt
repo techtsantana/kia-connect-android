@@ -37,6 +37,8 @@ data class VehicleStatus(
     val climate: Climate,
     val warnings: Warnings,
     val drivingState: DrivingState,
+    /** Nombres de los campos recibidos que la app no usa (#36), sin valores. */
+    val unusedFields: UnusedFields,
     /**
      * Campos opcionales que no llegan (#20): su ruta no existe en `state.Vehicle` o vale `null`. Una clave presente con
      * un valor que no se entiende no está aquí: es «sin lectura».
@@ -51,7 +53,7 @@ data class VehicleStatus(
             "fuel=$fuel, range=$range, doors=$doors, windows=$windows, hoodOpen=$hoodOpen, " +
             "trunkOpen=$trunkOpen, sunroofOpen=$sunroofOpen, lights=$lights, tires=$tires, " +
             "battery12v=$battery12v, climate=$climate, warnings=$warnings, drivingState=$drivingState, " +
-            "notReported=$notReported, raw=<omitido>)"
+            "unusedFields=$unusedFields, notReported=$notReported, raw=<omitido>)"
 }
 
 /** Campos opcionales cuya clave puede no llegar según el coche (#20, ampliados en #36). */

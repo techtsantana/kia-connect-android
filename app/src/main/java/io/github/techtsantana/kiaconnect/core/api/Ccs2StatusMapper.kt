@@ -44,6 +44,7 @@ internal object Ccs2StatusMapper {
         climate = climate(state),
         warnings = warnings(state),
         drivingState = drivingState(state),
+        unusedFields = UnusedFields.of(state),
         notReported = notReported(state),
         raw = state,
     )
