@@ -531,7 +531,7 @@ peticiones, permisos, dependencias ni subida de versión.
   `Open` es «Abierta o entreabierta (nivel N)»: no hay tabla de niveles para Europa.
 - **«Campos sin interpretar»** (`HomeSection.UNUSED_FIELDS`, botón en Ajustes): `UnusedFields.of` recorre el estado al mapear y guarda **nombres, nunca valores**, en tres grupos
   (`UNKNOWN`, `ELECTRIC` para `Green` y `LOCATION`). Un nombre sale solo si todas sus palabras están en `FieldVocabulary` (231, lista cerrada); el resto solo suma en `hidden`. Límites: 12
-  niveles y 400 nombres o 400 ocultos (`truncated`). Ventana segura, sin peticiones y sin copiar. **Los nombres recibidos no van a issues, PR, commits ni documentos.**
+  niveles y 400 nombres o 400 ocultos (`truncated`). Sin lista, `noListLine` dice si falta leer, se está leyendo o falló (al actualizar «Estado», la lista anterior no se conserva). Ventana segura, sin peticiones y sin copiar. **Los nombres recibidos no van a issues, PR, commits ni documentos.**
 - **«Ficha del coche»** (`VehicleDetails`, tarjeta de Ajustes con `VehicleDetailsFormat`): año del modelo y fecha de alta sin hora, saneados. Decisión de Tomás del 2026-12-22: van cifrados en
   `SELECTED_VEHICLE` v2 y **el color no se lee, ni se guarda, ni se enseña**. `details` es `null` solo en una ficha v1: la tarjeta pide elegir el coche otra vez (1 petición). **Añadir una
   clave a la ficha exige subir la versión** y seguir leyendo las anteriores, porque `decode` rechaza lo que no conoce.
@@ -545,10 +545,12 @@ peticiones, permisos, dependencias ni subida de versión.
 - **Huecos conocidos (menores)**:
   - `StatusPathTest` no ve un recorrido del objeto con `state.values` o `state.entries`, ni una clave que llegue por esa vía. Hoy el mapper no lo hace.
   - `unusedFieldsOnlyInTheirScreen` solo mira `ui/` y no ve una desestructuración de `VehicleStatus`.
+  - El modo de conducción es texto del coche limitado por su forma (`DrivingState.cleanMode`: 16 caracteres como mucho, o un código de tres cifras), no por una lista, y
+    «Estado» admite capturas: un texto inesperado con esa forma se vería.
   - `FieldVocabulary` deja pasar claves hechas solo con palabras conocidas y una cifra como mucho (`FieldVocabularyTest.knownGap`; ver ADR-0012).
 - **No verificado** (Q-T36, pendiente). En dispositivo: el aspecto en los dos temas, la ventana segura y la miniatura de recientes de la sección nueva, la instalación encima y el paso
   real de ficha v1 a v2. Contra Kia: qué campos llegan, si la lista trae año y fecha, y qué significan los códigos y los niveles de ventanilla en Europa.
-- **Medido en CI** ([run 51185560096](https://github.com/techtsantana/kia-connect-android/actions/runs/51185560096)): 651 tests, 0 fallos; lint 0 errores y 7 avisos; permisos, componentes y
+- **Medido en CI** ([run 51190031102](https://github.com/techtsantana/kia-connect-android/actions/runs/51190031102)): 654 tests, 0 fallos; lint 0 errores y 7 avisos; permisos, componentes y
   módulos sin cambios.
 
 ### Pruebas reales
@@ -637,8 +639,8 @@ triplete (`kia-fingerprint-triplet`) **no dependen del nombre del campo**.
   (622 tests, 0 fallos; lint 0 errores y 7 avisos) sobre el código de `c057a5d`: https://github.com/techtsantana/kia-connect-android/actions/runs/51117495306
 - #36: `core/api/StatusPathTest`, `FieldVocabularyTest` y `UnusedFieldsTest`, `ui/home/UnusedFieldsFormatTest` y `VehicleDetailsFormatTest` (nuevos); ampliados `Ccs2StatusMapperTest`,
   `KiaResponseParserTest` (`vehicleDetailsAreNormalized`), `SelectedVehicleCodecTest` (v1, v2 y peor caso), `StatusFormatTest`, `AppViewModelTest`, `VehicleDataViewModelTest`
-  (`unusedFieldsMakesNoRequests`) y `core/UiRulesTest`. Último run verde (651 tests, 0 fallos; lint 0 errores y 7 avisos) sobre el código de `2f0c0e2`:
-  https://github.com/techtsantana/kia-connect-android/actions/runs/51185560096
+  (`unusedFieldsMakesNoRequests`) y `core/UiRulesTest`. Último run verde (654 tests, 0 fallos; lint 0 errores y 7 avisos) sobre el código de `761d6ad`:
+  https://github.com/techtsantana/kia-connect-android/actions/runs/51190031102
 - #21 (PR B), `ui/`: `ui/home/ChartFormatTest` (12 casos) y `ui/theme/AppColorsTest` (`markerMeetsGraphicContrast`); `core/UiRulesTest`
   con `ChartFormat.kt` en `viewModelsArePure`. Último run verde (482 tests, 0 fallos; lint sin errores; permisos y
   componentes del manifiesto sin cambios) sobre el código de `6547dad`:
@@ -795,5 +797,5 @@ Señal de problema: el workflow `APK Android` en rojo en `main`, o un APK que no
 
 ## Todavía no existe
 
-Copiar la vista en crudo, mapa embebido (descartado en #21), órdenes remotas (#23), interruptor de tema en la app, lectura forzada de vehículos sin CCS2 (`GET …/status` en formato antiguo, con su mapper; fuera de alcance de #7 y #20, #24) y `GET …/location` (fuera de alcance de #7), caché en disco de los datos del coche, trabajo en segundo plano, desglose del contador por tipo de petición, escalones de presión de neumáticos y de consumo (falta una referencia del coche), instalación en móviles de 32 bits (solo `arm64-v8a`), emulador o tests instrumentados para el motor 3D, carrocería según el coche (desde #30 es siempre un SUV genérico), color del coche elegible, color en la ficha del coche (solo llega un código sin tabla), datos de la batería de tracción y la carga (#39), puertas que se abren animadas, tests de UI de Compose (ADR-0006) e instrumentados, *certificate pinning*, APK en las releases y workflow de publicación (descartados en ADR-0011), licencias accesibles antes de iniciar sesión, aviso privado de vulnerabilidades, R8 en release, Dependabot,
+Copiar la vista en crudo, mapa embebido (descartado en #21), órdenes remotas (#23), interruptor de tema en la app, lectura forzada de vehículos sin CCS2 (`GET …/status` en formato antiguo, con su mapper; fuera de alcance de #7 y #20, #24) y `GET …/location` (fuera de alcance de #7), caché en disco de los datos del coche, trabajo en segundo plano, desglose del contador por tipo de petición, escalones de presión de neumáticos y de consumo (falta una referencia del coche), instalación en móviles de 32 bits (solo `arm64-v8a`), emulador o tests instrumentados para el motor 3D, carrocería según el coche (desde #30 es siempre un SUV genérico), color del coche elegible, color en la ficha del coche (hasta donde se sabe, solo llega un código sin tabla), datos de la batería de tracción y la carga (#39), puertas que se abren animadas, tests de UI de Compose (ADR-0006) e instrumentados, *certificate pinning*, APK en las releases y workflow de publicación (descartados en ADR-0011), licencias accesibles antes de iniciar sesión, aviso privado de vulnerabilidades, R8 en release, Dependabot,
 `gradle/verification-metadata.xml` (incluidas kotlinx-serialization y Filament: de Filament solo hay huellas por CI). El secret scanning y la push protection de GitHub sí están activados.

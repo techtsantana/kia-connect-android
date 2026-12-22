@@ -27,7 +27,7 @@ decidir cómo se separa la UI del núcleo, cuánto vive en memoria cada pantalla
   con `ClipData.Item.text` (nunca `coerceToText`), y un texto de más de `MAX_CHARS` no se convierte a `String`. Se
   borra siempre que se haya leído texto, salga bien o mal la importación: `clearPrimaryClip()` en API 28+; en 26-27 la
   pantalla pide al usuario que lo borre. El historial del portapapeles del teclado no se puede borrar.
-- **`SELECTED_VEHICLE`**: ficha mínima cifrada (`SelectedVehicleCodec`, JSON v1: `vehicleId`, `nickname`,
+- **`SELECTED_VEHICLE`**: ficha mínima cifrada (`SelectedVehicleCodec`, JSON v1 (v2 desde #36, ver la enmienda): `vehicleId`, `nickname`,
   `vehicleName`, `typeCode`, `ccs2`), **sin VIN, `raw`, año ni fecha de registro**. Se guarda bajo el `Mutex` de
   `SessionManager`, se borra con «Cerrar sesión» y al entrar con otro usuario (S3). Arrancar la app no hace peticiones.
   `AppRoute.Home` solo lleva la versión mínima (`SelectedVehicleCodec.minimal`).

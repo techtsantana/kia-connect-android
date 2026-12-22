@@ -17,7 +17,7 @@ Muestra:
 
 - En «Estado»: marcha y posición de la transmisión, modo de conducción, alimentación, modo de reposo, parabrisas térmico, indicador del purificador de aire, nivel
   del volante en el clima remoto y ventanillas abiertas o entreabiertas. Algunos salen como «código N», porque no se conoce qué significa cada número. **La app no
-  enseña el freno de estacionamiento**: la librería de referencia no lee ese dato.
+  enseña el freno de estacionamiento**: no tiene ese dato.
 - En Ajustes, la «Ficha del coche»: año del modelo y fecha de alta, si Kia los da. La fecha puede ser la del alta en el servicio, no la de matriculación. Si
   elegiste el coche con una versión anterior, pulsa «Cambiar de vehículo» y elígelo otra vez para verla (1 petición).
 - En Ajustes, «Campos sin interpretar»: los nombres de los campos que manda el coche y la app no usa, sin sus valores.

@@ -202,14 +202,17 @@ Textos cerrados:
 | Dónde | Texto |
 |---|---|
 | Filas de «Marcha y alimentación» | «Marcha» → «código N»; «Posición de aparcamiento de la transmisión» → «código N»; «Modo de conducción» → el texto, o «código N»; «Alimentación de accesorios» y «Alimentación IGN3» → «Encendida» / «Apagada»; «Modo de reposo» → «Activado» / «Desactivado» |
-| `DRIVING_NOTE` | «Es lo último que envió el coche y puede ser antiguo. No sirve para saber si está frenado, inmovilizado o apagado. La librería de referencia no lee el freno de estacionamiento, y los códigos no tienen una tabla conocida.» |
+| `DRIVING_NOTE` | «Es lo último que envió el coche y puede ser antiguo. No sirve para saber si está frenado, inmovilizado o apagado. La app no tiene el dato del freno de estacionamiento, y los códigos no tienen una tabla conocida.» |
 | Clima | «Parabrisas térmico» e «Indicador del purificador de aire» → «Encendido» / «Apagado»; «Nivel del volante en el clima remoto» → «nivel N» |
 | Ventanillas | Con nivel: «Abierta o entreabierta (nivel N)», con aviso como hoy. Sin nivel, igual que hoy |
 | Grupos de campos | «Sin interpretar», «Batería de tracción y carga» (ayuda: «La app los reconoce, pero todavía no los enseña.»), «Posición» (ayuda: «La app usa la de la pestaña Ubicación, no esta.») |
 | Ocultos | «N campos más tienen un nombre que la app no reconoce. No se enseña, por si llevara algún dato.» (con 1, en singular) |
 | Lista cortada | «Hay demasiados campos: la lista está incompleta.» Va arriba, antes de los grupos |
 | Cabecera de la pantalla | «Nombres de los campos que ha mandado el coche y la app no usa. Sin valores.» |
-| Sin estado leído | «Todavía no se ha leído el estado en esta visita. Esta pantalla no pide nada a Kia.» |
+| Sin estado leído | «Todavía no se ha leído el estado en esta visita. Abre «Estado» para leerlo: esta pantalla no pide nada a Kia.» |
+| Leyendo el estado | «Se está leyendo el estado. Si la lectura sale bien, la lista aparecerá aquí.» |
+| Falló la lectura | «La última lectura del estado ha fallado, y la lista sale de ella. Abre «Estado» para ver el motivo.» |
+| Kia no da el estado | «Kia no ha dado el estado de este coche en la última lectura, y la lista sale de él.» |
 | Sin nombres ni ocultos | «La app usa todos los campos recibidos.» |
 | Ficha | Título «Ficha del coche»; «Año del modelo», «Fecha de alta» (dd/MM/aaaa). Sin dato: «Kia no lo da, o no se entiende» |
 | Nota de la ficha | «Es la que dio Kia al elegir el coche. La fecha puede ser la del alta en el servicio, no la de matriculación.» |
@@ -400,3 +403,11 @@ Tras la segunda pasada: `Mon7` como ejemplo con cifra del hueco conocido (N1) y 
 - **`UnusedFieldsFormat.allUsed(fields)`**, que no estaba en el contrato: decide cuándo sale «La app usa todos los campos recibidos», para poder probar CA12b en JVM.
 - **La limpieza del modo de conducción** está en `DrivingState.cleanMode` y no en el mapper, porque CA1 no deja textos literales en él.
 - **`averageEconomy`** pasa a null sin ninguna de sus cuatro hojas ya en el paso 1, porque el mapper deja de leer el objeto. En pantalla no cambia nada.
+
+Tras la revisión:
+
+- **Texto sin lista según el caso** (`UnusedFieldsFormat.noListLine`): no leído, leyendo, sin dato o fallo. La lista anterior no se conserva al actualizar,
+  porque exigiría cambiar cómo se carga «Estado».
+- **`DRIVING_NOTE`** dice «La app no tiene el dato del freno de estacionamiento», en lugar de hablar de la librería (S6 fijaba el texto anterior).
+- **Modo de conducción**: un valor que no sea texto o número (p. ej. un booleano) sale «sin lectura» (`JsonPaths.textOrNumber`).
+- **Pruebas** `newFieldsAreNotCrossed` y `everyOptionalFieldChecksItsOwnPath`: detectan rutas cruzadas entre campos.
