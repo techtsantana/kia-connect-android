@@ -331,7 +331,7 @@ internal object Ccs2StatusMapper {
     private fun drivingState(state: JsonObject) = DrivingState(
         gearCode = state.code(StatusPath.GEAR_POSITION),
         parkingPositionCode = state.code(StatusPath.PARKING_POSITION),
-        drivingMode = DrivingState.cleanMode(JsonPaths.string(state.at(StatusPath.DRIVING_MODE))),
+        drivingMode = DrivingState.cleanMode(JsonPaths.textOrNumber(state.at(StatusPath.DRIVING_MODE))),
         accessoryOn = state.flag(StatusPath.ACCESSORY_POWER),
         ignition3On = state.flag(StatusPath.IGNITION3_POWER),
         sleepModeOn = state.flag(StatusPath.SLEEP_MODE),

@@ -49,8 +49,8 @@ object StatusFormat {
 
     /** Nota fija de «Marcha y alimentación» (#36): esos datos no sirven como garantía de seguridad. */
     const val DRIVING_NOTE = "Es lo último que envió el coche y puede ser antiguo. No sirve para saber si está frenado, " +
-        "inmovilizado o apagado. La librería de referencia no lee el freno de estacionamiento, y los códigos no tienen una " +
-        "tabla conocida."
+        "inmovilizado o apagado. La app no tiene el dato del freno de estacionamiento, y los códigos no tienen una tabla " +
+        "conocida."
 
     /**
      * Bloques en este orden: combustible, cierres, luces, neumáticos, 12 V, clima y avisos; y, solo si tienen filas,

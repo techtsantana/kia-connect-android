@@ -12,6 +12,20 @@ class NameSection(val title: String, val help: String?, val names: List<String>)
 object UnusedFieldsFormat {
     const val TRUNCATED = "Hay demasiados campos: la lista está incompleta."
 
+    const val NOT_READ = "Todavía no se ha leído el estado en esta visita. Abre «Estado» para leerlo: esta pantalla no pide nada a Kia."
+    const val READING = "Se está leyendo el estado. Si la lectura sale bien, la lista aparecerá aquí."
+    const val READ_FAILED = "La última lectura del estado ha fallado, y la lista sale de ella. Abre «Estado» para ver el motivo."
+    const val NO_DATA = "Kia no ha dado el estado de este coche en la última lectura, y la lista sale de él."
+
+    /** Por qué no hay lista, según la lectura de «Estado»; null si la hay. */
+    fun noListLine(status: Load<*>): String? = when (status) {
+        is Load.Loaded -> null
+        Load.Idle -> NOT_READ
+        Load.Loading -> READING
+        Load.NoData -> NO_DATA
+        is Load.Failed -> READ_FAILED
+    }
+
     /** Un apartado por grupo con nombres, en el orden de [FieldGroup]. */
     fun sections(fields: UnusedFields): List<NameSection> = FieldGroup.entries.mapNotNull { group ->
         val names = fields.names[group].orEmpty()

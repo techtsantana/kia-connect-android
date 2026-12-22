@@ -36,7 +36,7 @@ internal fun UnusedFieldsScreen(data: VehicleDataViewModel, onBack: () -> Unit, 
         item { BackTo(R.string.home_back_settings, onBack) }
         item { ScreenTitle(stringResource(R.string.unused_title)) }
         if (fields == null) {
-            item { StatusText(stringResource(R.string.unused_not_read)) }
+            UnusedFieldsFormat.noListLine(status)?.let { line -> item { StatusText(line) } }
         } else {
             item { StatusText(stringResource(R.string.unused_header)) }
             UnusedFieldsFormat.truncatedLine(fields)?.let { line -> item { StatusText(line) } }

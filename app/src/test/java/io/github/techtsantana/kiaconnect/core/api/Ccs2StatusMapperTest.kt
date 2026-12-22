@@ -365,6 +365,53 @@ class Ccs2StatusMapperTest {
         for (bad in listOf(null, "", "1234", "a".repeat(17), "Eco\nX", "¿Eco?", "a@b.c")) {
             assertNull(DrivingState.cleanMode(bad))
         }
+
+        // En el estado: texto o número; un booleano llega, pero sin lectura.
+        fun mode(value: String) = Ccs2StatusMapper.map(only("Chassis.DrivingMode.State", value))
+        assertEquals("Eco", mode("\"Eco\"").drivingState.drivingMode)
+        assertEquals("3", mode("3").drivingState.drivingMode)
+        for (bad in listOf("true", "false", "{}", "[1]")) {
+            assertNull(bad, mode(bad).drivingState.drivingMode)
+            assertTrue(bad, StatusField.DRIVING_MODE !in mode(bad).notReported)
+        }
+    }
+
+    /** Cada dato de #36 sale de su ruta: con una sola encendida, solo cambia el suyo. */
+    @Test
+    fun newFieldsAreNotCrossed() {
+        val none = DrivingState(null, null, null, null, null, null)
+        fun driving(path: String) = Ccs2StatusMapper.map(only(path, "1")).drivingState
+        assertEquals(none.copy(gearCode = 1), driving("Drivetrain.Transmission.GearPosition"))
+        assertEquals(none.copy(parkingPositionCode = 1), driving("Drivetrain.Transmission.ParkingPosition"))
+        assertEquals(none.copy(drivingMode = "1"), driving("Chassis.DrivingMode.State"))
+        assertEquals(none.copy(accessoryOn = true), driving("Electronics.PowerSupply.Accessory"))
+        assertEquals(none.copy(ignition3On = true), driving("Electronics.PowerSupply.Ignition3"))
+        assertEquals(none.copy(sleepModeOn = true), driving("RemoteControl.SleepMode"))
+
+        fun climate(path: String) = Ccs2StatusMapper.map(only(path, "1")).climate
+            .let { listOf(it.windshieldHeatOn, it.airCleaningIndicatorOn, it.steeringWheelHeatStep) }
+        assertEquals(listOf(true, null, null), climate("Body.Windshield.Front.Heat.State"))
+        assertEquals(listOf(null, true, null), climate("Cabin.HVAC.Vent.AirCleaning.Indicator"))
+        assertEquals(listOf(null, null, 1), climate("Cabin.SteeringWheel.Heat.RemoteControl.Step"))
+
+        val seats = listOf("Row1.Driver", "Row1.Passenger", "Row2.Left", "Row2.Right")
+        for ((index, seat) in seats.withIndex()) {
+            val windows = Ccs2StatusMapper.map(only("Cabin.Window.$seat.OpenLevel", "3")).windows
+            val open = listOf(windows.frontLeftOpen, windows.frontRightOpen, windows.rearLeftOpen, windows.rearRightOpen)
+            val levels = listOf(windows.frontLeftLevel, windows.frontRightLevel, windows.rearLeftLevel, windows.rearRightLevel)
+            assertEquals(seat, seats.indices.map { if (it == index) true else null }, open)
+            assertEquals(seat, seats.indices.map { if (it == index) 3 else null }, levels)
+        }
+    }
+
+    /** Cada campo opcional mira su propia ruta: si solo llega esa, es el único que no falta. */
+    @Test
+    fun everyOptionalFieldChecksItsOwnPath() {
+        assertEquals(StatusField.entries.toSet(), OPTIONAL_PATHS.keys)
+        for ((field, path) in OPTIONAL_PATHS) {
+            val missing = Ccs2StatusMapper.map(only(path, "1")).notReported
+            assertEquals(path, StatusField.entries.toSet() - field, missing)
+        }
     }
 
     /** Consumo sin ninguna de sus cuatro hojas: null, aunque llegue el objeto vacío. */
@@ -376,6 +423,10 @@ class Ccs2StatusMapperTest {
         assertNull(economy("""{"Other":1}"""))
         assertEquals(FuelEconomy(null, null, null, 1), economy("""{"Unit":1}"""))
     }
+
+    /** Un estado con [value] en [path] y nada más. */
+    private fun only(path: String, value: String): JsonObject =
+        state(path.split('.').foldRight(value) { key, inner -> "{\"$key\":$inner}" })
 
     /** Un estado con las nueve rutas nuevas y el mismo [value] en todas. */
     private fun newFields(value: String): JsonObject = state(
@@ -396,6 +447,35 @@ class Ccs2StatusMapperTest {
     }
 
     private companion object {
+        /** Escritas aquí a mano, sin [StatusPath], para que un cruce en el código se note. */
+        val OPTIONAL_PATHS = mapOf(
+            StatusField.RANGE_EV to "Drivetrain.FuelSystem.DTE.EV",
+            StatusField.RANGE_ICE to "Drivetrain.FuelSystem.DTE.ICE",
+            StatusField.ECONOMY_ACCUMULATED to "Drivetrain.FuelSystem.AverageFuelEconomy.Accumulated",
+            StatusField.ECONOMY_DRIVE to "Drivetrain.FuelSystem.AverageFuelEconomy.Drive",
+            StatusField.ECONOMY_AFTER_REFUEL to "Drivetrain.FuelSystem.AverageFuelEconomy.AfterRefuel",
+            StatusField.SUNROOF to "Body.Sunroof.Glass.Open",
+            StatusField.TIRE_PRESSURE_FRONT_LEFT to "Chassis.Axle.Row1.Left.Tire.Pressure",
+            StatusField.TIRE_PRESSURE_FRONT_RIGHT to "Chassis.Axle.Row1.Right.Tire.Pressure",
+            StatusField.TIRE_PRESSURE_REAR_LEFT to "Chassis.Axle.Row2.Left.Tire.Pressure",
+            StatusField.TIRE_PRESSURE_REAR_RIGHT to "Chassis.Axle.Row2.Right.Tire.Pressure",
+            StatusField.BATTERY_FAIL_WARNING to "Electronics.Battery.Auxiliary.FailWarning",
+            StatusField.OUTSIDE_TEMPERATURE to "Cabin.HVAC.OutsideTemperature.Value",
+            StatusField.SEAT_DRIVER to "Cabin.Seat.Row1.Driver.Climate.State",
+            StatusField.SEAT_PASSENGER to "Cabin.Seat.Row1.Passenger.Climate.State",
+            StatusField.SEAT_REAR_LEFT to "Cabin.Seat.Row2.Left.Climate.State",
+            StatusField.SEAT_REAR_RIGHT to "Cabin.Seat.Row2.Right.Climate.State",
+            StatusField.GEAR_POSITION to "Drivetrain.Transmission.GearPosition",
+            StatusField.PARKING_POSITION to "Drivetrain.Transmission.ParkingPosition",
+            StatusField.DRIVING_MODE to "Chassis.DrivingMode.State",
+            StatusField.ACCESSORY_POWER to "Electronics.PowerSupply.Accessory",
+            StatusField.IGNITION3_POWER to "Electronics.PowerSupply.Ignition3",
+            StatusField.SLEEP_MODE to "RemoteControl.SleepMode",
+            StatusField.WINDSHIELD_HEAT to "Body.Windshield.Front.Heat.State",
+            StatusField.AIR_CLEANING to "Cabin.HVAC.Vent.AirCleaning.Indicator",
+            StatusField.STEERING_WHEEL_HEAT_STEP to "Cabin.SteeringWheel.Heat.RemoteControl.Step",
+        )
+
         /** Los campos opcionales de #36. */
         val NEW_FIELDS = setOf(
             StatusField.GEAR_POSITION, StatusField.PARKING_POSITION, StatusField.DRIVING_MODE,

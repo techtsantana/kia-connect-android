@@ -91,6 +91,13 @@ internal object JsonPaths {
         return primitive.contentOrNull
     }
 
+    /** Como [string], pero sin comillas solo vale un número: un booleano da null, no el texto «true». */
+    fun textOrNumber(element: JsonElement?): String? {
+        val primitive = element as? JsonPrimitive ?: return null
+        if (!primitive.isString && number(primitive) == null) return null
+        return string(primitive)
+    }
+
     private fun unquoted(element: JsonElement?): JsonPrimitive? {
         val primitive = element as? JsonPrimitive ?: return null
         if (primitive is JsonNull || primitive.isString) return null

@@ -313,7 +313,11 @@ class StatusFormatTest {
             assertEquals(listOf(expected, expected), block.rows.map { it.value })
             assertEquals("InfoBlock(title=$DRIVING_TITLE, kind=DRIVING, rows=2)", block.toString())
         }
-        assertTrue(StatusFormat.DRIVING_NOTE.contains("No sirve para saber si está frenado"))
+        assertEquals(
+            "Es lo último que envió el coche y puede ser antiguo. No sirve para saber si está frenado, inmovilizado o apagado. " +
+                "La app no tiene el dato del freno de estacionamiento, y los códigos no tienen una tabla conocida.",
+            StatusFormat.DRIVING_NOTE,
+        )
         val others = StatusFormat.blocks(status("carstatus_latest_hev.json")).filter { it.kind != BlockKind.DRIVING }
         assertTrue(others.all { it.note == null })
     }

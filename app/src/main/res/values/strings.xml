@@ -159,7 +159,6 @@
     <!-- Campos sin interpretar (#36): solo nombres, nunca valores -->
     <string name="unused_title">Campos sin interpretar</string>
     <string name="unused_header">Nombres de los campos que ha mandado el coche y la app no usa. Sin valores.</string>
-    <string name="unused_not_read">Todavía no se ha leído el estado en esta visita. Esta pantalla no pide nada a Kia.</string>
     <string name="unused_none">La app usa todos los campos recibidos.</string>
 
     <!-- Ajustes -->
