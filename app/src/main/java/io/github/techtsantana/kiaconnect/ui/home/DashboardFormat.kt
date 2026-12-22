@@ -200,6 +200,22 @@ object DashboardFormat {
         else -> GaugeBadge.NONE
     }
 
+    /** Junto al coche mientras Inicio no tiene el estado leído (#30): el dibujo se ve normal y no dice nada del coche. */
+    const val CAR_NOTICE = "Sin datos del coche: el dibujo no muestra su estado."
+
+    /** Solo cuando Inicio enseña el botón «Leer estado». */
+    const val CAR_NOTICE_ACTION = "Pulsa «Leer estado»."
+
+    /**
+     * Rótulo del coche de Inicio (#30), o null con el estado leído. Es lo que avisa de que el dibujo no lleva datos: sin
+     * lectura el coche se pinta con su color normal.
+     */
+    fun carNotice(load: Load<*>): String? = when (load) {
+        is Load.Loaded<*> -> null
+        Load.Idle -> "$CAR_NOTICE $CAR_NOTICE_ACTION"
+        Load.Loading, Load.NoData, is Load.Failed -> CAR_NOTICE
+    }
+
     /** «hace 12 min» y «21/12/2026 10:32» (#29); sin hora, [StatusFormat.UNKNOWN_TIME] y null. */
     fun freshness(updatedAt: Instant?, nowMillis: Long, zone: ZoneId): Freshness {
         if (updatedAt == null) return Freshness(StatusFormat.UNKNOWN_TIME, null)

@@ -63,7 +63,7 @@ class UiRulesTest {
         val named = setOf("RouteScopes.kt", "BoundedTextReader.kt") + setOf("StatusFormat.kt", "TripsFormat.kt") +
             setOf("BudgetFormat.kt", "ForcePreview.kt") + "GeoUri.kt" + setOf("AppColors.kt", "DashboardFormat.kt") +
             setOf("CarDiagram.kt", "ChartFormat.kt") + "AppLayout.kt" + setOf("CarSceneModel.kt", "CarSceneSupport.kt") +
-            "LevelBands.kt"
+            setOf("LevelBands.kt", "CarEnvironment.kt")
         val pure = sources(ui).filter { it.name.endsWith("ViewModel.kt") || it.name in named }
         assertTrue("Faltan ViewModels o formateadores en ui/", pure.size >= 11)
         assertTrue("Faltan formateadores en ui/", pure.map { it.name }.containsAll(named))
@@ -202,7 +202,7 @@ class UiRulesTest {
         val home = File(javaRoot(), "$UI/home")
         val files = listOf("DashboardScreen.kt", "Cards.kt") + listOf("CarDiagramView.kt", "DashboardFormat.kt") +
             listOf("CarDiagram.kt", "HomeNavigationBar.kt") + "Gauges.kt" + listOf("CarView.kt", "CarScene.kt") +
-            listOf("CarSceneModel.kt", "CarSceneSupport.kt") + "LevelBands.kt"
+            listOf("CarSceneModel.kt", "CarSceneSupport.kt") + listOf("LevelBands.kt", "CarEnvironment.kt")
         // Nunca tres nombres alfanuméricos seguidos: la regla kia-fingerprint-triplet de gitleaks los marcaría.
         val forbidden = listOf(".location", ".monthTrips") + listOf(".dayTrips", ".history") +
             listOf(".rawEntries", "openInMaps(") + listOf(".raw", "ParkLocation") + listOf("MonthTrips", "DayTrips") +
@@ -418,6 +418,63 @@ class UiRulesTest {
         val ui = File(javaRoot(), UI)
         assertEquals(listOf("home/CarScene.kt", "home/SettingsScreen.kt"), filesContaining(ui, "CarSceneGuard.clear("))
     }
+
+    /**
+     * CA11 de #30 (S4, S7): el entorno del coche sale de `CarEnvironment`, sin ficheros ni decodificadores, y se crea una
+     * sola vez, dentro de `build(`, con la marca de arranque puesta.
+     */
+    @Test
+    fun carSceneEnvironmentIsProcedural() {
+        val root = javaRoot()
+        val text = read(root, CAR_SCENE)
+        for (once in listOf("Texture.Builder()", ".setImage(") + ".reflections(") {
+            assertEquals("$CAR_SCENE: $once", 1, count(text, once))
+        }
+        val start = text.indexOf("fun build(")
+        assertTrue("$CAR_SCENE sin build(", start >= 0)
+        val end = text.indexOf("\n        }\n", start)
+        for (inside in listOf("Texture.Builder()", ".setImage(") + ".reflections(") {
+            assertTrue("$CAR_SCENE: $inside fuera de build(", text.indexOf(inside) in start..end)
+        }
+        val upload = text.indexOf(".setImage(")
+        val loop = text.lastIndexOf("for (level in", upload)
+        assertTrue("$CAR_SCENE: .setImage( fuera del bucle de niveles", loop in start..upload)
+        assertTrue("$CAR_SCENE: la textura no sale de CarEnvironment", text.substring(loop, upload).contains("CarEnvironment.faces("))
+        val forbidden = listOf("Skybox", "KTX") + listOf("decodeStream", "BitmapFactory") + listOf("Bitmap", "setExternalImage") +
+            listOf("importTexture", "Stream(")
+        assertEquals(emptyList<String>(), forbidden.filter { it in text }.map { "$CAR_SCENE: $it" })
+
+        val environment = read(root, "$UI/home/CarEnvironment.kt")
+        val imports = environment.lines().filter { it.startsWith("import ") }
+        assertTrue("CarEnvironment.kt sin imports", imports.isNotEmpty())
+        assertEquals(emptyList<String>(), imports.filterNot { it.startsWith("import kotlin.math.") })
+        assertTrue("CarEnvironment.kt: android.", !environment.contains("android."))
+    }
+
+    /**
+     * CA23 de #30 (S20): sin lectura el coche se ve normal, y lo único que avisa es el rótulo. Tiene que pintarse justo antes
+     * del coche, y el coche solo cuenta como leído si hay lectura.
+     */
+    @Test
+    fun unreadCarHasNotice() {
+        val home = File(javaRoot(), "$UI/home")
+        val dashboard = code(read(home, "DashboardScreen.kt"))
+        val notice = "DashboardFormat.carNotice(current)?.let { EmptyState(it) }"
+        assertEquals("DashboardScreen.kt: rótulo del coche", 1, count(dashboard, notice))
+        val car = dashboard.indexOf("CarView(")
+        val before = dashboard.substring(0, maxOf(car, 0)).trimEnd()
+        assertTrue("DashboardScreen.kt: el rótulo no va justo antes de CarView(", before.endsWith(notice))
+
+        val view = code(read(home, "CarView.kt"))
+        assertEquals("CarView.kt: CarSceneModel.looks(", 1, count(view, "CarSceneModel.looks("))
+        val call = callsOf(view, "CarSceneModel.looks(").single()
+        assertTrue("CarView.kt: hasReading", call.contains("hasReading = readingKey != null"))
+        assertTrue("CarView.kt: looks sin pasar por hasReading", !view.contains("CarSceneModel.look("))
+    }
+
+    /** El código sin los comentarios de línea ni los de bloque. */
+    private fun code(text: String): String =
+        text.replace(Regex("""/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL), "").replace(Regex("""(?m)^\s*//.*$"""), "")
 
     /** CA26 de #27 (S5): `res/` solo con los directorios permitidos; `raw/` solo el modelo y `font/` solo la fuente. */
     @Test

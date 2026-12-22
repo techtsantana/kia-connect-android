@@ -1,6 +1,6 @@
 # ADR-0009 — Diseño v2: motor 3D Filament con modelo propio, solo `arm64-v8a` y marca de arranque
 
-- **Estado:** Aceptada
+- **Estado:** Aceptada (enmendada por [ADR-0010](0010-acabado-del-coche-3d.md), #30: ver el final)
 - **Fecha:** 2026-12-21
 - **Tarea:** #27 · un solo PR (`feat/27-diseno-v2`, `Closes #27`)
 - **Decide:** Tomás (P1 motor 3D real, P2 estilo completo, P3 un PR, P4 solo `arm64-v8a`, P5 modelo propio, P6 MIT, P7 marca de arranque)
@@ -87,3 +87,9 @@ solo para OkHttp, R8 apagado, el APK lo firma un solo job ([ADR-0004](0004-firma
   ADR-0001 (primeras dependencias nativas propias).
 - **Revisar si**: Q-T27 muestra un cierre al abrir Inicio, calor con Inicio quieto o `FLAG_SECURE` roto en la miniatura; si
   Filament 1.82.0 resulta tener regresiones en OpenGL ES (se fijaría 1.81.2 en otro PR); o si Tomás cambia a un móvil de 32 bits.
+
+## Enmienda (#30, 2026-12-22)
+[ADR-0010](0010-acabado-del-coche-3d.md) cambia el acabado del coche: modelo nuevo (con otros límites de tamaño), luz de estudio calculada
+por código, sin sombras dinámicas, y pieza sin dato en gris opaco en vez de translúcida. Siguen en pie el motor, `CarScene.kt` como único
+fichero con Filament, el modelo propio sin imágenes ni `uri`, solo `arm64-v8a`, la marca de arranque con su riesgo residual y las
+comprobaciones de la cadena de suministro. El APK release de prueba pasa a 14 156 183 B.

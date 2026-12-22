@@ -504,6 +504,17 @@ class DashboardFormatTest {
         assertEquals(StatusLevel.WARNING to "Ventana abierta", locks(sunroof))
     }
 
+    /** CA23 de #30 (P5, S19): sin el estado leído, el coche lleva rótulo; el botón solo se nombra cuando está. */
+    @Test
+    fun carNoticeOnlyWithoutReading() {
+        assertEquals("Sin datos del coche: el dibujo no muestra su estado.", DashboardFormat.CAR_NOTICE)
+        assertEquals("${DashboardFormat.CAR_NOTICE} Pulsa «Leer estado».", DashboardFormat.carNotice(Load.Idle))
+        for (load in listOf(Load.Loading, Load.NoData) + Load.Failed("Sin conexión", DataAction.RETRY)) {
+            assertEquals(DashboardFormat.CAR_NOTICE, DashboardFormat.carNotice(load))
+        }
+        assertNull(DashboardFormat.carNotice(Load.Loaded(ice, 1_000L)))
+    }
+
     /** CA13 (S6): ni el valor ni la fracción ni el resumen salen en un toString. */
     @Test
     fun toStringsHideValues() {
