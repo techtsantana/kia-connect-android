@@ -182,6 +182,7 @@ class VehicleDataViewModel(
 
     /** Conserva la comparación, que se rehace con el dato nuevo. Con la comparación en marcha, nada (#37). */
     fun refreshMonth() {
+        if (_previousMonth.value == Load.Loading) return
         if (canRefresh(_monthTrips.value)) loadMonth(_month.value)
     }
 
@@ -191,6 +192,7 @@ class VehicleDataViewModel(
 
     /** Hasta el mes en curso (`Europe/Madrid`); lo leído en la visita se reutiliza. Con una carga en marcha, nada. */
     fun showMonth(month: YearMonth) {
+        if (_previousMonth.value == Load.Loading) return
         if (month.isAfter(currentMonth()) || _monthTrips.value == Load.Loading || _dayTrips.value == Load.Loading) return
         if (month == _month.value && _monthTrips.value != Load.Idle) return
         _month.value = month
@@ -212,7 +214,8 @@ class VehicleDataViewModel(
         val current = _previousMonth.value
         if (current is Load.Loaded || current == Load.NoData || !canRefresh(current)) return
         val month = _month.value.minusMonths(1)
-        loadPreviousMonth(month)
+        val cached = monthCache[month]
+        if (cached != null) _previousMonth.value = cached else loadPreviousMonth(month)
     }
 
     /**
@@ -220,6 +223,7 @@ class VehicleDataViewModel(
      * su error ofrece reintentar («Reintentar» de la pantalla).
      */
     fun openDay(day: LocalDate) {
+        if (_previousMonth.value == Load.Loading) return
         if (_dayTrips.value == Load.Loading || _monthTrips.value == Load.Loading) return
         val current = _dayTrips.value
         if (day == _selectedDay.value && current != Load.Idle && !(current is Load.Failed && canRefresh(current))) return

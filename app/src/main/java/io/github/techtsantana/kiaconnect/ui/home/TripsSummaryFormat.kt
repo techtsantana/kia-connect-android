@@ -49,7 +49,7 @@ object TripsSummaryFormat {
         val readMonth = YearMonth.from(readOn)
         return when {
             month.isBefore(readMonth) -> month.lengthOfMonth()
-            month == readMonth -> month.lengthOfMonth()
+            month == readMonth -> readOn.dayOfMonth
             else -> 0
         }
     }
@@ -181,7 +181,7 @@ object TripsSummaryFormat {
     /** Los días abiertos con viajes son justo los del mes, con tantos viajes como dice y todos con distancia válida. */
     private fun isComplete(expected: Map<LocalDate, Long>, opened: List<DayTrips>): Boolean {
         val counts = opened.filter { it.trips.isNotEmpty() }.associate { it.day to it.trips.size.toLong() }
-        return counts.keys == expected.keys
+        return counts == expected && opened.all { day -> day.trips.all { valid(it.summary.distance) != null } }
     }
 
     private fun partialNote(opened: List<DayTrips>, expected: Map<LocalDate, Long>?): String {
@@ -218,7 +218,7 @@ object TripsSummaryFormat {
         label = label,
         current = withPerDay(value(now), unit, now.days),
         previous = withPerDay(value(before), unit, before.days),
-        change = change(value(now), value(before), now, before, " por día"),
+        change = change(perDay(value(now), now.days), perDay(value(before), before.days), now, before, " por día"),
     )
 
     private fun speedRow(now: Side, before: Side): ComparisonRow {
@@ -252,6 +252,7 @@ object TripsSummaryFormat {
         val current = measurable(a) ?: return NOT_COMPUTABLE
         val previous = measurable(b) ?: return NOT_COMPUTABLE
         val percent = (current - previous) / previous * 100
+        if (!percent.isFinite()) return NOT_COMPUTABLE
         if (percent > MANY_TIMES) return "más de 10 veces más$suffix"
         val rounded = percent.roundToInt()
         val text = when {
@@ -285,13 +286,13 @@ object TripsSummaryFormat {
 
     private fun valid(value: Double?): Double? = value?.takeIf { it.isFinite() && it >= 0.0 }
 
-    private fun measurable(value: Double?): Double? = valid(value)
+    private fun measurable(value: Double?): Double? = valid(value)?.takeIf { it > 0.0 }
 
     /** [a] / [b] si los dos son medibles y el resultado es finito; si no, null. */
     private fun ratio(a: Double?, b: Double?): Double? {
         val top = measurable(a) ?: return null
         val bottom = measurable(b) ?: return null
-        return top / bottom
+        return (top / bottom).takeIf { it.isFinite() }
     }
 
     private fun kilometres(value: Double?): String = value?.let { "${number(it)} km" } ?: NOT_COMPUTABLE

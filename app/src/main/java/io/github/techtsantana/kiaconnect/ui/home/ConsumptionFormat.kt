@@ -37,7 +37,7 @@ object ConsumptionFormat {
     internal val ZERO_VALUE = amount(0.0)
 
     fun share(history: DrivingHistory): ConsumptionShare {
-        val entry = history.periods.lastOrNull()
+        val entry = history.periods.filter { it.drivingPeriod == TripsFormat.PERIOD_TOTAL }.singleOrNull()
         val total = valid(entry?.totalConsumed)
         if (entry == null || total == null) return result(entry, null, "Kia no da el consumo de energía de este periodo.")
         val mismatch = mismatch(history, total)
@@ -56,7 +56,7 @@ object ConsumptionFormat {
             known.size < named.size -> "Kia no da todas las partes: no se calcula el reparto."
             sum == 0.0 -> "Kia da el total, pero todas las partes a 0: no se calcula el reparto."
             !sum.isFinite() -> "Las cifras de Kia no se pueden sumar: no se calcula el reparto."
-            sum / total > 1 -> "Las partes suman más que el total que da Kia: no se calcula el reparto."
+            sum / total > 1 + TOLERANCE -> "Las partes suman más que el total que da Kia: no se calcula el reparto."
             else -> null
         }
         if (problem != null) {
@@ -90,7 +90,7 @@ object ConsumptionFormat {
     private fun divide(values: List<Pair<String, Double>>, base: Double): List<SharePart> {
         val exact = values.map { it.second / base * 100 }
         val points = exact.map { floor(it).toInt() }.toIntArray()
-        val missing = 0
+        val missing = (100 - points.sum()).coerceAtLeast(0)
         // sortedByDescending es estable: conserva el orden de lista en los empates.
         exact.indices.filter { values[it].second > 0.0 }
             .sortedByDescending { exact[it] - points[it] }
@@ -113,7 +113,7 @@ object ConsumptionFormat {
         val values = history.daily.map { valid(it.totalConsumed) ?: return null }
         val sum = values.sum()
         // Con el mismo criterio que las partes: justo en el 2 % cuadra.
-        if (!sum.isFinite() || sum == total) return null
+        if (!sum.isFinite() || sum / total in 1 - TOLERANCE..1 + TOLERANCE) return null
         return "Los días o meses de abajo suman ${number(sum)} y Kia da un total de ${number(total)}. Aquí se usa el total de Kia."
     }
 
