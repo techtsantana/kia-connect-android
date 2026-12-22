@@ -37,11 +37,12 @@ material por pieza, `.glb` sin imágenes ni `uri`, Filament solo en `CarScene.kt
   cabe otro nodo y quedan 22 716 B.
 - APK release de prueba de 14 156 183 B, 282 624 más que el mismo APK de `main` (13 873 559 B). Ninguna dependencia, permiso ni nativa nueva.
 - Cambiar la luz es cambiar constantes con nombre, con pruebas en JVM. Pero la intensidad, la orientación, el quemado y el rendimiento
-  **solo se validan en un móvil: sin verificar hasta Q-T30**.
+  **solo se validan en un móvil**. Q-T30 (2026-12-22) dio por bueno el aspecto, con una respuesta global; el calor con Inicio quieto, la
+  letra al 200 % y TalkBack siguen sin verificar.
 - **El rótulo es parte de la decisión:** quitarlo deja el riesgo sin cubrir. Lo vigilan `UiRulesTest.unreadCarHasNotice` y
   `DashboardFormatTest.carNoticeOnlyWithoutReading`.
 - La marca de arranque y su riesgo residual siguen como en ADR-0009.
 - Que el modelo no se parezca a ningún diseño registrado es una valoración legal que hace una persona.
-- **Revisar si** Q-T30 muestra la luz invertida, el blanco quemado, calor, un parón al abrir Inicio o que el coche sin leer confunde a pesar del rótulo.
+- **Revisar si** aparece la luz invertida, el blanco quemado, calor, un parón al abrir Inicio o que el coche sin leer confunde a pesar del rótulo.
 
 Detalle, medidas, desviaciones y Q-T30: [plan de #30](../superpowers/plans/2026-12-22-30-coche-3d.md).

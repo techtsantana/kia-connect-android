@@ -8,29 +8,29 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** CA5 de #29: escalones de combustible, autonomía y 12 V, con sus límites a cada lado y sus textos. */
+/** CA5 de #29, con los límites de #33: escalones de combustible, autonomía y 12 V, con sus límites a cada lado y sus textos. */
 class LevelBandsTest {
 
     @Test
     fun fuelLimits() {
         assertEquals(LevelBand.CRITICAL, LevelBands.fuel(0))
-        assertEquals(LevelBand.CRITICAL, LevelBands.fuel(14))
-        assertEquals(LevelBand.LOW, LevelBands.fuel(15))
-        assertEquals(LevelBand.LOW, LevelBands.fuel(24))
-        assertEquals(LevelBand.MEDIUM, LevelBands.fuel(25))
-        assertEquals(LevelBand.MEDIUM, LevelBands.fuel(49))
-        assertEquals(LevelBand.HIGH, LevelBands.fuel(50))
+        assertEquals(LevelBand.CRITICAL, LevelBands.fuel(29))
+        assertEquals(LevelBand.LOW, LevelBands.fuel(30))
+        assertEquals(LevelBand.LOW, LevelBands.fuel(49))
+        assertEquals(LevelBand.MEDIUM, LevelBands.fuel(50))
+        assertEquals(LevelBand.MEDIUM, LevelBands.fuel(74))
+        assertEquals(LevelBand.HIGH, LevelBands.fuel(75))
         assertEquals(LevelBand.HIGH, LevelBands.fuel(100))
         assertEquals(LevelBand.HIGH, LevelBands.fuel(140))
         assertEquals(LevelBand.CRITICAL, LevelBands.fuel(-5))
         assertNull(LevelBands.fuel(null))
-        assertEquals("Reserva", LevelBands.fuelText(LevelBands.fuel(14)!!))
+        assertEquals("Depósito muy bajo", LevelBands.fuelText(LevelBands.fuel(29)!!))
     }
 
     @Test
     fun batteryLimits() {
-        assertEquals(LevelBand.CRITICAL, LevelBands.battery12v(49))
-        assertEquals(LevelBand.LOW, LevelBands.battery12v(50))
+        assertEquals(LevelBand.CRITICAL, LevelBands.battery12v(59))
+        assertEquals(LevelBand.LOW, LevelBands.battery12v(60))
         assertEquals(LevelBand.LOW, LevelBands.battery12v(69))
         assertEquals(LevelBand.MEDIUM, LevelBands.battery12v(70))
         assertEquals(LevelBand.MEDIUM, LevelBands.battery12v(79))
@@ -51,17 +51,21 @@ class LevelBandsTest {
 
     @Test
     fun rangeLimitsAndMiles() {
-        assertEquals(LevelBand.CRITICAL, LevelBands.range(49.9, DistanceUnit.KM))
-        assertEquals(LevelBand.LOW, LevelBands.range(50.0, DistanceUnit.KM))
-        assertEquals(LevelBand.LOW, LevelBands.range(99.9, DistanceUnit.KM))
-        assertEquals(LevelBand.MEDIUM, LevelBands.range(100.0, DistanceUnit.KM))
-        assertEquals(LevelBand.MEDIUM, LevelBands.range(199.9, DistanceUnit.KM))
-        assertEquals(LevelBand.HIGH, LevelBands.range(200.0, DistanceUnit.KM))
+        assertEquals(LevelBand.CRITICAL, LevelBands.range(99.9, DistanceUnit.KM))
+        assertEquals(LevelBand.LOW, LevelBands.range(100.0, DistanceUnit.KM))
+        assertEquals(LevelBand.LOW, LevelBands.range(199.9, DistanceUnit.KM))
+        assertEquals(LevelBand.MEDIUM, LevelBands.range(200.0, DistanceUnit.KM))
+        assertEquals(LevelBand.MEDIUM, LevelBands.range(299.9, DistanceUnit.KM))
+        assertEquals(LevelBand.HIGH, LevelBands.range(300.0, DistanceUnit.KM))
         assertEquals(LevelBand.CRITICAL, LevelBands.range(0.0, DistanceUnit.KM))
-        // 31 mi ≈ 49,9 km; 32 mi ≈ 51,5 km.
-        assertEquals(LevelBand.CRITICAL, LevelBands.range(31.0, DistanceUnit.MILES))
-        assertEquals(LevelBand.LOW, LevelBands.range(32.0, DistanceUnit.MILES))
-        assertEquals(LevelBand.HIGH, LevelBands.range(125.0, DistanceUnit.MILES))
+        // Cada límite por los dos lados: 62,1 mi ≈ 99,94 km y 62,2 ≈ 100,1; 124,2 ≈ 199,9 y 124,3 ≈ 200,04; 186,4 ≈ 299,98
+        // y 186,5 ≈ 300,1.
+        assertEquals(LevelBand.CRITICAL, LevelBands.range(62.1, DistanceUnit.MILES))
+        assertEquals(LevelBand.LOW, LevelBands.range(62.2, DistanceUnit.MILES))
+        assertEquals(LevelBand.LOW, LevelBands.range(124.2, DistanceUnit.MILES))
+        assertEquals(LevelBand.MEDIUM, LevelBands.range(124.3, DistanceUnit.MILES))
+        assertEquals(LevelBand.MEDIUM, LevelBands.range(186.4, DistanceUnit.MILES))
+        assertEquals(LevelBand.HIGH, LevelBands.range(186.5, DistanceUnit.MILES))
 
         assertNull(LevelBands.range(null, DistanceUnit.KM))
         assertNull(LevelBands.range(40.0, null))
@@ -81,7 +85,7 @@ class LevelBandsTest {
 
     @Test
     fun twelveTexts() {
-        val fuel = listOf("Reserva", "Depósito bajo") + listOf("Depósito medio", "Depósito alto")
+        val fuel = listOf("Depósito muy bajo", "Depósito bajo") + listOf("Depósito medio", "Depósito alto")
         val range = listOf("Autonomía muy baja", "Autonomía baja") + listOf("Autonomía media", "Autonomía amplia")
         val battery = listOf("Carga muy baja (orientativo)", "Carga baja (orientativo)") +
             listOf("Carga media (orientativo)", "Carga alta (orientativo)")

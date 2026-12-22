@@ -58,12 +58,12 @@ class DashboardFormatTest {
     /** CA8 de #27; desde #29 (Q5) la autonomía sale del anillo: la secundaria es null y la cifra va en `figures`. */
     @Test
     fun fuelGaugeWithRange() {
-        val s = ice.copy(fuel = ice.fuel.copy(levelPercent = 62, lowWarning = false), range = ice.range.copy(total = 540.0))
+        val s = ice.copy(fuel = ice.fuel.copy(levelPercent = 82, lowWarning = false), range = ice.range.copy(total = 540.0))
         val fuel = DashboardFormat.gauges(s)[0]
-        assertEquals("62 %", fuel.value)
-        assertEquals(0.62f, fuel.fraction!!, 0.0001f)
+        assertEquals("82 %", fuel.value)
+        assertEquals(0.82f, fuel.fraction!!, 0.0001f)
         assertNull(fuel.secondary)
-        assertEquals(62, fuel.target)
+        assertEquals(82, fuel.target)
         assertEquals(StatusLevel.OK, fuel.level)
         assertEquals(LevelBand.HIGH, fuel.band)
         assertEquals("Depósito alto", fuel.bandText)
@@ -114,7 +114,7 @@ class DashboardFormatTest {
     /** CA7 de #29: el escalón del anillo es el peor entre depósito y autonomía. */
     @Test
     fun fuelBandCombinesRange() {
-        val s = ice.copy(fuel = ice.fuel.copy(levelPercent = 62, lowWarning = false), range = ice.range.copy(total = 40.0))
+        val s = ice.copy(fuel = ice.fuel.copy(levelPercent = 82, lowWarning = false), range = ice.range.copy(total = 40.0))
         val fuel = DashboardFormat.gauges(s)[0]
         assertEquals(LevelBand.CRITICAL, fuel.band)
         assertEquals("Autonomía muy baja", fuel.bandText)
@@ -122,9 +122,9 @@ class DashboardFormatTest {
 
         val reserve = s.copy(fuel = s.fuel.copy(levelPercent = 12), range = s.range.copy(total = 300.0))
         assertEquals(LevelBand.CRITICAL, DashboardFormat.gauges(reserve)[0].band)
-        assertEquals("Reserva", DashboardFormat.gauges(reserve)[0].bandText)
+        assertEquals("Depósito muy bajo", DashboardFormat.gauges(reserve)[0].bandText)
 
-        val medium = s.copy(fuel = s.fuel.copy(levelPercent = 30), range = s.range.copy(total = 150.0))
+        val medium = s.copy(fuel = s.fuel.copy(levelPercent = 60), range = s.range.copy(total = 250.0))
         assertEquals(LevelBand.MEDIUM, DashboardFormat.gauges(medium)[0].band)
         assertEquals("Depósito medio", DashboardFormat.gauges(medium)[0].bandText)
 
@@ -136,7 +136,7 @@ class DashboardFormatTest {
     /** CA7 de #29: el aviso del coche fuerza como mínimo LOW, aunque el depósito diga otra cosa. */
     @Test
     fun lowWarningForcesLow() {
-        val s = ice.copy(fuel = ice.fuel.copy(levelPercent = 60, lowWarning = true), range = ice.range.copy(total = 540.0))
+        val s = ice.copy(fuel = ice.fuel.copy(levelPercent = 80, lowWarning = true), range = ice.range.copy(total = 540.0))
         val fuel = DashboardFormat.gauges(s)[0]
         assertEquals(LevelBand.LOW, fuel.band)
         assertEquals("Depósito bajo", fuel.bandText)
@@ -175,6 +175,13 @@ class DashboardFormatTest {
         val blind = s.copy(fuel = s.fuel.copy(levelPercent = null, lowWarning = true), range = s.range.copy(total = null))
         assertEquals(FuelAlert(StatusLevel.WARNING, FUEL_TITLE, "Aviso del coche"), DashboardFormat.fuelAlert(blind))
 
+        // #33: el aviso sale con el rojo, justo por debajo de cada límite, y no en el límite.
+        val fuelEdge = DashboardFormat.fuelAlert(s.copy(fuel = s.fuel.copy(levelPercent = 29)))!!
+        assertEquals(StatusLevel.PROBLEM, fuelEdge.level)
+        assertNull(DashboardFormat.fuelAlert(s.copy(fuel = s.fuel.copy(levelPercent = 30))))
+        assertEquals(StatusLevel.PROBLEM, DashboardFormat.fuelAlert(s.copy(range = s.range.copy(total = 99.9)))!!.level)
+        assertNull(DashboardFormat.fuelAlert(s.copy(range = s.range.copy(total = 100.0))))
+
         // Ningún texto repite el título.
         for (alert in listOf(car, byPercent, bothCritical)) assertFalse(alert.text.contains(alert.title))
     }
@@ -206,9 +213,9 @@ class DashboardFormatTest {
         assertEquals(StatusLevel.WARNING, warnCritical.level)
         assertEquals(LevelBand.CRITICAL, warnCritical.band)
         assertEquals(GaugeBadge.BAND, DashboardFormat.gaugeBadge(warnCritical))
-        assertEquals("Reserva", warnCritical.bandText)
+        assertEquals("Depósito muy bajo", warnCritical.bandText)
 
-        val warnLow = DashboardFormat.gauges(base.copy(fuel = base.fuel.copy(levelPercent = 20, lowWarning = true)))[0]
+        val warnLow = DashboardFormat.gauges(base.copy(fuel = base.fuel.copy(levelPercent = 40, lowWarning = true)))[0]
         assertEquals(StatusLevel.WARNING, warnLow.level)
         assertEquals(LevelBand.LOW, warnLow.band)
         assertEquals(GaugeBadge.BAND, DashboardFormat.gaugeBadge(warnLow))
@@ -284,7 +291,7 @@ class DashboardFormatTest {
             battery12v = ice.battery12v.copy(percent = 75, autoCutPreWarning = false, failWarning = false),
         )
         val (fuel, battery) = DashboardFormat.gauges(s)
-        assertEquals("Combustible: 12 %. Reserva.", DashboardFormat.gaugeDescription(fuel))
+        assertEquals("Combustible: 12 %. Depósito muy bajo.", DashboardFormat.gaugeDescription(fuel))
         assertEquals("Batería de 12 V: 75 %. Carga media (orientativo).", DashboardFormat.gaugeDescription(battery))
     }
 
@@ -301,7 +308,7 @@ class DashboardFormatTest {
         val objects = DashboardFormat.gauges(s) + DashboardFormat.figures(s) + DashboardFormat.cards(s) + alert + freshness
         val text = objects.joinToString(" ") { it.toString() }
         // La etiqueta «Autonomía» sí sale (como la de «Odómetro»): es el nombre de la cifra, no su valor.
-        for (needle in LevelBand.entries.map { it.name } + listOf("Reserva", "orientativo") + listOf("muy baja", "Combustible bajo")) {
+        for (needle in LevelBand.entries.map { it.name } + listOf("Depósito muy bajo", "orientativo") + listOf("muy baja", "Combustible bajo")) {
             assertFalse("toString con $needle", text.contains(needle))
         }
         assertFalse("dígito en un toString", text.any { it.isDigit() && it != '1' && it != '2' })
@@ -358,12 +365,12 @@ class DashboardFormatTest {
      */
     @Test
     fun gaugeDescriptionFinalValue() {
-        val s = ice.copy(fuel = ice.fuel.copy(levelPercent = 62, lowWarning = true), range = ice.range.copy(total = 540.0))
+        val s = ice.copy(fuel = ice.fuel.copy(levelPercent = 82, lowWarning = true), range = ice.range.copy(total = 540.0))
         val (fuel, battery) = DashboardFormat.gauges(s)
-        assertEquals("Combustible: 62 %. Depósito bajo. Aviso.", DashboardFormat.gaugeDescription(fuel))
+        assertEquals("Combustible: 82 %. Depósito bajo. Aviso.", DashboardFormat.gaugeDescription(fuel))
         assertTrue(DashboardFormat.gaugeDescription(battery).endsWith(" Problema."))
         val ok = DashboardFormat.gauges(s.copy(fuel = s.fuel.copy(lowWarning = false)))[0]
-        assertEquals("Combustible: 62 %. Depósito alto.", DashboardFormat.gaugeDescription(ok))
+        assertEquals("Combustible: 82 %. Depósito alto.", DashboardFormat.gaugeDescription(ok))
         assertEquals("Batería de 12 V: sin lectura.", DashboardFormat.gaugeDescription(DashboardFormat.gauges(null)[1]))
     }
 
