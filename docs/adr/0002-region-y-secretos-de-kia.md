@@ -62,4 +62,4 @@ presupuesto de peticiones de #7 ya en marcha.
     aceptó.
   - Se recibió la lista de vehículos y se pudo elegir coche.
   - **Sigue sin verificar:** la duración del refresh token CCI, la renovación con `refreshCci`, el re-login con
-    contraseña recordada y el comportamiento tras un 4002; ninguna lectura de datos (llega con Q-T9, #9).
+    contraseña recordada y el comportamiento tras un 4002. Las lecturas de datos se probaron después, en Q-T9 (ADR-0005 y ADR-0007).
