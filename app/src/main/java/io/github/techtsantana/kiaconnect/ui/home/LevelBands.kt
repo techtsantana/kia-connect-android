@@ -6,24 +6,23 @@ import io.github.techtsantana.kiaconnect.ui.theme.LevelBand
 
 /**
  * Escalones de combustible, autonomía y 12 V (#29), con su texto. Kotlin puro, sin `android.*`. Todos los límites son
- * «por debajo de», estrictos. Los umbrales son hipótesis razonadas, no datos del coche (H29-1 a H29-3 del plan):
- * - combustible: la luz de reserva de la mayoría de turismos se enciende con un 10-15 % del depósito; 25 y 50 % son
- *   cuartos de depósito. El aviso del propio coche (`lowWarning`) manda siempre (lo aplica `DashboardFormat`).
- * - autonomía: 50 km dan margen para llegar a una gasolinera fuera de ciudad; 100 y 200 km son escalones de uso diario.
- * - 12 V: 70 % es el umbral con el que la app ya no despierta el coche ([Battery12VPolicy.MIN_PERCENT], ADR-0005); por
- *   debajo del 50 % una batería de plomo suele tener problemas para arrancar. Kia no documenta cómo calcula el
- *   porcentaje: por eso es «orientativo», y el escalón nunca cambia el nivel de la 12 V (QT21-3) ni decide si se puede
- *   forzar una lectura.
+ * «por debajo de», estrictos. Los eligió Tomás en #33: son una preferencia, no datos del coche.
+ * - combustible: con el aviso del propio coche (`lowWarning`), el escalón es como mínimo LOW (lo aplica
+ *   `DashboardFormat`).
+ * - autonomía: los límites van en km; las millas se convierten antes de comparar.
+ * - 12 V: el límite de LOW es el umbral con el que la app ya no despierta el coche ([Battery12VPolicy.MIN_PERCENT],
+ *   ADR-0005). Kia no documenta cómo calcula el porcentaje: por eso es «orientativo», y el escalón nunca cambia el
+ *   nivel de la 12 V (QT21-3) ni decide si se puede forzar una lectura.
  * Solo lee el estado del coche (UiRulesTest.overviewShowsOnlyStatus).
  */
 object LevelBands {
-    const val FUEL_CRITICAL_BELOW = 15
-    const val FUEL_LOW_BELOW = 25
-    const val FUEL_MEDIUM_BELOW = 50
-    const val RANGE_CRITICAL_BELOW_KM = 50.0
-    const val RANGE_LOW_BELOW_KM = 100.0
-    const val RANGE_MEDIUM_BELOW_KM = 200.0
-    const val BATTERY_CRITICAL_BELOW = 50
+    const val FUEL_CRITICAL_BELOW = 30
+    const val FUEL_LOW_BELOW = 50
+    const val FUEL_MEDIUM_BELOW = 75
+    const val RANGE_CRITICAL_BELOW_KM = 100.0
+    const val RANGE_LOW_BELOW_KM = 200.0
+    const val RANGE_MEDIUM_BELOW_KM = 300.0
+    const val BATTERY_CRITICAL_BELOW = 60
     const val BATTERY_LOW_BELOW = Battery12VPolicy.MIN_PERCENT
     const val BATTERY_MEDIUM_BELOW = 80
     const val KM_PER_MILE = 1.609344
@@ -55,7 +54,7 @@ object LevelBands {
         LevelBand.HIGH -> "Depósito alto"
         LevelBand.MEDIUM -> "Depósito medio"
         LevelBand.LOW -> "Depósito bajo"
-        LevelBand.CRITICAL -> "Reserva"
+        LevelBand.CRITICAL -> "Depósito muy bajo"
     }
 
     fun rangeText(band: LevelBand): String = when (band) {
