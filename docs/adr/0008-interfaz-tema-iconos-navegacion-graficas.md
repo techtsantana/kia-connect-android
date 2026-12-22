@@ -41,7 +41,7 @@ quiere nada de la app oficial ni de la marca Kia. Inicio admite capturas (QT9-1,
 | **Tema fijo, según el sistema** | Identidad propia, contraste garantizado y medible; sin almacenamiento | Sin interruptor propio |
 | Colores dinámicos (Material You) | Sin diseño de paleta | Depende del fondo de pantalla; no se puede garantizar el contraste de los estados — descartada |
 | Interruptor claro/oscuro en Ajustes | Control del usuario | Exige un fichero nuevo (`request_limits` no admite más, ADR-0005) — descartada; issue aparte si se pide |
-| **Material Symbols copiados** | 24 vectores de 1-3 KB (25 al decidir), sin dependencia | Licencia Apache-2.0 que atribuir; «Licencias» (#10) debe incluirlos |
+| **Material Symbols copiados** | 24 vectores de 1-3 KB (25 al decidir), sin dependencia | Licencia Apache-2.0 que atribuir; los incluye «Acerca de y licencias» (#10) |
 | `material-icons-extended` | Catálogo completo | 35,7 MB de AAR sin R8, congelado en 1.7.8 — descartada |
 | `material-icons-core` | Ligera | Le faltan los iconos del coche — descartada |
 | Iconos dibujados a mano | Sin licencia | Más trabajo, peor calidad — descartada |
@@ -58,7 +58,7 @@ quiere nada de la app oficial ni de la marca Kia. Inicio admite capturas (QT9-1,
   estado (combustible, odómetro, cierres abiertos). Es el mismo dato que «Estado» ya mostraba sin protección (QT9-1), pero
   Inicio es donde aterriza la app. Antes de leer no hay datos del coche en memoria ni en la miniatura. Ubicación, Viajes,
   Estadísticas y Crudo siguen protegidas.
-- 25 ficheros Apache-2.0 en `res/`: la pantalla «Licencias» de #10 debe incluirlos.
+- 24 ficheros Apache-2.0 en `res/` (25 al decidir): los incluye «Acerca de y licencias» desde #10 ([ADR-0011](0011-version-publicacion-y-licencias.md)).
 - La silueta, las tarjetas, la barra y las gráficas no tienen test de UI: se prueban por sus formateadores puros y
   por reglas sobre fuentes, y lo visual queda para Q-T21.
 - Lint: el aviso nuevo `ConfigurationScreenWidthHeight` (`DashboardScreen.kt`); el `UnusedResources` de `ic_map` desapareció con el PR B.
@@ -112,3 +112,5 @@ La decisión sigue en pie; se añaden una regla de color y los escalones. Plan y
   capturas de Inicio (S5) ni peticiones nuevas.
 - **Q-T29 (2026-12-22)** dio por bueno que el texto se lea en modo oscuro y los colores en los dos temas, con una respuesta global. Letra al
   200 % y TalkBack, sin verificar.
+- **Q-T21 (2026-12-21)** confirmó que la interfaz se instala y se ve. **Los límites de #33 se vieron en el móvil el 2026-12-22**, bien, con respuesta global
+  ([resultado](https://github.com/techtsantana/kia-connect-android/issues/33#issuecomment-7958580263)).

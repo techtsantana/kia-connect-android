@@ -1,0 +1,93 @@
+# Desarrollo
+
+Actualizado: 2026-12-22
+
+Para quien quiera compilar, cambiar o probar la app. Cómo se usa está en el [`README`](../README.md). Las capas, las reglas del código, las
+versiones y lo que hace la CI están en [`AGENTS.md`](../AGENTS.md); el porqué de cada decisión, en [`docs/adr/`](adr/).
+
+## Compilar y firmar tu propia versión
+
+El proyecto no publica ningún APK ([ADR-0011](adr/0011-version-publicacion-y-licencias.md)): cada persona compila el suyo y lo firma con su clave.
+
+**Qué está probado y qué no.** GitHub Actions compila y firma así en cada cambio, en Linux y con una clave de usar y tirar. **La secuencia de
+abajo no se ha probado entera en un ordenador propio.** Los dos scripts piden `bash` y las herramientas de Android con nombre de Linux o macOS; en
+Windows no se han probado, y lo prudente es usar WSL con el SDK de Linux.
+
+Hace falta:
+
+- JDK 17, `bash` y `sha256sum`.
+- Android SDK con la plataforma `android-37.1` y las Build-tools 37.0.0, y `ANDROID_HOME` apuntando a él.
+
+```bash
+git clone https://github.com/techtsantana/kia-connect-android.git
+cd kia-connect-android
+git checkout <etiqueta>    # una de las que salen en Releases
+
+# 1. Pruebas y APK sin firmar
+./gradlew testDebugUnitTest assembleRelease
+sin_firmar=$(ls app/build/outputs/apk/release/*.apk)
+
+# 2. Tu clave, una sola vez y fuera del repo. keytool pide la contraseña
+keytool -genkeypair -storetype PKCS12 -keystore ~/lector-kc.p12 -alias lector-kc \
+  -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Lector KC propio"
+
+# 3. Firmar y comprobar. La contraseña entra por una variable, nunca en la orden
+read -rs KIA_RELEASE_STORE_PASSWORD && export KIA_RELEASE_STORE_PASSWORD
+bash .github/scripts/sign-release-apk.sh "$sin_firmar" ~/lector-kc.apk ~/lector-kc.p12 lector-kc
+bash .github/scripts/verify-release-apk.sh ~/lector-kc.apk ~/lector-kc.p12 lector-kc
+unset KIA_RELEASE_STORE_PASSWORD
+
+# 4. Instalar encima de la versión anterior, por ADB
+adb install -r ~/lector-kc.apk
+```
+
+- **Guarda la clave y su contraseña en un sitio seguro y con copia.** Sin ella no podrás actualizar: habrá que desinstalar, y se pierden la sesión y el perfil.
+- **Con tu cuenta de Kia usa solo este APK, nunca el debug** (`assembleDebug`). El debug se puede depurar por ADB, y quien tenga acceso al móvil por
+  esa vía podría usar la clave que cifra tus datos ([ADR-0003](adr/0003-almacen-de-secretos.md), [ADR-0004](adr/0004-firma-del-apk-release.md)).
+- El debug y el release llevan firmas distintas: para pasar de uno a otro hay que desinstalar.
+
+## Pruebas
+
+```bash
+./gradlew testDebugUnitTest lintDebug assembleDebug
+```
+
+Es lo mismo que ejecuta el workflow `APK Android` en cada PR y en cada push a `main`, junto con más comprobaciones (permisos, componentes, módulos y sus
+licencias, librerías nativas, firma de prueba y búsqueda de secretos). Un cambio de código se da por verificado con ese run en verde. No hay
+emulador ni pruebas de interfaz: lo visual se mira en un móvil.
+
+El modelo del coche en 3D sale de un script de Python sin dependencias. La CI exige que el fichero del repo sea idéntico al que genera
+(detalle en [`tools/car-model/README.md`](../tools/car-model/README.md)):
+
+```bash
+python -I tools/car-model/generate_car_glb.py --check app/src/main/res/raw/car_v1.glb
+```
+
+## Cómo se cambia algo
+
+- Todo va por Pull Request, también la documentación.
+- **Nada de datos reales** en código, pruebas, issues ni capturas: ni valores del perfil de firma, ni cuentas, ni número de bastidor, ni posiciones. Las
+  respuestas de ejemplo son inventadas.
+- Al añadir o subir una dependencia hay que revisar su licencia: «Licencias y versión (#10)» de [`AGENTS.md`](../AGENTS.md).
+- El formato del perfil de firma, sin valores, está en [`perfil-de-firma.md`](perfil-de-firma.md).
+- Sacar una versión: [`publicar-version.md`](publicar-version.md).
+
+## Pruebas en un móvil real
+
+Las hace el propietario con un APK release firmado con su clave. Cada una tiene su procedimiento en el plan y su resultado en la issue. «Global» quiere
+decir que la respuesta fue «todo bien», sin anotar cada paso.
+
+| Prueba | Fecha | Qué confirmó | Procedimiento |
+|---|---|---|---|
+| Q-T1 (#8) | 2026-12-19 | Importar el perfil desde un fichero, iniciar sesión, lista de vehículos y reabrir la app | [plan de #8](superpowers/plans/2026-12-19-8-pantallas-login.md) |
+| Q-T9 (#9) | 2026-12-20 | Primera lectura de datos; las capturas solo salieron de «Estado» | [plan de #9](superpowers/plans/2026-12-19-9-pantallas-datos.md) |
+| Q-T20 (#20) | 2026-12-21 | «No disponible en este coche», asientos con texto y «En esta visita». Global | [plan de #20](superpowers/plans/2026-12-20-20-cobertura-estado.md) |
+| Q-T21 (#21) | 2026-12-21 | La interfaz se instala y se ve; el resto no se anotó | [plan de #21](superpowers/plans/2026-12-21-21-interfaz.md) |
+| Q-T27 (#27) | 2026-12-21 | El coche en 3D, los anillos y las tarjetas se ven, y el coche gira; el resto no se anotó | [plan de #27](superpowers/plans/2026-12-21-27-diseno-v2.md) |
+| Q-T29 (#29) | 2026-12-22 | Textos en modo oscuro y colores en los dos temas. Global | [plan de #29](superpowers/plans/2026-12-21-29-mejoras-v3.md) |
+| Q-T30 (#30) | 2026-12-22 | Aspecto del coche nuevo y rótulo antes de leer. Global | [plan de #30](superpowers/plans/2026-12-22-30-coche-3d.md) |
+| Límites de color (#33) | 2026-12-22 | Los colores nuevos. Global | [resultado en #33](https://github.com/techtsantana/kia-connect-android/issues/33#issuecomment-7958580263) |
+| **Q-T10 (#10)** | **Pendiente** | Instalar 0.1.0 encima, conservar la sesión y la pantalla «Acerca de y licencias» | [plan de #10](superpowers/plans/2026-12-22-10-v0.1.0.md) |
+
+**Sin verificar en un móvil:** la lectura forzada, la renovación de la sesión, el móvil bloqueado, el borrado del portapapeles, TalkBack, la letra al
+200 %, las miniaturas de apps recientes y el calor con Inicio abierto.

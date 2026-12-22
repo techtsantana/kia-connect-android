@@ -1,65 +1,116 @@
-# kia-connect-android
-App Android (Kotlin) de solo lectura para ver todos los datos de un Kia a través de la API de Kia Connect (Europa)
+# Lector KC
 
-**Estado: pantallas de datos; la lectura funciona en parte.** La app permite importar el [perfil de firma](docs/perfil-de-firma.md) (desde un fichero o el portapapeles), iniciar sesión, elegir el vehículo y, con él elegido, ver el estado, la ubicación (con «Abrir en mapas»), los viajes, las estadísticas, una vista en crudo siempre redactada, «Forzar lectura» y el tope diario de peticiones. Desde #21 (PR A) la interfaz es propia, con tema oscuro o claro según el del móvil, una pantalla de Inicio con la silueta del coche y tarjetas por bloque, y una barra inferior (Inicio, Ubicación, Viajes, Ajustes); en Inicio, «Leer estado» hace la misma petición que abrir «Estado», y Viajes y Estadísticas muestran gráficas de barras propias (PR B; [ADR-0008](docs/adr/0008-interfaz-tema-iconos-navegacion-graficas.md)). Los iconos son de Material Symbols (Apache-2.0, ver `THIRD_PARTY_NOTICES.md`). Desde #27 la interfaz se rediseña (escala por ancho disponible, fuente Outfit, tarjetas de cristal, anillos de combustible y 12 V) y Inicio muestra el **coche en 3D** con el motor Filament y un modelo propio, con la silueta plana como alternativa ([ADR-0009](docs/adr/0009-diseno-v2-motor-3d-filament.md)); por el motor, el APK solo lleva `arm64-v8a` y **no se instala en móviles de 32 bits**. Desde #29, combustible, autonomía y batería de 12 V llevan un color por escalones, de rojo a verde y siempre con su texto, con límites elegidos por el propietario (#33) (el de la 12 V es orientativo; bajo el anillo sale el escalón también cuando el coche avisa de combustible bajo, y con un problema, «Problema»), y se corrige el texto negro del modo oscuro. Desde #30, el coche en 3D es un SUV compacto genérico, blanco, con reflejos de estudio; no representa ningún modelo real, y mientras no se lee el estado un rótulo avisa de que el dibujo no lleva datos ([ADR-0010](docs/adr/0010-acabado-del-coche-3d.md)). **Visto en un móvil real (Q-T21 y Q-T27, 2026-12-21):** la interfaz nueva, los anillos y el coche en 3D, que se puede girar; **Q-T29 y Q-T30 (2026-12-22)** dieron por bueno lo de #29 y #30, sin comprobar letra al 200 %, TalkBack ni calor. Su único permiso es `INTERNET`. Arrancar la app no hace peticiones: solo las hacen el login, la lista de vehículos y cada sección de datos cuando el usuario la abre ([ADR-0006](docs/adr/0006-ui-viewmodel-y-vehiculo-elegido.md), [ADR-0007](docs/adr/0007-pantallas-de-datos.md)). La ubicación, los viajes, las estadísticas y la vista en crudo están protegidas contra capturas de pantalla (Q-T9 confirmó que las capturas solo salieron de «Estado»). **Probado en un móvil real (Q-T1, 2026-12-19):** importar el perfil, el login, la lista de vehículos y reabrir la app sin carga. **Probado con el coche real (Q-T9, 2026-12-20):** la lectura de «Estado» (combustible, autonomía total, odómetro, cierres, luces, 12 V, clima y avisos); lo que el coche no envía se muestra en «No disponible en este coche» (#20, comprobado en Q-T20). Ubicación, viajes, estadísticas y vista en crudo salieron bien, y las capturas de pantalla solo salieron de «Estado», como se esperaba ([resultado de Q-T9](https://github.com/techtsantana/kia-connect-android/issues/9#issuecomment-7888755140)). La lectura forzada no la admite este coche. Detrás están el login en Kia Connect Europa con renovación del token ([ADR-0002](docs/adr/0002-region-y-secretos-de-kia.md); login confirmado en Q-T1, renovación sin probar), el código que interpreta las respuestas de la API (lista de vehículos y estado CCS2), probado con fixtures sintéticas, la lectura de estado, ubicación, viajes y estadísticas con un presupuesto local de peticiones al día (100 por defecto, de 50 a 150; [ADR-0005](docs/adr/0005-presupuesto-de-peticiones.md); las lecturas, solo en parte contra Kia), y el almacén cifrado para credenciales y tokens (AES-256-GCM, clave en Android Keystore; [ADR-0003](docs/adr/0003-almacen-de-secretos.md)), confirmado en dispositivo en Q-T1. Proyecto personal, **sin afiliación con Kia**; usa una
-API no oficial.
+App Android de **solo lectura** para ver en el móvil los datos de tu Kia que guarda Kia Connect Europa. Es un proyecto personal
+**sin afiliación con Kia**: Kia no lo ha creado, aprobado ni patrocinado. Usa una API no oficial, que puede dejar de funcionar en
+cualquier momento. Las marcas citadas son de sus dueños.
 
-## Compilar y probar
+## Qué hace y qué no
 
-No hace falta Android Studio ni el SDK en local: el APK se compila en GitHub Actions (workflow
-`APK Android`, `.github/workflows/android.yml`) en cada PR y en cada push a `main`. Ejecuta
-`./gradlew testDebugUnitTest lintDebug assembleDebug`.
+Muestra:
 
-Para descargar el APK debug: Actions → ejecución del workflow → *Artifacts* → `kia-connect-debug-apk`
-(se conserva 14 días). **Instala solo APK de `main` o de ramas del propio repo, nunca de PR de forks.** El debug es
-solo para pruebas **sin la cuenta real de Kia**.
+- El estado del coche: combustible, autonomía, cuentakilómetros, puertas, ventanillas, luces, neumáticos, batería de 12 V, clima y avisos.
+- Dónde está aparcado, con un botón para abrir la posición en tu app de mapas.
+- Los viajes y las estadísticas de conducción, con gráficas.
+- Los datos en crudo que devuelve Kia, con los datos sensibles tapados.
 
-### APK release (para usar con la cuenta real)
+**No da órdenes de control**: no abre, no cierra, no arranca y no programa nada. La única acción que llega al coche es «Forzar lectura», que lo
+despierta para pedirle datos nuevos.
 
-El workflow `APK release firmado` (`.github/workflows/release-apk.yml`) genera un APK no depurable firmado con la clave
-del propietario del repo, solo en `main`. El job de firma espera la aprobación del propietario, así que sin la clave y
-esa aprobación nadie más obtiene este APK ([ADR-0004](docs/adr/0004-firma-del-apk-release.md)).
+No todos los coches envían todos los datos: lo que falta aparece en «No disponible en este coche». «Forzar lectura» solo existe en
+algunos coches; en los demás se ve lo último que el coche envió a Kia.
 
-1. Descarga el artefacto `kia-connect-release-apk` (30 días) de un run de `APK release firmado` sobre `main`:
-   `gh run download <id> -R techtsantana/kia-connect-android -n kia-connect-release-apk`.
-2. Calcula `sha256sum app-release.apk` y compara con `SHA-256 del APK` del resumen del run. En el mismo resumen,
-   `SHA-256 del certificado del keystore` debe ser la huella (sin `:`, en minúsculas) de tu keystore. Si no coinciden,
-   no lo instales.
-3. Desinstala antes el APK debug si lo tenías: la firma es distinta y Android no deja instalar uno sobre el otro.
+Abrir la app no pide nada a Kia. Los datos se piden cuando tocas «Leer estado» o abres una sección.
 
-Los pasos para crear la clave, el environment `release` y los secretos, y su copia de seguridad, están en el
-[plan de #5](docs/superpowers/plans/2026-12-17-5-apk-release-firmado.md), apartado «Lo que hace Tomás». **Perder la
-clave obliga a desinstalar la app.** La compilación, la firma con esa clave y las comprobaciones del APK pasaron
-en `main` en el [run 51085987094](https://github.com/techtsantana/kia-connect-android/actions/runs/51085987094).
+## Requisitos
 
-El modelo del coche (`app/src/main/res/raw/car_v1.glb`) se regenera con `python tools/car-model/generate_car_glb.py --out <ruta>` (ver `tools/car-model/README.md`); la CI comprueba que el fichero del repo coincide byte a byte.
+- Android 8.0 o superior, en un móvil de 64 bits (`arm64-v8a`). En uno de 32 bits no se instala.
+- Una cuenta de Kia Connect en Europa, con el coche ya dado de alta.
+- Un **perfil de firma** propio. Este proyecto no lo da: lee [su apartado](#el-perfil-de-firma) antes de seguir.
 
-Para compilar en un equipo propio: JDK 17 y Android SDK con la plataforma `android-37.1` (`compileSdk` 37.1;
-`targetSdk` 36, `minSdk` 26, es decir Android 8.0 o superior). Detalle de versiones, CI y reglas del
-proyecto en [`AGENTS.md`](AGENTS.md); por qué este stack, en
-[`docs/adr/0001-stack-y-build.md`](docs/adr/0001-stack-y-build.md).
+## Instalar y actualizar
 
-## Pruebas con la cuenta real
+**Este proyecto no publica ningún APK.** Las [versiones](https://github.com/techtsantana/kia-connect-android/releases) llevan solo el
+código y las notas. Para usar la app tienes que compilarla tú y firmarla con tu propia clave: los pasos están en
+[Compilar y firmar tu propia versión](docs/desarrollo.md#compilar-y-firmar-tu-propia-versión). Hacen falta conocimientos de
+desarrollo en Android.
 
-- **Q-T1 (login y lista de vehículos): hecha el 2026-12-19 y superada**, con el APK release de `main`. Procedimiento en el
-  [plan de #8](docs/superpowers/plans/2026-12-19-8-pantallas-login.md). El perfil de firma se importa con «Abrir fichero…»
-  y el fichero no debe estar nunca en el repo.
-- **Q-T9 (primera lectura de datos): hecha el 2026-12-20.** Se leyó la mayor parte de «Estado»; lo que este coche no manda se trata en #20. La hizo el propietario tras el merge de #9, con el APK release (nunca el
-  debug) instalado encima del anterior, sin desinstalar. Procedimiento, coste por paso y mensajes de error en la sección
-  «Prueba real de #9 (Q-T9)» del [plan de #9](docs/superpowers/plans/2026-12-19-9-pantallas-datos.md).
-- **Q-T20 (cobertura de «Estado» según el coche): hecha el 2026-12-21**, todo correcto ([resultado en #20](https://github.com/techtsantana/kia-connect-android/issues/20#issuecomment-7907310570)); las claves que manda el coche no se anotaron y siguen sin verificar. Con el APK release de `main` tras el merge de #20, instalado encima.
-  Un solo intento de login, sin «Forzar lectura» y sin subir capturas a la issue. Procedimiento en el
-  [plan de #20](docs/superpowers/plans/2026-12-20-20-cobertura-estado.md).
-- **Q-T21 (interfaz nueva): hecha el 2026-12-21** ([resultado en #21](https://github.com/techtsantana/kia-connect-android/issues/21#issuecomment-7917071445)): instalada y se ve; el resto de pasos no se anotó.
-  Procedimiento en el [plan de #21](docs/superpowers/plans/2026-12-21-21-interfaz.md).
-- **Q-T27 (rediseño v2 y coche en 3D): hecha el 2026-12-21** ([resultado en #27](https://github.com/techtsantana/kia-connect-android/issues/27#issuecomment-7926896265)): el coche en 3D, los anillos y las tarjetas
-  se ven y el coche se puede girar; en modo oscuro había textos en negro, que corrige #29. El resto no se anotó. Procedimiento en
-  el [plan de #27](docs/superpowers/plans/2026-12-21-27-diseno-v2.md).
-- **Q-T29 (contraste y escalones de color): hecha el 2026-12-22**, todo bien en conjunto ([resultado en #29](https://github.com/techtsantana/kia-connect-android/issues/29#issuecomment-7957381120)); letra al 200 %, TalkBack y la
-  barra de peticiones siguen sin comprobar. Dio lugar a los límites de #33. Procedimiento en el [plan de #29](docs/superpowers/plans/2026-12-21-29-mejoras-v3.md).
-- **Q-T30 (coche en 3D nuevo): hecha el 2026-12-22**, todo bien en conjunto ([resultado en #30](https://github.com/techtsantana/kia-connect-android/issues/30#issuecomment-7957380598)); letra al 200 %, TalkBack, miniaturas de
-  recientes y calor siguen sin comprobar. Procedimiento en el [plan de #30](docs/superpowers/plans/2026-12-22-30-coche-3d.md).
+- **No instales un APK de Lector KC que te pase otra persona.** En la app vas a escribir tu contraseña de Kia. Los ficheros que genera GitHub
+  Actions son solo para las pruebas del proyecto: tampoco los uses.
+- Si las notas de una versión dan un SHA-256, es el del APK del propietario, que no se publica. El tuyo será distinto, porque lo firmas tú.
+- Para instalar el APK desde el móvil, Android te pedirá que permitas instalar apps desde esa fuente (el navegador o el gestor de ficheros).
+  Quita el permiso al terminar.
+- **Para actualizar, instala la versión nueva encima, sin desinstalar**, y firmada con la misma clave. Si desinstalas, se borran la sesión y el perfil.
+- **No se puede volver a una versión anterior sin desinstalar.** Si pierdes tu clave, tampoco puedes actualizar sin desinstalar.
+- Android va a cambiar cómo se instalan las apps de desarrolladores sin verificar. Google prevé extenderlo a todo el mundo a partir de
+  2027: harán falta más pasos en el móvil, y la instalación por ADB seguirá igual
+  ([información de Google](https://developer.android.com/developer-verification/guides)).
 
-## Licencia
+## El perfil de firma
 
-MIT, ver `LICENSE`. Componentes de terceros (Filament, Outfit, Material Symbols, hyundai_kia_connect_api) en `THIRD_PARTY_NOTICES.md`.
+Es un fichero con valores técnicos que identifican a la app oficial. La app no lo incluye, este proyecto no lo da ni explica cómo
+conseguirlo, y no se atienden peticiones sobre ello. **No lo pegues en una issue.** Sin él no se puede iniciar sesión.
+
+Para importarlo:
+
+1. Copia el fichero al móvil y abre la app.
+2. Pulsa «Abrir fichero…» y elígelo. También puedes usar «Pegar del portapapeles», pero el teclado puede guardar una copia que la app no puede borrar.
+3. Cuando salga «Perfil importado», **borra el fichero** del móvil y del ordenador.
+
+Queda guardado y cifrado en el móvil. Si Kia cambia la firma, hará falta uno nuevo: Ajustes → «Actualizar perfil de firma».
+
+## Límites y riesgos
+
+- **Peticiones.** La app se detiene al llegar a 100 peticiones al día. Puedes cambiar ese tope en Ajustes, de 50 a 150. Es un límite propio: Kia
+  no publica el suyo. Iniciar sesión gasta unas 15.
+- **Bloqueos y cambios.** Kia puede bloquear tu cuenta o cambiar la API sin avisar.
+- **Condiciones de uso.** Usar una app no oficial puede incumplir las condiciones de Kia. **Este proyecto no las ha analizado**: la decisión es tuya.
+- **Batería de 12 V.** «Forzar lectura» despierta el coche y gasta batería. La app permite 2 al día, con 30 minutos entre ellas, y no lo hace si la
+  batería está baja. Esta función no se ha probado todavía con un coche real.
+- **Seguridad.** Los datos pueden ser antiguos o incorrectos. No los uses para decidir si el coche está cerrado o si es seguro conducir.
+- **Sin garantía**, como dice la licencia MIT.
+
+## Privacidad
+
+| Qué | Dónde se guarda | Cómo se borra |
+|---|---|---|
+| Usuario, sesión, identificador del dispositivo, perfil de firma y coche elegido | En el móvil, cifrado | «Cerrar sesión» o desinstalar |
+| Contraseña, **solo si marcas «Recordar contraseña»** | En el móvil, cifrada | «Olvidar contraseña», «Cerrar sesión» o desinstalar |
+| Contadores de peticiones y de intentos de acceso, con sus horas, y una marca del coche en 3D | En el móvil, sin cifrar y sin datos de la cuenta ni del coche | Desinstalar |
+| Estado, ubicación, viajes y estadísticas | Solo en memoria | Al cerrar la app, cambiar de coche o cerrar sesión |
+
+- **«Cerrar sesión» solo borra lo que hay en el móvil.** No cierra la sesión en Kia ni anula los permisos que le hayas dado.
+- **Qué recibe Kia:** tu usuario, tu contraseña, un identificador del dispositivo y las consultas que haces. El identificador lo asigna Kia o, si
+  no lo da, lo crea la app al azar; no sale de los datos de tu móvil.
+- **Con quién habla la app:** solo con Kia. No tiene analítica ni avisos automáticos de fallos, y no entra en las copias de seguridad de Android.
+- **«Abrir en mapas»** entrega la posición del coche a la app de mapas, que puede enviarla a su servicio.
+- **Capturas de pantalla.** La lista de vehículos, Inicio, «Estado» y Ajustes se pueden capturar y salen en la miniatura de apps recientes. Inicio y
+  «Estado» enseñan datos del coche; la lista, su nombre y los cuatro últimos caracteres del número de bastidor (VIN). Las pantallas de acceso, del
+  perfil, Ubicación, Viajes, Estadísticas y los datos en crudo están protegidas contra capturas.
+- **Fuera del control de la app:** el teclado puede guardar en su historial un perfil copiado, y el controlador gráfico del móvil puede guardar
+  una caché de dibujo, sin datos del coche ni de la cuenta.
+
+## Problemas frecuentes
+
+**No repitas una y otra vez algo que falla, y no reinstales para arreglarlo**: gastas peticiones, Kia puede bloquear la cuenta y pierdes la
+sesión y el perfil.
+
+| Mensaje | Qué hacer |
+|---|---|
+| «La firma de la app oficial ha cambiado: actualiza el perfil de firma.» | Hace falta un perfil nuevo. Hasta entonces la app no puede entrar |
+| «Kia rechaza la firma por la hora: revisa la fecha y hora del móvil o actualiza el perfil de firma.» | Activa la fecha y hora automáticas y prueba una vez más |
+| «Kia ha rechazado la petición por exceso de uso. La app no volverá a llamar hasta mañana.» | Espera a mañana |
+| «Kia ha bloqueado el acceso…» | Espera a mañana. Si sigue, revisa la cuenta en la web o la app de Kia |
+| «Se ha alcanzado el límite diario de peticiones a Kia» | Espera a mañana, o sube el tope en Ajustes sabiendo que Kia puede tener el suyo |
+| «Kia pide aceptar sus condiciones…» | Entra una vez en la web o la app oficial de Kia, acéptalas si estás de acuerdo y vuelve a intentarlo |
+| «Usuario o contraseña incorrectos.» | Compruébalos en la web de Kia antes de repetir. Tras varios fallos, la app espera 15 minutos |
+| «La sesión ha caducado: vuelve a escribir la contraseña.» | Escríbela. Es normal si no la recuerdas en la app |
+| «No se pueden leer los datos guardados» | Desbloquea el móvil y pulsa «Reintentar». Si sigue, «Cerrar sesión» borra los datos y empiezas de cero |
+| Sale una silueta plana en vez del coche en 3D | El móvil no puede con el 3D o el motor no llegó a arrancar. No se pierde ningún dato. Si Ajustes ofrece «Volver a probar el coche en 3D», puedes intentarlo |
+
+Si abres una issue, no pongas el perfil, contraseñas, el número de bastidor, posiciones ni capturas con datos.
+
+## Licencias y desarrollo
+
+- Licencia de la app: MIT, en [`LICENSE`](LICENSE).
+- Componentes de terceros: [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). Los textos están también en la app, en Ajustes → «Acerca de y licencias».
+- Compilar, probar y colaborar: [`docs/desarrollo.md`](docs/desarrollo.md).

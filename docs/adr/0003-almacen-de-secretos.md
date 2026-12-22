@@ -65,3 +65,5 @@ Código en `core/secure/` y `data/secure/` (ver `AGENTS.md`).
   recientes y reabrirla, la app vuelve al coche **sin indicador de carga** (arrancar no hace peticiones por diseño): el almacén descifró lo
   guardado. **Sigue sin verificar:** `setUnlockedDeviceRequired` con el móvil bloqueado, el efecto de reinstalar o de
   restaurar en otro móvil, y el tamaño real del APK con DataStore.
+- **Actualizaciones posteriores (Q-T9, Q-T20 y Q-T30):** fueron instalando encima. No consta anotado que la sesión se conservara: lo comprueba Q-T10
+  (#10, pendiente). El móvil bloqueado sigue sin verificar.

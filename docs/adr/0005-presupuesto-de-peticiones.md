@@ -81,3 +81,6 @@ contra Kia es la de #8, así que todo lo que sigue se probó con MockWebServer. 
   funcionaron, y la reapertura de la app volvió al coche sin carga (arrancar no hace peticiones por diseño). **Sigue sin verificar** la cuota real de Kia, su hora de
   reinicio, el fichero `request_limits` en dispositivo y todas las hipótesis de lectura (H1-H9): la primera lectura de
   datos es Q-T9 (#9, [ADR-0007](0007-pantallas-de-datos.md)).
+- **Q-T9 (2026-12-20, #9):** ubicación, viajes y estadísticas respondieron, y el contador funcionó en un móvil real; no hay anotado ningún código de
+  límite. Como comportamiento de la app: si el coche no admite CCS2, la lectura forzada responde «Este coche no admite la lectura forzada.» sin enviar nada.
+  **Siguen sin verificar:** la cuota de Kia, su hora de reinicio, las unidades, el despertar del coche (H7) y la renovación del token.

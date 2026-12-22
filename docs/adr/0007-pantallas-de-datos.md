@@ -72,3 +72,9 @@ La decisión sigue en pie; cambia la forma de moverse y el papel de `OVERVIEW`:
 - **Atrás** vuelve a la sección padre (`RAW` → `SETTINGS`; las demás → `OVERVIEW`).
 - `FLAG_SECURE` sin cambios (`RAW`, `LOCATION`, `TRIPS`, `STATS`). Consecuencia nueva y aceptada: la miniatura de recientes de
   Inicio muestra el estado tras leerlo.
+
+## Enmienda (#10, 2026-12-22; ver [ADR-0011](0011-version-publicacion-y-licencias.md))
+- **Sección nueva `LICENSES`** («Acerca de y licencias»), que se abre desde Ajustes. No hace peticiones, admite capturas porque no enseña datos del
+  coche, y Atrás vuelve a `SETTINGS`.
+- **Confirmado en Q-T9 (2026-12-20):** ubicación, viajes, estadísticas y vista en crudo se leen bien contra Kia, y las capturas solo salieron de «Estado».
+- **Sin verificar:** las miniaturas de recientes, TalkBack, la letra al 200 % y las unidades de viajes y consumos.
