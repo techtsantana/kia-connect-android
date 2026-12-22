@@ -99,6 +99,18 @@ class VehicleDataViewModelTest {
         assertEquals(Load.Idle, vm.status.value)
     }
 
+    /** CA4 de #10: abrir las licencias no pide nada a Kia ni relee el contador. */
+    @Test
+    fun licensesMakesNoRequests() {
+        programAll()
+        val vm = newVm()
+
+        repeat(3) { vm.onSectionOpened(HomeSection.LICENSES) }
+
+        assertEquals(emptyList<String>(), gateway.calls.toList())
+        assertEquals(Load.Idle, vm.status.value)
+    }
+
     /**
      * CA4 de #21 (S2): «Leer estado» pulsado dos veces mientras la primera lectura sigue en marcha hace UNA petición, y
      * abrir «Estado» después no repite. La puerta retiene la respuesta: sin ella, el primer toque acabaría en Loaded y el

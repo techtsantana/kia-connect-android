@@ -36,7 +36,7 @@ enum class LoginReason { SIGN_IN, NEEDS_PASSWORD }
  * Secciones de la ruta `Home` (#9). No son parte de [AppRoute]: cambiar de sección no cambia de ruta, así que el dueño
  * de la visita (y su `VehicleDataViewModel`, con lo ya leído) se conserva.
  */
-enum class HomeSection { OVERVIEW, STATUS, LOCATION, TRIPS, STATS, RAW, SETTINGS }
+enum class HomeSection { OVERVIEW, STATUS, LOCATION, TRIPS, STATS, RAW, SETTINGS, LICENSES }
 
 /**
  * Pestañas de la barra inferior de `Home` (#21). Cada una abre su sección raíz con `openSection`: la barra no cambia de
@@ -50,12 +50,12 @@ enum class HomeTab(val root: HomeSection) {
     ;
 
     companion object {
-        /** OVERVIEW, STATUS → HOME; LOCATION → LOCATION; TRIPS, STATS → TRIPS; SETTINGS, RAW → SETTINGS. */
+        /** OVERVIEW, STATUS → HOME; LOCATION → LOCATION; TRIPS, STATS → TRIPS; SETTINGS, RAW, LICENSES → SETTINGS. */
         fun of(section: HomeSection): HomeTab = when (section) {
             HomeSection.OVERVIEW, HomeSection.STATUS -> HOME
             HomeSection.LOCATION -> LOCATION
             HomeSection.TRIPS, HomeSection.STATS -> TRIPS
-            HomeSection.SETTINGS, HomeSection.RAW -> SETTINGS
+            HomeSection.SETTINGS, HomeSection.RAW, HomeSection.LICENSES -> SETTINGS
         }
     }
 }
@@ -191,13 +191,14 @@ class AppViewModel(private val gateway: AppGateway) : ViewModel() {
     }
 
     /**
-     * Atrás: en `Home`, a la sección padre (#21): desde «Datos en crudo», a «Ajustes»; desde cualquier otra sección, a
-     * Inicio. Desde «Actualizar perfil», a la ruta que toque; en el resto, false (sale la Activity).
+     * Atrás: en `Home`, a la sección padre (#21): desde «Datos en crudo» y «Acerca de y licencias» (#10), a «Ajustes»;
+     * desde cualquier otra sección, a Inicio. Desde «Actualizar perfil», a la ruta que toque; en el resto, false (sale la
+     * Activity).
      */
     fun back(): Boolean {
         val route = _screen.value.route
         val section = _screen.value.section
-        if (route is AppRoute.Home && section == HomeSection.RAW) {
+        if (route is AppRoute.Home && (section == HomeSection.RAW || section == HomeSection.LICENSES)) {
             openSection(HomeSection.SETTINGS)
             return true
         }

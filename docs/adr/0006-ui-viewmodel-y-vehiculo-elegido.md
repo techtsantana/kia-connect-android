@@ -72,3 +72,5 @@ decidir cómo se separa la UI del núcleo, cuánto vive en memoria cada pantalla
   por `AppGateway` (`WiringRulesTest.coreIsNotExposed`).
 - `noBrowser` gana una excepción con nombre, `geo:` en `ui/home/MapsLauncher.kt` (ADR-0007).
 - Sigue sin haber tests de UI de Compose; lo no verificado en dispositivo de #9 está en ADR-0007.
+- **Actualizado en #10:** el selector de ficheros quedó confirmado en Q-T1 (#8), y las capturas por sección, en Q-T9 (ADR-0007). Siguen sin verificar el
+  borrado del portapapeles y el autocompletado.

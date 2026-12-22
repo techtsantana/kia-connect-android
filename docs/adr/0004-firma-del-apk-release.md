@@ -1,6 +1,6 @@
 # ADR-0004 — APK release no depurable, firmado fuera de Gradle en un job con aprobación manual
 
-- **Estado:** Aceptada
+- **Estado:** Aceptada (enmendada por [ADR-0011](0011-version-publicacion-y-licencias.md), #10: ver el final)
 - **Fecha:** 2026-12-17
 - **Tarea:** #5 (parte de #1)
 - **Decide:** Tomás
@@ -61,8 +61,8 @@ puede actualizar la app instalada.
   huella pública esperada queda como endurecimiento posible.
 - Sin R8, se pierden tamaño y rendimiento de Compose; es aceptable para una app personal. Activarlo es una issue aparte
   con prueba en dispositivo.
-- Hasta #10, `versionCode = 1`: no está verificado que Android acepte reinstalar encima un APK con el mismo
-  `versionCode` y la misma firma.
+- Hasta #10, `versionCode = 1`. Que Android acepta reinstalar encima un APK con el mismo `versionCode` y la misma firma quedó confirmado en
+  Q-T9, Q-T20 y Q-T30.
 - Revisar la decisión si `main` pasa a estar protegida (el revisor podría relajarse), si hay más de una persona que
   mergee, o si se publican Releases (#10).
 
@@ -80,3 +80,10 @@ puede actualizar la app instalada.
 Detalle operativo (creación del environment, keystore, secretos, copia y verificación posterior):
 [`docs/superpowers/plans/2026-12-17-5-apk-release-firmado.md`](../superpowers/plans/2026-12-17-5-apk-release-firmado.md),
 apartado «Lo que hace Tomás».
+
+## Enmienda (#10, 2026-12-22; ver [ADR-0011](0011-version-publicacion-y-licencias.md))
+- **Verificado después del merge:** el job `sign` firma en `main` con la clave real, y la huella del certificado del APK es la del keystore (último
+  comprobado: [run 51107114338](https://github.com/techtsantana/kia-connect-android/actions/runs/51107114338), sobre `bd72efd`). El APK se instala y se abre en un móvil (Q-T1).
+- **Desde 0.1.0 el `versionCode` sigue la fórmula de ADR-0011.** Ya no se puede volver a un APK anterior sin desinstalar.
+- **La revisión que se pedía «si se publican Releases» está hecha:** la firma no cambia, la release no lleva APK y la huella esperada queda escrita en
+  [`publicar-version.md`](../publicar-version.md) (hueco M1).

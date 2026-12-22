@@ -61,6 +61,28 @@ jobs:
           ./gradlew :app:dependencies --configuration releaseRuntimeClasspath > app/build/reports/dependencies-release.txt
           grep -c -- '---' app/build/reports/dependencies-release.txt
 
+      # Cada módulo de ese grafo tiene que estar en .github/release-modules.txt con su componente de licencia (#10,
+      # ADR-0011). Autotest en negativo: con una línea de menos y con una de más en una copia de la lista, sale con 1.
+      - name: Módulos del APK release declarados
+        run: |
+          set -euo pipefail
+          informe=app/build/reports/dependencies-release.txt
+          bash .github/scripts/verify-release-modules.sh "$informe"
+          copia="$RUNNER_TEMP/modulos"
+          mkdir -p "$copia/scripts"
+          cp .github/scripts/verify-release-modules.sh "$copia/scripts/"
+          comprobar() {
+            rc=0
+            bash "$copia/scripts/verify-release-modules.sh" "$informe" > "$copia/salida.log" 2>&1 || rc=$?
+            if [ "$rc" -ne 1 ] || ! grep -q "^FALLO $1: " "$copia/salida.log"; then
+              cat "$copia/salida.log"; echo "::error::Autotest: se esperaba «FALLO $1» con código 1 y salió $rc"; exit 1
+            fi
+          }
+          sed '1d' .github/release-modules.txt > "$copia/release-modules.txt"
+          comprobar "módulo sin declarar"
+          { cat .github/release-modules.txt; printf 'zz.prueba:modulo\tFilament\n'; } > "$copia/release-modules.txt"
+          comprobar "módulo que ya no está"
+
       # El APK debug solo pide INTERNET (#6) y el permiso propio que añade androidx.core. Imprime los nombres de
       # permiso (no son secretos) y falla ante cualquier otro.
       - name: Permisos del APK debug

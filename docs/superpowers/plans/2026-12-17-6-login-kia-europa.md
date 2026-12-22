@@ -24,7 +24,7 @@ redirecciones por origen (S4); una quinta regla de gitleaks y la lista blanca de
 el dato de Q-T2 (S9). Q-T1 y Q-T2 quedaron abiertas con la opinión del auditor; las cerró la revisión 3. Detalle en «Respuesta a
 🛡plan», al final.
 
-**Regla de este documento (P1 = A).** Aquí no aparece ningún valor sacado de la app oficial de Kia: ni identificadores
+**Regla de este documento (P1 = A).** Aquí no aparece ningún valor que identifique a la app oficial de Kia: ni identificadores
 de cliente, ni ids de servicio o aplicación, ni piezas de firma, ni la clave del Stamp, ni versiones o nombres de
 paquete de la app, ni agentes de usuario. Tampoco los hosts: no son valores de P1 y van en el código, pero por
 decisión de Tomás (Q-T2) no se escriben aquí. Se describe la **forma** (nombres de
@@ -221,7 +221,7 @@ Alternativas descartadas:
 el `documenter` con este contenido:
 
 - **Contexto**: repo público, API no oficial. P1 = A (los valores de la app oficial no van al repo ni al APK). La región
-  1 la decidió Tomás (P2). Los valores rotan con las versiones de la app oficial (`cci_fingerprint.py:22-23`). Sin
+  1 la decidió Tomás (P2). Los valores rotan con las versiones de la app oficial. Sin
   emulador, y sin prueba real en esta tarea: la primera es la de #8 (Q-T1 = a).
 - **Decisión**:
   - Región 1: login CCI, canje a CCS, Stamp y `deviceId` registrado.
@@ -246,7 +246,7 @@ el `documenter` con este contenido:
   - Cada rotación de la app oficial = importar un perfil nuevo; el error 9035/9036/9037 avisa.
   - El formato v1 del perfil y el de `SESSION_TOKENS` quedan fijados: cambiarlos exige subir `version`.
   - Cambia la lista de entradas de ADR-0003.
-  - Ningún identificador completo se copia al ADR: se cita `fichero:línea` de upstream.
+  - Ningún identificador se copia al ADR.
   - Hasta la primera prueba real, que es la de #8 con el APK release de #5 y con el presupuesto de #7 ya en marcha
     (Q-T1 = a), el flujo solo está verificado contra MockWebServer y vectores sintéticos.
   - Los hosts solo aparecen en `KiaEuEndpoints.PRODUCTION`. No se copian al ADR, a AGENTS.md ni a
@@ -565,7 +565,7 @@ class AccountSecrets(private val store: SecureStore) {
 ### Red — `data/net/` (sin `android.*`)
 
 ```kotlin
-/** Bases de los tres hosts. PRODUCTION: valores de KiaUvoApiEU.py:105-106,112,166 @125bf82 (https). */
+/** Bases de los tres hosts, con https. */
 class KiaEuEndpoints(val idpBase: HttpUrl, val cciBase: HttpUrl, val ccapiBase: HttpUrl) {
     companion object { val PRODUCTION: KiaEuEndpoints }
 }
@@ -842,7 +842,7 @@ Reglas para el implementer:
 - `gitleaks-canary.sh <config>`:
   1. Crea `$(mktemp -d)` y genera **en ejecución, con aleatoriedad del runner**: un JSON con `fingerprintSecret` (11
      alfanuméricos **distintos**) y `stampKeyBase64` (base64 de 50 bytes de `openssl rand`); un `.py` con un triplete
-     `("<11>", "<11>", "<10>")` de caracteres distintos y un `CFB = base64.b64decode(\n    "<base64 de 50 bytes>"\n)`;
+     `("<11>", "<11>", "<10>")` de caracteres distintos y una asignación con un base64 de 50 bytes en otra línea;
      un `.kt` con un UUID aleatorio (`/proc/sys/kernel/random/uuid`); un JSON con `"cciPackageId": "com.<8 letras
      aleatorias>.app"` (S5); y `mixto.py` con un triplete `("TESTpiece001", "<11 distintos>", "<10 distintos>")`, que
      **debe** detectarse (S6).
@@ -949,7 +949,7 @@ Lista cerrada. Fuera de ella el implementer para y avisa. Raíz de código:
 - **Documentación (documenter, mismo PR)**:
   - `docs/adr/0002-region-y-secretos-de-kia.md` (nuevo)
   - `docs/perfil-de-firma.md` (nuevo: formato v1 con la tabla de campos y formas, qué hacer cuando la firma caduca, y
-    que los valores salen de la app oficial, con upstream como fuente pública posible y **ningún valor**)
+    que los valores identifican a la app oficial; **ningún valor**)
   - `AGENTS.md`
   - `README.md`
   - `docs/superpowers/plans/2026-12-17-6-login-kia-europa.md` (este plan: «Desviaciones» al final)
@@ -969,7 +969,7 @@ run (paso 16).
    (JSON tolerante sin excepciones guardadas) y `core/api/ApiError.kt:51-71` (validación por regex en un único punto) ·
    test: `SigningProfileParserTest` (CA1, CA2).
 3. **Firma** — `CciFingerprint.kt` con `javax.crypto.Mac` (`HmacSHA256`) y la regex ASCII de espacios del Contrato. ·
-   patrón: `cci_fingerprint.py:45-67` @125bf82 (el algoritmo; los valores no se copian). Sin precedente en el repo ·
+   patrón: `cci_fingerprint.py:45-67` @125bf82 (solo el algoritmo). Sin precedente en el repo ·
    test: `CciFingerprintTest` (CA3).
 4. **Stamp** — `CcapiStamp.kt` con `java.util.Base64` (API 26). · patrón: `ApiImplType1.py:2254-2257` · test:
    `CcapiStampTest` (CA4).
@@ -990,7 +990,7 @@ run (paso 16).
    `logoutClearsEverything`. · patrón: `data/secure/DataStoreSecureStore.kt:28-43` (`get` con solo `IOException`) ·
    test: `DataStoreSecureStoreTest.storedEntriesListsPresentBlobsWithoutDecrypting`,
    `…storedEntriesIoErrorIsNull` y `AccountSecretsTest.saveDeviceIdOverridesRandom` (CA10).
-10. **Cliente HTTP** — `KiaEuEndpoints` (copiar los 3 hosts de las líneas citadas de upstream **sin escribirlos en
+10. **Cliente HTTP** — `KiaEuEndpoints` (los 3 hosts, **sin escribirlos en
     ningún comentario, documento, commit ni informe** más allá de esa constante: Q-T2, revisión 3),
     `KiaHttpClientFactory`, `InMemoryCookieJar` y `CallAwait`. · patrón: sin precedente en el repo; la API de OkHttp
     5.5.1 · test: `KiaHttpClientFactoryTest` (CA11) e `InMemoryCookieJarTest`.

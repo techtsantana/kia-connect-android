@@ -7,8 +7,8 @@
 
 ## Contexto
 Repo público y API no oficial. P1 = A (decidido en #1): los valores que identifican a la app oficial de Kia no van al
-repo ni al APK. La región 1 la decidió Tomás en #1 (P2). Esos valores rotan con las versiones de la app oficial
-(`cci_fingerprint.py:22-23` de hyundai_kia_connect_api). No hay emulador, y esta tarea no tiene pantalla: el login no
+repo ni al APK. La región 1 la decidió Tomás en #1 (P2). Esos valores rotan con las versiones de la app
+oficial. No hay emulador, y esta tarea no tiene pantalla: el login no
 se ha probado contra Kia. La primera prueba real es la de #8 (Q-T1 = a), con el APK release de #5 y con el
 presupuesto de peticiones de #7 ya en marcha.
 
@@ -43,7 +43,7 @@ presupuesto de peticiones de #7 ya en marcha.
 - Quedan fijados el formato v1 del perfil y el de `SESSION_TOKENS`: cambiarlos exige subir `version` o `v`.
 - Cambia la lista de entradas de ADR-0003: fuera `CCI_ACCESS_TOKEN`, `CCI_REFRESH_TOKEN`, `CCS_ACCESS_TOKEN` y
   `CCS_REFRESH_TOKEN`, dentro `SESSION_TOKENS`. Nadie las había escrito: no hay migración.
-- Ningún identificador completo se copia a la documentación: se cita `fichero:línea` de upstream.
+- Ningún identificador se copia a la documentación.
 - Los hosts solo aparecen en `KiaEuEndpoints.PRODUCTION` (salvo lo ya versionado en el plan de la v1).
 - Gitleaks detecta por forma las piezas HMAC, la clave del Stamp, los UUID y los campos de texto del perfil cuando
   aparecen con su nombre. `cciClientVersion`, `cciClientOsCode`, `cciClientOsVersion`, `cciDeviceModel` y
@@ -57,9 +57,9 @@ presupuesto de peticiones de #7 ya en marcha.
 - **Confirmado en Q-T1 (2026-12-19, #8, APK release de `main`, un solo intento, «Recordar contraseña» desmarcado):**
   - El login de la región 1 funcionó a la primera: registro del dispositivo, *authorize*, *signin*, canje del código a
     CCI y canje CCI a CCS, sin repetir ningún paso y sin mensaje de error.
-  - El **perfil v1 con un solo juego de identidad CCI fue aceptado** en todo el flujo. La librería de referencia usa dos
+  - El **perfil v1 con un solo juego de identidad CCI fue aceptado** en todo el flujo. El flujo de referencia distingue dos
     juegos (uno para las peticiones firmadas y otro en algunas cabeceras); el perfil lleva solo el de la firma y Kia lo
     aceptó.
   - Se recibió la lista de vehículos y se pudo elegir coche.
   - **Sigue sin verificar:** la duración del refresh token CCI, la renovación con `refreshCci`, el re-login con
-    contraseña recordada y el comportamiento tras un 4002; ninguna lectura de datos (llega con Q-T9, #9).
+    contraseña recordada y el comportamiento tras un 4002. Las lecturas de datos se probaron después, en Q-T9 (ADR-0005 y ADR-0007).

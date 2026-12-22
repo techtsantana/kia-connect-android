@@ -15,9 +15,10 @@ android {
         applicationId = "io.github.techtsantana.kiaconnect"
         minSdk = 26
         targetSdk = 36
-        // Versión fija hasta la release (T8).
-        versionCode = 1
-        versionName = "0.1.0-dev"
+        // versionCode = MAYOR × 10000 + MENOR × 100 + PARCHE, con MENOR y PARCHE de 0 a 99 (ADR-0011, AppVersionTest).
+        // Súbelos a la vez en el PR de cada versión.
+        versionCode = 100
+        versionName = "0.1.0"
         // Solo 64 bits (#27, P4): las nativas de Filament y las demás, únicamente en arm64-v8a.
         ndk {
             abiFilters += listOf("arm64-v8a")

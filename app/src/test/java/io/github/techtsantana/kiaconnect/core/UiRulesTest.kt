@@ -63,7 +63,7 @@ class UiRulesTest {
         val named = setOf("RouteScopes.kt", "BoundedTextReader.kt") + setOf("StatusFormat.kt", "TripsFormat.kt") +
             setOf("BudgetFormat.kt", "ForcePreview.kt") + "GeoUri.kt" + setOf("AppColors.kt", "DashboardFormat.kt") +
             setOf("CarDiagram.kt", "ChartFormat.kt") + "AppLayout.kt" + setOf("CarSceneModel.kt", "CarSceneSupport.kt") +
-            setOf("LevelBands.kt", "CarEnvironment.kt")
+            setOf("LevelBands.kt", "CarEnvironment.kt") + "LicenseCatalog.kt"
         val pure = sources(ui).filter { it.name.endsWith("ViewModel.kt") || it.name in named }
         assertTrue("Faltan ViewModels o formateadores en ui/", pure.size >= 11)
         assertTrue("Faltan formateadores en ui/", pure.map { it.name }.containsAll(named))
@@ -420,6 +420,25 @@ class UiRulesTest {
     }
 
     /**
+     * CA6 de #10: cada `Builder` y cada `ToneMapper` de Filament se guarda en `nativeOwners` al crearlo, y la lista llega al
+     * `CarRenderer`. Sin otra referencia, el recolector podría finalizarlos durante un `build()` y el motor leería memoria
+     * nativa ya liberada.
+     */
+    @Test
+    fun nativeOwnersRetained() {
+        val text = code(read(javaRoot(), CAR_SCENE))
+        val created = Regex("""\w+\.Builder\([^)]*\)|ToneMapper\.\w+\(\)""").findAll(text).toList()
+        assertTrue("$CAR_SCENE: objetos nativos encontrados: ${created.size}", created.size >= 6)
+        val loose = created.filterNot { text.startsWith(".also { nativeOwners += it }", it.range.last + 1) }.map { it.value }
+        assertEquals("$CAR_SCENE: sin retener en nativeOwners", emptyList<String>(), loose)
+
+        val renderers = Regex("""(?<!class )\bCarRenderer\(""").findAll(text)
+            .map { callsOf(text.substring(it.range.first), "CarRenderer(").first() }.toList()
+        assertTrue("$CAR_SCENE no crea CarRenderer", renderers.isNotEmpty())
+        assertTrue("$CAR_SCENE: CarRenderer sin nativeOwners", renderers.all { Regex("""\bnativeOwners\b""").containsMatchIn(it) })
+    }
+
+    /**
      * CA11 de #30 (S4, S7): el entorno del coche sale de `CarEnvironment`, sin ficheros ni decodificadores, y se crea una
      * sola vez, dentro de `build(`, con la marca de arranque puesta.
      */
@@ -485,6 +504,28 @@ class UiRulesTest {
         assertEquals(emptySet<String>(), dirs - allowed)
         assertEquals(listOf("car_v1.glb"), File(res, "raw").list().orEmpty().sorted())
         assertEquals(listOf("outfit_variable.ttf"), File(res, "font").list().orEmpty().sorted())
+    }
+
+    /**
+     * CA5 de #10 (S9): los únicos assets son los textos de licencia, y solo se abren desde LicensesScreen.kt por el
+     * catálogo. Los textos llevan direcciones web, por eso no están en `res/` ([noBrowser]).
+     */
+    @Test
+    fun assetsAreClosed() {
+        val assets = File(mainDir(), "assets")
+        assertEquals(listOf("licenses"), assets.list().orEmpty().sorted())
+        val files = File(assets, "licenses").listFiles().orEmpty()
+        assertTrue("assets/licenses está vacío", files.isNotEmpty())
+        assertEquals(emptyList<String>(), files.filterNot { it.isFile && it.extension == "txt" }.map { it.name })
+
+        val root = javaRoot()
+        assertEquals(listOf(LICENSES_SCREEN), filesContaining(root, "assets.open("))
+        val screen = read(root, LICENSES_SCREEN)
+        assertEquals("$LICENSES_SCREEN: assets.open(", 1, count(screen, "assets.open("))
+        assertEquals("$LICENSES_SCREEN: ruta fuera del catálogo", 1, count(screen, "assets.open(LicenseCatalog.path("))
+        for (pattern in listOf("openFd(", "openNonAssetFd(")) {
+            assertEquals(pattern, emptyList<String>(), filesContaining(root, pattern))
+        }
     }
 
     /** CA25 de #27: de Filament, solo los dos artefactos fijados; ninguna envoltura ni variante. */
@@ -640,6 +681,7 @@ class UiRulesTest {
         const val LOCATION_SCREEN = "$UI/home/LocationScreen.kt"
         const val DATA_VIEW_MODEL = "$UI/home/VehicleDataViewModel.kt"
         const val CAR_SCENE = "$UI/home/CarScene.kt"
+        const val LICENSES_SCREEN = "$UI/home/LicensesScreen.kt"
         const val CAR_MODEL_RES = "R.raw.car_v1"
         const val FONT_SHA256 = "fc7287273e66929776e2ba54f144fe699080bec29f61bf649d70d871468aeade"
 

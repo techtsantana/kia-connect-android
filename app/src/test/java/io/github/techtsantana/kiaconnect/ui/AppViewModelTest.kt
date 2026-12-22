@@ -279,6 +279,7 @@ class AppViewModelTest {
             HomeSection.STATS to HomeTab.TRIPS,
             HomeSection.SETTINGS to HomeTab.SETTINGS,
             HomeSection.RAW to HomeTab.SETTINGS,
+            HomeSection.LICENSES to HomeTab.SETTINGS,
         )
         assertEquals(HomeSection.entries.toSet(), expected.keys)
         for ((section, tab) in expected) assertEquals(section.name, tab, HomeTab.of(section))
@@ -305,6 +306,26 @@ class AppViewModelTest {
         assertTrue(vm.back())
         assertEquals(HomeSection.SETTINGS, vm.screen.value.section)
         assertFalse(vm.screen.value.secureWindow)
+        assertSame(owner, vm.screen.value.owner)
+
+        assertTrue(vm.back())
+        assertEquals(HomeSection.OVERVIEW, vm.screen.value.section)
+        assertFalse(vm.back())
+    }
+
+    /** CA4 de #10: Atrás desde «Acerca de y licencias» va a «Ajustes»; admite capturas y conserva el dueño. */
+    @Test
+    fun backFromLicensesGoesToSettings() {
+        gateway.sessionState = SessionState.SignedIn
+        gateway.selected = SelectedVehicleCodec.minimal(FakeAppGateway.vehicle())
+        val vm = AppViewModel(gateway)
+        val owner = vm.screen.value.owner
+        vm.openSection(HomeSection.LICENSES)
+        assertEquals(HomeSection.LICENSES, vm.screen.value.section)
+        assertFalse(vm.screen.value.secureWindow)
+
+        assertTrue(vm.back())
+        assertEquals(HomeSection.SETTINGS, vm.screen.value.section)
         assertSame(owner, vm.screen.value.owner)
 
         assertTrue(vm.back())

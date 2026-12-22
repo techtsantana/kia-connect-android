@@ -7,11 +7,10 @@ Rama: `feat/20-cobertura-estado` (desde `main` en `9aee134`). Issue: https://git
 
 ## Contexto
 
-Q-T9 (comentarios de #9, 2026-12-20, sin valores), con el coche real de Tomás. El coche **no es CCS2**: la app dice «Este
-coche no admite la lectura forzada», y `StatusScreen.kt:319-320` solo la ofrece con `ccs2ProtocolSupport` distinto de
-null y de 0.
+Q-T9 (#9) dejó campos «sin lectura» en «Estado». Se revisa el caso de un coche **sin CCS2**, que tampoco admite la lectura
+forzada: `StatusScreen.kt:319-320` solo la ofrece con `ccs2ProtocolSupport` distinto de null y de 0.
 
-| Qué | Cómo sale |
+| Qué puede no enviar un coche sin CCS2, y otros puntos | Cómo lo pinta la app |
 |---|---|
 | Autonomía eléctrica y de combustión | «sin lectura» |
 | Consumo medio acumulado, del trayecto y desde el repostaje | «sin lectura» |
@@ -19,11 +18,11 @@ null y de 0.
 | Presión de cada rueda (las cuatro) | «sin lectura» |
 | Aviso de fallo de la 12 V | «sin lectura» |
 | Temperatura exterior | «sin lectura» |
-| Asientos | «código 2» |
-| Contador | 18 peticiones gastadas, frente a las 5 previstas |
+| Asientos (llegan como código) | «código N» |
+| Contador (no es un campo) | 18 peticiones gastadas, frente a las 5 previstas |
 
-El resto de Estado se lee bien: combustible, autonomía total, odómetro, cierres, luces, aviso de presión baja, 12 V, clima
-y avisos.
+El resto de Estado no depende de esas claves: combustible, autonomía total, odómetro, cierres, luces, aviso de presión baja,
+12 V, clima y avisos.
 
 ### Qué se ha comprobado
 
@@ -31,13 +30,13 @@ y avisos.
 estado.**
 
 - `KiaReadApi.cachedStatus` (`data/net/KiaReadApi.kt:57-60`) pide siempre `…/ccs2/carstatus/latest`. Manda la cabecera
-  `Ccuccs2protocolsupport` con el valor del coche, que para el de Tomás es 0. `KiaResponseParser.parseCarStatus`
+  `Ccuccs2protocolsupport` con el valor del coche (0 si no es CCS2). `KiaResponseParser.parseCarStatus`
   (`core/api/KiaResponseParser.kt:43-46`) lo pasa siempre por `Ccs2StatusMapper`.
 - Upstream hace lo mismo. En `KiaUvoApiEU.py:490-508` (copia `upstream-125bf82`), `update_vehicle_with_cached_state` pide
   `/ccs2/carstatus/latest` para **todos** los coches («The vendor app reads cached status from the CCS2 endpoint for every
   car (issue #1546)») y lo mapea con `_update_vehicle_properties_ccs2`.
-- Q-T9 lo confirma: puertas, luces, 12 V, clima y avisos se leen por rutas CCS2. El servidor devuelve forma CCS2 también
-  para este coche.
+- El servidor devuelve la forma CCS2 también para un coche sin CCS2: puertas, luces, 12 V, clima y avisos se leen por rutas
+  CCS2.
 - El formato antiguo (`vehicleStatus.*`, con `_update_vehicle_properties`, `KiaUvoApiEU.py:600-1093`) solo aparece en la
   **lectura forzada** de coches sin CCS2 (`force_refresh_vehicle_state`, `KiaUvoApiEU.py:537-548` →
   `_get_forced_vehicle_state`, `ApiImplType1.py:2303-2314`, `GET …/status`). La app no la hace. Ver «Fuera de alcance».
@@ -89,7 +88,7 @@ Q20-1, sin gastar peticiones nuevas si «Estado» ya está leído.
   | 7 | Medium Heat |
   | 8 | High Heat |
 
-- El «código 2» de Q-T9 es «Apagado».
+- El «código 2» es «Apagado».
 - Hoy `StatusFormat.code()` (`StatusFormat.kt:261`) imprime «código N».
 
 **6. Unidad de los consumos.**
@@ -125,7 +124,7 @@ equivocado.
 
 | Punto | Qué dice el orquestador | Fuente primaria | Conclusión |
 |---|---|---|---|
-| ¿Un coche sin CCS2 se interpreta con rutas CCS2 por error? | Pregunta abierta | `KiaReadApi.kt:57-60`, `KiaUvoApiEU.py:490-508` (upstream #1546) y Q-T9 (las rutas CCS2 sí leen datos) | **Corregido**: es lo correcto. La lectura en caché siempre es CCS2. El formato antiguo es solo de la forzada |
+| ¿Un coche sin CCS2 se interpreta con rutas CCS2 por error? | Pregunta abierta | `KiaReadApi.kt:57-60`, `KiaUvoApiEU.py:490-508` (upstream #1546) y el punto 1 | **Corregido**: es lo correcto. La lectura en caché siempre es CCS2. El formato antiguo es solo de la forzada |
 | Faltan mapeos | Hipótesis | Tabla del punto 2: rutas idénticas a upstream | **Corregido**: no falta ninguna ruta. Falta distinguir «no llega» de «sin dato» y tener en cuenta el motor |
 | Asientos «código 2» | Hay que traducirlos | `const.py:115-126` | **Verificado**: 2 = apagado |
 | 18 peticiones en vez de 5 | Observación | `AppContainer.kt:51-61` y la tabla de costes de #9 | **No verificado** qué se gastó; es compatible con renovación, login o reaperturas (Q20-4) |
@@ -509,8 +508,8 @@ Lista cerrada. Fuera de ella el implementer para y avisa. Rutas de código bajo
   `noCcs2FixtureReportsMissingFields`
 - **CA15** — `FixturePrivacyTest` pasa con la fixture nueva, y `UiRulesTest` y `WiringRulesTest` siguen verdes sin
   cambios · test: la suite en CI
-- **CA16 (manual, Q-T20)** — En el coche de Tomás, «Estado»:
-  - no muestra «sin lectura» en ninguno de los campos de la tabla de Q-T9 que el coche no envía;
+- **CA16 (manual, Q-T20)** — En un móvil real, «Estado»:
+  - no muestra «sin lectura» en ninguno de los campos de la tabla de «Contexto» que el coche no envíe;
   - los asientos salen con texto;
   - «Ajustes» muestra «En esta visita: N» y el texto de costes.
 
@@ -524,7 +523,7 @@ sin desinstalar ni borrar datos. **Coste previsto: 1 petición** (3 si toca reno
 | Paso | Acción | Peticiones | Qué comprobar |
 |---|---|---|---|
 | 1 | Abrir la app → «Ajustes» | 0 | Apuntar «Usadas hoy». Sale el texto de costes; «En esta visita: 0 peticiones» |
-| 2 | «Estado» | 1 (máx. 8) | Los asientos con texto. El bloque «No disponible en este coche» al final, con lo que no aplica. Combustible, odómetro, cierres, 12 V y clima como en Q-T9. Apuntar qué filas siguen con «sin lectura» (solo las etiquetas) |
+| 2 | «Estado» | 1 (máx. 8) | Los asientos con texto. El bloque «No disponible en este coche» al final, con lo que no aplica. Combustible, odómetro, cierres, 12 V y clima, con dato. Apuntar qué filas siguen con «sin lectura» (solo las etiquetas) |
 | 3 | Comparar el consumo medio con el cuadro del coche | 0 | La unidad («L/100 km», «km/L»…) coincide con la del cuadro (H20-3). Solo «coincide» o «no coincide» |
 | 4 | «Datos en crudo» | 0 | Si Q20-1 no se respondió antes: comprobar la lista de claves de Q20-1, sin copiar valores |
 | 5 | «Ajustes» | 0 | «En esta visita: 1 petición» (o 3 con renovación). «Usadas hoy» subió lo mismo |
@@ -535,7 +534,7 @@ del consumo. Ningún valor.
 Reglas de seguridad de Q-T20 (S1 y S2 de la pasada `plan` del `security-auditor`):
 
 - **Un solo intento de login** si aparece la pantalla de login. Si falla, parar y anotar el mensaje; no reintentar.
-- **No tocar «Forzar lectura»**. Con este coche la app dice que no la admite, pero la prueba no la usa.
+- **No tocar «Forzar lectura»**: la prueba no la usa.
 - **No subir capturas a la issue** (repo público: «Estado» enseña odómetro, combustible y estado del coche, y «Datos en
   crudo» está bloqueada por `FLAG_SECURE`). A #20 solo van etiquetas de filas, nombres de claves y «sí/no».
 - Como en Q-T9: no borrar datos de la app ni reinstalar (pone a cero el contador de ADR-0005).
@@ -552,8 +551,7 @@ Reglas de seguridad de Q-T20 (S1 y S2 de la pasada `plan` del `security-auditor`
   - extender `ForceRefreshGuard` y `VehicleReader.forceRefresh`, que hoy dan `Unsupported` (`VehicleReader.kt:143-144`).
 
   Coste: 2 peticiones por forzada, como mínimo, y el mismo cupo de ADR-0005. Riesgos:
-  - **12 V**: despierta el coche. En Q-T9 la 12 V estaba por debajo del 70 %, así que la guarda actual ni siquiera la
-    permitiría;
+  - **12 V**: despierta el coche, y la guarda actual exige una 12 V suficiente (ADR-0005);
   - **cuenta**: es un endpoint que la app no ha probado nunca, y un formato nuevo sin verificar.
 
   No compensa antes de saber cuánto aporta Estado con #20.
@@ -592,7 +590,7 @@ Reglas de seguridad de Q-T20 (S1 y S2 de la pasada `plan` del `security-auditor`
   - Ocultarlo es quitar el octavo bloque. Cambiarían CA5 y CA6, no el contrato de `core/api`.
 - **Q20-4 (Tomás; no bloquea).** En Q-T9, ¿salió la pantalla de login o se pulsó «Actualizar» o se cerró la app entre
   pantallas? Explicaría las 18 peticiones (unas 15 de un login). No cambia el plan.
-- **Asunción H20-1**: el coche no envía esas claves, o llegan a `null`. La confirman Q20-1 o Q-T20.
+- **Asunción H20-1**: un coche sin CCS2 no envía esas claves, o llegan a `null`. La confirman Q20-1 o Q-T20.
 - **Asunción H20-2**: la tabla de asientos de upstream vale para Kia en Europa. Lo confirma Q-T20 con «Apagado».
 - **Asunción H20-3**: `FUEL_ECONOMY_UNITS` es común a todos los motores, aunque upstream se contradice en un comentario.
   Lo confirma Q-T20, paso 3. Si no coincide, se vuelve a «(unidad sin verificar)» en una issue menor.

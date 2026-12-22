@@ -93,3 +93,9 @@ solo para OkHttp, R8 apagado, el APK lo firma un solo job ([ADR-0004](0004-firma
 por código, sin sombras dinámicas, y pieza sin dato en gris opaco en vez de translúcida. Siguen en pie el motor, `CarScene.kt` como único
 fichero con Filament, el modelo propio sin imágenes ni `uri`, solo `arm64-v8a`, la marca de arranque con su riesgo residual y las
 comprobaciones de la cadena de suministro. El APK release de prueba pasa a 14 156 183 B.
+
+## Actualización (#10, 2026-12-22)
+- **Confirmado en un móvil real:** Filament arranca, pinta el coche y se puede girar (Q-T27), y el aspecto nuevo se dio por bueno, con respuesta global (Q-T30).
+- **Sin verificar:** el calor con Inicio quieto, las fugas al entrar y salir de Inicio (H5) y la miniatura de recientes (H4).
+- **Componentes de las nativas (H7):** el inventario se rehízo en #10 y se amplió con código que faltaba; está en `THIRD_PARTY_NOTICES.md`. Hay que repetirlo al subir
+  Filament ([ADR-0011](0011-version-publicacion-y-licencias.md)).

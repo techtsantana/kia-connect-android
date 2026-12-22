@@ -127,6 +127,9 @@ internal fun SettingsScreen(
                 Text(stringResource(R.string.logout))
             }
         }
+
+        // Versión, no afiliación y licencias (#10): sin peticiones.
+        OutlinedWideButton(R.string.settings_licenses) { onOpenSection(HomeSection.LICENSES) }
     }
     if (confirmLogout) {
         LogoutConfirmDialog(

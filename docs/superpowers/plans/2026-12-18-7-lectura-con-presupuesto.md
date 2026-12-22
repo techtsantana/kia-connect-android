@@ -34,7 +34,7 @@ Afectan a la Decisión (puntos 1-6 y 9), al Contrato, a «Ficheros», a los paso
 8, 10, 11, 17, 24, 26 y 31 (y a los nuevos CA16b, CA16c, CA21b y CA26b), y a «Preguntas abiertas». Detalle en
 «Respuesta a 🛡plan», al final.
 
-**Regla de este documento (P1 = A, Q-T2).** No aparece ningún valor sacado de la app oficial de Kia (identificadores,
+**Regla de este documento (P1 = A, Q-T2).** No aparece ningún valor que identifique a la app oficial de Kia (identificadores,
 piezas de firma, clave del Stamp, versiones o nombres de paquete de la app, agentes de usuario) ni ningún host. Las
 rutas se escriben **relativas** a la base `{ccapi}` de `KiaEuEndpoints` y los orígenes se citan por `fichero:línea` de
 upstream. Los valores de ejemplo son sintéticos (UUID `00000000-0000-0000-0000-0000000000NN`, coordenadas `0` en

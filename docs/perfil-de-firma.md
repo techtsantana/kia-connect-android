@@ -1,6 +1,6 @@
 # Perfil de firma de Kia
 
-Actualizado: 2026-12-19
+Actualizado: 2026-12-22
 
 El login en Kia Connect Europa ([ADR-0002](adr/0002-region-y-secretos-de-kia.md)) necesita valores que identifican a la
 app oficial de Kia: identificadores de cliente, piezas de la firma HMAC, la clave del Stamp y los agentes de usuario.
@@ -52,15 +52,15 @@ la contraseña ni los tokens.
 
 ## De dónde salen los valores
 
-De la app oficial de Kia. El proyecto hyundai_kia_connect_api (MIT) es una fuente pública posible; aun así, ningún valor
-se copia a este repo. Conseguirlos y la legalidad de usarlos con la cuenta propia son cosa del usuario (los ToS de Kia
-siguen pendientes de una persona, ver el plan de #6).
+Identifican a la app oficial. La app no los incluye, este proyecto no los da ni explica cómo conseguirlos, y no se atienden
+peticiones sobre ello. Ningún valor se copia a este repo ni se pega en una issue. Las condiciones de uso de Kia no se han
+analizado: usarlos con la cuenta propia es decisión y responsabilidad de cada persona.
 
 ## Cuándo hay que importar uno nuevo
 
 Cuando Kia rota la firma con una versión nueva de su app. La señal es `AuthError.SigningProfileOutdated`
 (códigos 9035, 9036 o 9037 de la puerta de firma): el mensaje pide actualizar el perfil. El 9037 también aparece si la
-hora del móvil está mal, y el mensaje lo dice; revísala antes de buscar un perfil nuevo.
+hora del móvil está mal, y el mensaje lo dice; revísala antes de cambiar el perfil.
 
 ## Qué detecta gitleaks y qué no
 
