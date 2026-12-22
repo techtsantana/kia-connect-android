@@ -52,14 +52,21 @@ class CarEnvironmentTest {
         for ((a, b) in ranges.zipWithNext()) assertTrue("$ranges", b < a)
     }
 
-    /** La luz media de cada nivel se conserva (±10 %). */
+    /**
+     * La luz media de cada nivel se conserva (±10 %), salvo en el último (rugosidad 1), que pierde cerca del 19 %: sus bandas
+     * son tan anchas que se cortan en y = ±1. Se acepta para que la app se parezca a las muestras aprobadas, hechas con esa
+     * misma fórmula; el margen propio del último nivel vigila que la pérdida no cambie.
+     */
     @Test
     fun energyRoughlyConserved() {
         val sharp = samples(0).average()
-        for (level in 1 until CarEnvironment.LEVELS) {
+        val last = CarEnvironment.LEVELS - 1
+        for (level in 1 until last) {
             val ratio = samples(level).average() / sharp
             assertTrue("Nivel $level: $ratio", ratio in 0.9..1.1)
         }
+        val ratio = samples(last).average() / sharp
+        assertTrue("Nivel $last: $ratio (pérdida aceptada por cortar las bandas en y = ±1, como en las muestras)", ratio in 0.78..0.84)
     }
 
     /** Índice 1 = altura; índice 2 = delante y detrás, que son iguales. */
