@@ -136,7 +136,10 @@ class VehicleDataViewModel(
     /** Aviso de una línea (p. ej. «No se ha podido guardar el tope»). */
     val notice: StateFlow<String?> = _notice.asStateFlow()
 
-    /** STATUS, LOCATION, TRIPS y STATS cargan si están en Idle; RAW rehace sus bloques; OVERVIEW y SETTINGS releen el contador. */
+    /**
+     * STATUS, LOCATION, TRIPS y STATS cargan si están en Idle; RAW rehace sus bloques; OVERVIEW y SETTINGS releen el
+     * contador; LICENSES, nada.
+     */
     fun onSectionOpened(section: HomeSection) {
         when (section) {
             HomeSection.STATUS -> if (_status.value == Load.Idle) loadStatus()
@@ -144,7 +147,8 @@ class VehicleDataViewModel(
             HomeSection.TRIPS -> if (_monthTrips.value == Load.Idle) loadMonth(_month.value)
             HomeSection.STATS -> if (_history.value == Load.Idle) loadHistory(_historyPeriod.value)
             HomeSection.RAW -> rebuildRaw()
-            HomeSection.OVERVIEW, HomeSection.SETTINGS, HomeSection.LICENSES -> viewModelScope.launch { readBudget() }
+            HomeSection.OVERVIEW, HomeSection.SETTINGS -> viewModelScope.launch { readBudget() }
+            HomeSection.LICENSES -> Unit
         }
     }
 

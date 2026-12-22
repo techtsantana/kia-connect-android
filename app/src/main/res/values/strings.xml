@@ -172,4 +172,12 @@
     <string name="car_drag_hint">Desliza para girar el coche; doble toque para volver a la vista inicial.</string>
     <string name="settings_car3d_retry">Volver a probar el coche en 3D</string>
     <string name="settings_car3d_off">El coche en 3D está desactivado: la última vez no terminó de arrancar. Inicio muestra la silueta plana.</string>
+
+    <!-- Acerca de y licencias (#10). Los textos de licencia están en assets/licenses: llevan URL y aquí no caben. -->
+    <string name="settings_licenses">Acerca de y licencias</string>
+    <string name="licenses_title">Acerca de y licencias</string>
+    <string name="licenses_version">Lector KC, versión %1$s</string>
+    <string name="licenses_disclaimer">Proyecto personal sin afiliación con Kia: Kia no lo ha creado, aprobado ni patrocinado. Usa una API no oficial. Las marcas citadas son de sus dueños.</string>
+    <string name="licenses_show">Ver texto</string>
+    <string name="licenses_hide">Ocultar texto</string>
 </resources>
