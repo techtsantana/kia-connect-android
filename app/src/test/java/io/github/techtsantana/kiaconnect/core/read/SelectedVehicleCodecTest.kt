@@ -2,6 +2,7 @@ package io.github.techtsantana.kiaconnect.core.read
 
 import io.github.techtsantana.kiaconnect.core.api.EngineType
 import io.github.techtsantana.kiaconnect.core.api.Vehicle
+import io.github.techtsantana.kiaconnect.core.api.VehicleDetails
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -22,8 +23,7 @@ class SelectedVehicleCodecTest {
         vin = VIN,
         typeCode = "HV",
         engineType = EngineType.HEV,
-        year = "2024",
-        registrationDate = "20240101",
+        details = VehicleDetails(modelYear = "2024", registeredOn = "2024-01-01"),
         ccs2ProtocolSupport = 1,
         raw = JsonObject(mapOf("vin" to JsonPrimitive(VIN), "vehicleId" to JsonPrimitive(VEHICLE_ID))),
     )
@@ -57,8 +57,7 @@ class SelectedVehicleCodecTest {
         val decoded = SelectedVehicleCodec.decode(SelectedVehicleCodec.encode(full))!!
 
         assertNull(decoded.vin)
-        assertNull(decoded.year)
-        assertNull(decoded.registrationDate)
+        assertNull(decoded.details)
         assertTrue(decoded.raw.isEmpty())
     }
 

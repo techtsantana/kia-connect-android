@@ -55,7 +55,7 @@ object SelectedVehicleCodec {
         }.toString()
     }
 
-    /** El [Vehicle] mínimo (vin, year, registrationDate null y raw vacío), o null si [json] no es una ficha v1 válida. */
+    /** El [Vehicle] mínimo (vin y details null y raw vacío), o null si [json] no es una ficha v1 válida. */
     fun decode(json: String): Vehicle? {
         if (json.length > MAX_CHARS) return null
         val root = try {
@@ -83,8 +83,7 @@ object SelectedVehicleCodec {
             vin = null,
             typeCode = typeCode,
             engineType = EngineType.fromTypeCode(typeCode),
-            year = null,
-            registrationDate = null,
+            details = null,
             ccs2ProtocolSupport = vehicle.ccs2ProtocolSupport?.takeIf { it in 0..MAX_CCS2 },
             raw = JsonObject(emptyMap()),
         )
@@ -110,8 +109,7 @@ object SelectedVehicleCodec {
             vin = null,
             typeCode = typeCode.value,
             engineType = EngineType.fromTypeCode(typeCode.value),
-            year = null,
-            registrationDate = null,
+            details = null,
             ccs2ProtocolSupport = ccs2.value,
             raw = JsonObject(emptyMap()),
         )
