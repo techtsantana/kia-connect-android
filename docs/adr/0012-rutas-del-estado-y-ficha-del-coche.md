@@ -16,8 +16,8 @@ nuevas, sin inventar significados y sin que un dato personal salga disfrazado de
 - **«Campos sin interpretar» enseña nombres, nunca valores.** Se calculan en `core/` al leer el estado, y a la interfaz solo llegan los nombres, cuántos se ocultan y
   si la lista está cortada. Un nombre sale solo si todas sus palabras están en una lista cerrada de 231 (`FieldVocabulary`), con una cifra como mucho; el resto se cuenta.
 - **Esa pantalla lleva `FLAG_SECURE`**, porque la lista describe el equipamiento del coche, y no deja seleccionar, copiar ni compartir.
-- **La ficha guarda el año del modelo y la fecha de alta, sin hora**, dentro de `SELECTED_VEHICLE` (cifrado, formato v2). **El color queda fuera**: solo llega un código sin
-  tabla. Se ve en Ajustes, que admite capturas.
+- **La ficha guarda el año del modelo y la fecha de alta, sin hora**, dentro de `SELECTED_VEHICLE` (cifrado, formato v2). **El color queda fuera**: en esa muestra solo
+  llega un código sin tabla. Se ve en Ajustes, que admite capturas.
 - **Un código sin tabla se enseña como «código N»**, sin aviso ni color y fuera de Inicio, con una nota fija: no sirve para saber si el coche está frenado, inmovilizado o apagado.
 
 ## Opciones consideradas
@@ -29,7 +29,7 @@ nuevas, sin inventar significados y sin que un dato personal salga disfrazado de
 | Filtrar por la forma del nombre | Enseña casi todo | Ninguna forma separa un nombre propio de uno de campo — descartada |
 | Reutilizar `RawJsonRedactor` | Ya existe | Redacta valores, no claves — descartada |
 | **Ficha con año y fecha** | Se ve sin peticiones | Algo más del coche en disco |
-| Ficha también con el color | Un dato más | Es un código que no dice nada — descartada por Tomás |
+| Ficha también con el color | Un dato más | Hasta donde se sabe, es un código que no dice nada — descartada por Tomás |
 | No guardar nada, o pedir la lista para rellenarla | Menos en disco | No se vería al reabrir, o costaría una petición automática — descartadas |
 
 ## Consecuencias

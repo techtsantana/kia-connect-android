@@ -77,6 +77,6 @@ decidir cómo se separa la UI del núcleo, cuánto vive en memoria cada pantalla
 
 ## Enmienda de #36 ([ADR-0012](0012-rutas-del-estado-y-ficha-del-coche.md))
 - **La ficha de `SELECTED_VEHICLE` sí guarda ahora el año del modelo y la fecha de alta** (sin hora), cifrados; lo decidió Tomás el 2026-12-22 y cambia la
-  exclusión de arriba. Siguen fuera el VIN y `raw`; el color tampoco entra, porque solo llega un código sin tabla.
+  exclusión de arriba. Siguen fuera el VIN y `raw`; el color tampoco entra, porque, hasta donde se sabe, solo llega un código sin tabla (ADR-0012).
 - Formato v2, con esos dos datos en `details`. La v1 se sigue leyendo. Ajustes los enseña y admite capturas.
 - Arrancar con el coche elegido sigue sin hacer peticiones.
