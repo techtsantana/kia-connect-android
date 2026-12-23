@@ -120,7 +120,7 @@ internal fun DashboardScreen(
             GlassCard(modifier = Modifier.fillMaxWidth(), accent = statusColor(alert.level)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_fuel),
+                        painter = painterResource(rangeIcon(vehicle.engineType)),
                         contentDescription = null,
                         tint = statusColor(alert.level),
                         modifier = Modifier.size(24.dp),
@@ -145,7 +145,7 @@ internal fun DashboardScreen(
         }
 
         // «Autonomía | Odómetro» (#29, Q5): la autonomía sale del anillo como cifra propia.
-        FigureCard(DashboardFormat.figures(loaded))
+        FigureCard(DashboardFormat.figures(loaded), vehicle.engineType)
 
         DashboardFormat.carNotice(current)?.let { EmptyState(it) }
         CarView(CarDiagram.states(loaded), readingKey = (current as? Load.Loaded<StatusView>)?.fetchedAtMillis, animate = motion)

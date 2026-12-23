@@ -131,7 +131,7 @@ class StatusFormatTest {
         assertTrue(everything.notReported.isEmpty())
         val all = StatusFormat.blocks(everything, EngineType.PHEV)
         assertEquals(7, all.size)
-        assertEquals(BlockKind.entries - BlockKind.UNAVAILABLE, all.map { it.kind })
+        assertEquals(BlockKind.entries - setOf(BlockKind.UNAVAILABLE, BlockKind.RANGE), all.map { it.kind })
     }
 
     /** CA5 de #20: lo que el coche no envía, o no aplica a su motor, va al bloque final y no sale como «sin lectura». */
@@ -207,6 +207,7 @@ class StatusFormatTest {
         for (lowWarning in listOf(false, true, null)) {
             val blocks = StatusFormat.blocks(zero.copy(fuel = zero.fuel.copy(lowWarning = lowWarning)), EngineType.EV)
             assertEquals("Autonomía y odómetro", blocks.first().title)
+            assertEquals(BlockKind.RANGE, blocks.first().kind)
             for (label in FUEL_LABELS) {
                 val rows = blocks.flatMap { it.rows }.filter { it.label == label }
                 assertEquals(listOf(InfoRow(label, StatusFormat.NOT_APPLICABLE)), rows)

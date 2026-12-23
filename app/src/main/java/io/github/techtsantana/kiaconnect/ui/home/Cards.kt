@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.techtsantana.kiaconnect.R
+import io.github.techtsantana.kiaconnect.core.api.EngineType
 import io.github.techtsantana.kiaconnect.ui.StatusText
 import io.github.techtsantana.kiaconnect.ui.theme.AppLayout
 import io.github.techtsantana.kiaconnect.ui.theme.GlassCard
@@ -85,30 +86,30 @@ internal fun EmptyState(text: String) {
  * tarjetas). Cada cifra se lee entera con TalkBack, con su escalón si lo tiene.
  */
 @Composable
-internal fun FigureCard(figures: List<Headline>) {
+internal fun FigureCard(figures: List<Headline>, engine: EngineType) {
     val oneColumn = AppLayout.cardColumns(LocalLayoutSpec.current) == 1
     GlassCard(modifier = Modifier.fillMaxWidth()) {
         if (oneColumn) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                figures.forEach { Figure(it, Modifier.fillMaxWidth()) }
+                figures.forEach { Figure(it, engine, Modifier.fillMaxWidth()) }
             }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                figures.forEach { Figure(it, Modifier.weight(1f)) }
+                figures.forEach { Figure(it, engine, Modifier.weight(1f)) }
             }
         }
     }
 }
 
 @Composable
-private fun Figure(figure: Headline, modifier: Modifier) {
+private fun Figure(figure: Headline, engine: EngineType, modifier: Modifier) {
     Column(
         modifier = modifier.semantics(mergeDescendants = true) {},
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(
-                painter = painterResource(if (figure.label == DashboardFormat.LABEL_ODOMETER) R.drawable.ic_odometer else R.drawable.ic_fuel),
+                painter = painterResource(if (figure.label == DashboardFormat.LABEL_ODOMETER) R.drawable.ic_odometer else rangeIcon(engine)),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
@@ -227,9 +228,14 @@ private fun bandIcon(band: LevelBand): Int = when (band) {
     LevelBand.CRITICAL -> R.drawable.ic_level_problem
 }
 
+/** El icono de la autonomía y de su aviso (#43): la batería en un eléctrico; el surtidor en el resto. */
+@DrawableRes
+internal fun rangeIcon(engine: EngineType): Int = if (engine == EngineType.EV) R.drawable.ic_battery else R.drawable.ic_fuel
+
 @DrawableRes
 private fun kindIcon(kind: BlockKind): Int = when (kind) {
     BlockKind.ENERGY -> R.drawable.ic_fuel
+    BlockKind.RANGE -> R.drawable.ic_odometer
     BlockKind.LOCKS -> R.drawable.ic_lock
     BlockKind.LIGHTS -> R.drawable.ic_lights
     BlockKind.TIRES -> R.drawable.ic_tire

@@ -27,8 +27,8 @@ data class InfoBlock(val title: String, val rows: List<InfoRow>, val kind: Block
     override fun toString(): String = "InfoBlock(title=$title, kind=$kind, rows=${rows.size})"
 }
 
-/** Qué bloque de «Estado» es (#21): elige su icono y su tarjeta en Inicio. */
-enum class BlockKind { ENERGY, LOCKS, LIGHTS, TIRES, BATTERY_12V, CLIMATE, WARNINGS, UNAVAILABLE }
+/** Qué bloque de «Estado» es (#21): elige su icono y su tarjeta en Inicio. [RANGE] es [ENERGY] en un eléctrico (#43). */
+enum class BlockKind { ENERGY, RANGE, LOCKS, LIGHTS, TIRES, BATTERY_12V, CLIMATE, WARNINGS, UNAVAILABLE }
 
 /**
  * Textos del estado del coche (#9). Kotlin puro, con literales en español y la zona por parámetro, para probarlo en
@@ -45,8 +45,8 @@ object StatusFormat {
     const val UNAVAILABLE_TITLE = "No disponible en este coche"
 
     /**
-     * Bloques en este orden: combustible, cierres, luces, neumáticos, 12 V, clima y avisos; y, solo si tiene filas,
-     * [UNAVAILABLE_TITLE] con lo que no llega o no aplica a [engine].
+     * Bloques en este orden: combustible (en un eléctrico, solo autonomía y odómetro, #43), cierres, luces, neumáticos,
+     * 12 V, clima y avisos; y, solo si tiene filas, [UNAVAILABLE_TITLE] con lo que no llega o no aplica a [engine].
      */
     fun blocks(status: VehicleStatus, engine: EngineType): List<InfoBlock> {
         val unavailable = Unavailable(status.notReported)
@@ -107,11 +107,12 @@ object StatusFormat {
         val unit = status.range.unit
         val economy = status.fuel.averageEconomy
         val economyUnit = economy?.unitCode
+        val electric = engine == EngineType.EV
         return InfoBlock(
-            "Combustible, autonomía y odómetro",
+            if (electric) "Autonomía y odómetro" else "Combustible, autonomía y odómetro",
             listOfNotNull(
-                InfoRow("Combustible", percent(status.fuel.levelPercent), status.fuel.lowWarning == true),
-                InfoRow("Aviso de combustible bajo", yesNo(status.fuel.lowWarning), status.fuel.lowWarning == true),
+                fuelRow(InfoRow("Combustible", percent(status.fuel.levelPercent), status.fuel.lowWarning == true), engine, unavailable),
+                fuelRow(InfoRow("Aviso de combustible bajo", yesNo(status.fuel.lowWarning), status.fuel.lowWarning == true), engine, unavailable),
                 InfoRow("Autonomía total", distance(status.range.total, unit)),
                 evRange(status, engine, unavailable),
                 iceRange(status, engine, unavailable),
@@ -127,7 +128,7 @@ object StatusFormat {
                 },
                 InfoRow("Listo para conducir", yesNo(status.engineRunning)),
             ),
-            BlockKind.ENERGY,
+            if (electric) BlockKind.RANGE else BlockKind.ENERGY,
         )
     }
 
@@ -152,6 +153,13 @@ object StatusFormat {
         EngineType.PHEV, EngineType.UNKNOWN -> unavailable.row(StatusField.RANGE_ICE) {
             InfoRow(LABEL_RANGE_ICE, distance(status.range.ice, status.range.unit))
         }
+    }
+
+    /** Una fila de combustible (#43): EV, no aplica aunque llegue un valor; el resto, motor desconocido incluido, [row]. */
+    private fun fuelRow(row: InfoRow, engine: EngineType, unavailable: Unavailable): InfoRow? {
+        if (engine != EngineType.EV) return row
+        unavailable.add(row.label, NOT_APPLICABLE)
+        return null
     }
 
     private fun locks(status: VehicleStatus, unavailable: Unavailable): InfoBlock {

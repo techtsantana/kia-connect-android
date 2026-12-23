@@ -41,6 +41,17 @@ class AppLayoutTest {
         assertEquals(AppLayout.GAUGE_MAX_DP, AppLayout.gaugeDiameterDp(huge, 1), 0f)
     }
 
+    /** CA5 de #43: un eléctrico tiene un solo anillo; ocupa su fila y no pasa del tope. */
+    @Test
+    fun singleGauge() {
+        for (width in listOf(320f, 360f, 411f, 700f, 1000f)) {
+            val spec = AppLayout.spec(width, 1f)
+            assertEquals(1, AppLayout.gaugesPerRow(spec, 1))
+            assertTrue(AppLayout.gaugeDiameterDp(spec, 1) <= AppLayout.GAUGE_MAX_DP)
+        }
+        assertEquals(AppLayout.GAUGE_MAX_DP, AppLayout.gaugeDiameterDp(AppLayout.spec(360f, 1f), 1), 0f)
+    }
+
     /** CA3. */
     @Test
     fun expandedCapsWidth() {
