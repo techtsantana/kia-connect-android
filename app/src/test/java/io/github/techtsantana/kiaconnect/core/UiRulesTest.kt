@@ -207,7 +207,6 @@ class UiRulesTest {
             listOf("CarDiagram.kt", "HomeNavigationBar.kt") + "Gauges.kt" + listOf("CarView.kt", "CarScene.kt") +
             listOf("CarSceneModel.kt", "CarSceneSupport.kt") + listOf("LevelBands.kt", "CarEnvironment.kt") +
             "HistoryCards.kt"
-        // Nunca tres nombres alfanuméricos seguidos: la regla kia-fingerprint-triplet de gitleaks los marcaría.
         val hits = files.flatMap { name ->
             val file = File(home, name)
             assertTrue("No existe ui/home/$name", file.isFile)
@@ -223,6 +222,7 @@ class UiRulesTest {
     }
 
     private fun notForOverview(source: String): List<String> {
+        // Nunca tres nombres alfanuméricos seguidos: la regla kia-fingerprint-triplet de gitleaks los marcaría.
         val forbidden = listOf(".location", ".monthTrips") + listOf(".dayTrips", ".history") +
             listOf(".rawEntries", "openInMaps(") + listOf(".raw", "ParkLocation") + listOf("MonthTrips", "DayTrips") +
             listOf("DrivingHistory", "RawEntry") + listOf(".previousMonth", ".openedDays") +
@@ -648,11 +648,16 @@ class UiRulesTest {
         }
     }
 
-    /** CA12 de #36: ni los nombres de campo ni la vista en crudo ni, desde #38, lo guardado en el móvil se pueden seleccionar, copiar ni compartir. */
+    /**
+     * CA12 de #36: ni los nombres de campo ni la vista en crudo se pueden seleccionar, copiar ni compartir; desde #38,
+     * tampoco lo guardado en el móvil.
+     */
     @Test
     fun fieldNamesCannotLeave() {
         val root = javaRoot()
-        for (path in listOf(UNUSED_SCREEN, RAW_SCREEN) + listOf(HISTORY_SCREEN, HISTORY_CARDS)) assertEquals(path, emptyList<String>(), waysOut(read(root, path)))
+        for (path in listOf(UNUSED_SCREEN, RAW_SCREEN) + listOf(HISTORY_SCREEN, HISTORY_CARDS)) {
+            assertEquals(path, emptyList<String>(), waysOut(read(root, path)))
+        }
 
         // Que la regla detecta cada vía.
         val bad = listOf("SelectionContainer { Text(name) }", "LocalClipboardManager.current") +
