@@ -64,7 +64,8 @@ class UiRulesTest {
             setOf("BudgetFormat.kt", "ForcePreview.kt") + "GeoUri.kt" + setOf("AppColors.kt", "DashboardFormat.kt") +
             setOf("CarDiagram.kt", "ChartFormat.kt") + "AppLayout.kt" + setOf("CarSceneModel.kt", "CarSceneSupport.kt") +
             setOf("LevelBands.kt", "CarEnvironment.kt") + "LicenseCatalog.kt" +
-            setOf("UnusedFieldsFormat.kt", "VehicleDetailsFormat.kt") + setOf("TripsSummaryFormat.kt", "ConsumptionFormat.kt")
+            setOf("UnusedFieldsFormat.kt", "VehicleDetailsFormat.kt") + setOf("TripsSummaryFormat.kt", "ConsumptionFormat.kt") +
+            "HistoryFormat.kt"
         val pure = sources(ui).filter { it.name.endsWith("ViewModel.kt") || it.name in named }
         assertTrue("Faltan ViewModels o formateadores en ui/", pure.size >= 11)
         assertTrue("Faltan formateadores en ui/", pure.map { it.name }.containsAll(named))
@@ -196,27 +197,40 @@ class UiRulesTest {
 
     /**
      * CA11 de #21 (S4): Inicio admite capturas, así que sus ficheros solo leen el estado del coche: ni la ubicación, ni
-     * los viajes, ni las estadísticas, ni el JSON de Kia, ni «Abrir en mapas».
+     * los viajes, ni las estadísticas, ni el JSON de Kia, ni «Abrir en mapas». Del historial de lecturas (#38), solo el modo
+     * y la hora del último dato: ni la serie ni un valor.
      */
     @Test
     fun overviewShowsOnlyStatus() {
         val home = File(javaRoot(), "$UI/home")
         val files = listOf("DashboardScreen.kt", "Cards.kt") + listOf("CarDiagramView.kt", "DashboardFormat.kt") +
             listOf("CarDiagram.kt", "HomeNavigationBar.kt") + "Gauges.kt" + listOf("CarView.kt", "CarScene.kt") +
-            listOf("CarSceneModel.kt", "CarSceneSupport.kt") + listOf("LevelBands.kt", "CarEnvironment.kt")
+            listOf("CarSceneModel.kt", "CarSceneSupport.kt") + listOf("LevelBands.kt", "CarEnvironment.kt") +
+            "HistoryCards.kt"
         // Nunca tres nombres alfanuméricos seguidos: la regla kia-fingerprint-triplet de gitleaks los marcaría.
-        val forbidden = listOf(".location", ".monthTrips") + listOf(".dayTrips", ".history") +
-            listOf(".rawEntries", "openInMaps(") + listOf(".raw", "ParkLocation") + listOf("MonthTrips", "DayTrips") +
-            listOf("DrivingHistory", "RawEntry") + listOf(".previousMonth", ".openedDays") +
-            listOf("TripsSummaryFormat", "ConsumptionFormat")
         val hits = files.flatMap { name ->
             val file = File(home, name)
             assertTrue("No existe ui/home/$name", file.isFile)
-            // Ajuste de #27: el recurso del modelo del coche (`R.raw.car_v1`) no es el JSON de Kia.
-            val text = file.readText(Charsets.UTF_8).replace(CAR_MODEL_RES, "")
-            forbidden.filter { it in text }.map { "ui/home/$name: $it" }
+            notForOverview(file.readText(Charsets.UTF_8)).map { "ui/home/$name: $it" }
         }
         assertEquals(emptyList<String>(), hits)
+
+        // Que la regla detecta cada vía por la que lo guardado llegaría a Inicio (#38).
+        val bad = listOf("data.savedSeries.value", "data.history.value") + "import a.SavedReading" + "val h: ReadingHistory" +
+            "val v: HistoryView" + "HistoryFormat.last(v, n, z)"
+        for (line in bad) assertEquals(line, 1, notForOverview(line).size)
+        assertEquals(emptyList<String>(), notForOverview("data.savingMode; data.lastSavedAt; HomeSection.HISTORY"))
+    }
+
+    private fun notForOverview(source: String): List<String> {
+        val forbidden = listOf(".location", ".monthTrips") + listOf(".dayTrips", ".history") +
+            listOf(".rawEntries", "openInMaps(") + listOf(".raw", "ParkLocation") + listOf("MonthTrips", "DayTrips") +
+            listOf("DrivingHistory", "RawEntry") + listOf(".previousMonth", ".openedDays") +
+            listOf("TripsSummaryFormat", "ConsumptionFormat") +
+            listOf(".savedSeries", "SavedReading") + listOf("ReadingHistory", "HistoryView") + "HistoryFormat"
+        // Ajuste de #27: el recurso del modelo del coche (`R.raw.car_v1`) no es el JSON de Kia.
+        val text = source.replace(CAR_MODEL_RES, "")
+        return forbidden.filter { it in text }
     }
 
     /**
@@ -634,11 +648,11 @@ class UiRulesTest {
         }
     }
 
-    /** CA12 de #36: ni los nombres de campo ni la vista en crudo se pueden seleccionar, copiar ni compartir. */
+    /** CA12 de #36: ni los nombres de campo ni la vista en crudo ni, desde #38, lo guardado en el móvil se pueden seleccionar, copiar ni compartir. */
     @Test
     fun fieldNamesCannotLeave() {
         val root = javaRoot()
-        for (path in listOf(UNUSED_SCREEN, RAW_SCREEN)) assertEquals(path, emptyList<String>(), waysOut(read(root, path)))
+        for (path in listOf(UNUSED_SCREEN, RAW_SCREEN) + listOf(HISTORY_SCREEN, HISTORY_CARDS)) assertEquals(path, emptyList<String>(), waysOut(read(root, path)))
 
         // Que la regla detecta cada vía.
         val bad = listOf("SelectionContainer { Text(name) }", "LocalClipboardManager.current") +
@@ -728,6 +742,8 @@ class UiRulesTest {
         const val UNUSED_SCREEN = "$UI/home/UnusedFieldsScreen.kt"
         const val UNUSED_FORMAT = "$UI/home/UnusedFieldsFormat.kt"
         const val RAW_SCREEN = "$UI/home/RawJsonScreen.kt"
+        const val HISTORY_SCREEN = "$UI/home/HistoryScreen.kt"
+        const val HISTORY_CARDS = "$UI/home/HistoryCards.kt"
         const val CAR_MODEL_RES = "R.raw.car_v1"
         const val FONT_SHA256 = "fc7287273e66929776e2ba54f144fe699080bec29f61bf649d70d871468aeade"
 
