@@ -97,7 +97,7 @@ object DashboardFormat {
      * autonomía, como mínimo LOW con el aviso del coche; el de la 12 V es orientativo y desaparece con cualquier aviso
      * del coche (S1 de la pasada `plan`).
      */
-    fun gauges(status: VehicleStatus?): List<Gauge> {
+    fun gauges(status: VehicleStatus?, @Suppress("UNUSED_PARAMETER") engine: EngineType): List<Gauge> {
         if (status == null) {
             return listOf(
                 Gauge(GaugeKind.FUEL, LABEL_FUEL, NO_READING, StatusLevel.UNKNOWN, null, null, null),
@@ -166,7 +166,7 @@ object DashboardFormat {
      * del coche y con el depósito fuera de CRITICAL); si no, «Combustible bajo». El texto no repite el título: «Depósito:
      * 12 % · autonomía: 45 km», más « (aviso del coche)». Solo lee `fuel` y `range`; las partes sin lectura se omiten.
      */
-    fun fuelAlert(status: VehicleStatus?): FuelAlert? {
+    fun fuelAlert(status: VehicleStatus?, @Suppress("UNUSED_PARAMETER") engine: EngineType): FuelAlert? {
         if (status == null) return null
         val percent = status.fuel.levelPercent
         val total = status.range.total

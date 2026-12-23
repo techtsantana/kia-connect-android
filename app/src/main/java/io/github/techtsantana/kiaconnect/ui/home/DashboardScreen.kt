@@ -116,7 +116,7 @@ internal fun DashboardScreen(
         }
 
         // Aviso de combustible bajo (#29): resume lo que ya dicen el anillo y la autonomía; no añade datos.
-        DashboardFormat.fuelAlert(loaded)?.let { alert ->
+        DashboardFormat.fuelAlert(loaded, vehicle.engineType)?.let { alert ->
             GlassCard(modifier = Modifier.fillMaxWidth(), accent = statusColor(alert.level)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(
@@ -132,7 +132,7 @@ internal fun DashboardScreen(
             }
         }
 
-        val gauges = DashboardFormat.gauges(loaded)
+        val gauges = DashboardFormat.gauges(loaded, vehicle.engineType)
         val perRow = AppLayout.gaugesPerRow(spec, gauges.size)
         val diameter = AppLayout.gaugeDiameterDp(spec, perRow).dp
         for (row in gauges.chunked(perRow)) {

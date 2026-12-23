@@ -48,7 +48,7 @@ object StatusFormat {
      * Bloques en este orden: combustible, cierres, luces, neumáticos, 12 V, clima y avisos; y, solo si tiene filas,
      * [UNAVAILABLE_TITLE] con lo que no llega o no aplica a [engine].
      */
-    fun blocks(status: VehicleStatus, engine: EngineType = EngineType.UNKNOWN): List<InfoBlock> {
+    fun blocks(status: VehicleStatus, engine: EngineType): List<InfoBlock> {
         val unavailable = Unavailable(status.notReported)
         val blocks = listOf(
             energy(status, engine, unavailable),

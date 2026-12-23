@@ -106,7 +106,7 @@ class StatusFormatTest {
             "InfoBlock(title=Batería de 12 V, kind=BATTERY_12V, rows=2)",
             block.copy(kind = BlockKind.BATTERY_12V).toString(),
         )
-        val hev = StatusFormat.blocks(status("carstatus_latest_hev.json")).joinToString { it.toString() + it.rows }
+        val hev = StatusFormat.blocks(status("carstatus_latest_hev.json"), EngineType.UNKNOWN).joinToString { it.toString() + it.rows }
         for (value in listOf("600", "90 %", "bar")) assertFalse(hev.contains(value))
     }
 
@@ -187,7 +187,7 @@ class StatusFormatTest {
         assertNull(unavailableRow(phev, "Autonomía de combustión"))
 
         for (engine in listOf(EngineType.HEV, EngineType.ICE)) {
-            val blocks = StatusFormat.blocks(s, engine)
+            val blocks = StatusFormat.blocks(s, engine, EngineType.UNKNOWN)
             for (label in listOf("Autonomía eléctrica", "Autonomía de combustión")) {
                 assertNull("$engine $label", mainRow(blocks, label))
                 assertEquals("$engine $label", StatusFormat.NOT_APPLICABLE, unavailableValue(blocks, label))
@@ -195,7 +195,7 @@ class StatusFormatTest {
         }
 
         // Motor desconocido sin DTE.EV ni DTE.ICE: «No lo envía este coche».
-        val unknown = StatusFormat.blocks(status("carstatus_latest_hev.json"))
+        val unknown = StatusFormat.blocks(status("carstatus_latest_hev.json"), EngineType.UNKNOWN)
         assertEquals(StatusFormat.NOT_SENT, unavailableValue(unknown, "Autonomía eléctrica"))
         assertEquals(StatusFormat.NOT_SENT, unavailableValue(unknown, "Autonomía de combustión"))
     }
@@ -220,7 +220,7 @@ class StatusFormatTest {
         assertEquals(StatusFormat.NO_WHEEL_SENSOR, unavailableValue(blocks, "Presión de cada rueda"))
 
         // Sin código de unidad ni presiones: «No lo envía este coche».
-        val none = StatusFormat.blocks(map("""{"Chassis":{"Axle":{"Row1":{"Left":{"Tire":{"PressureLow":0}}}}}}"""))
+        val none = StatusFormat.blocks(map("""{"Chassis":{"Axle":{"Row1":{"Left":{"Tire":{"PressureLow":0}}}}}}"""), EngineType.UNKNOWN)
         assertEquals(StatusFormat.NOT_SENT, unavailableValue(none, "Presión de cada rueda"))
         assertEquals("Sin aviso", mainValue(none, "Delantero izquierdo"))
         assertEquals(StatusFormat.NO_READING, mainValue(none, "Delantero derecho"))
@@ -229,20 +229,20 @@ class StatusFormatTest {
     /** CA8 de #20. */
     @Test
     fun seatsShowText() {
-        val first = StatusFormat.blocks(map(seats(driver = 0, passenger = 2, rearLeft = 1, rearRight = 6)))
+        val first = StatusFormat.blocks(map(seats(driver = 0, passenger = 2, rearLeft = 1, rearRight = 6)), EngineType.UNKNOWN)
         assertEquals("Apagado", mainValue(first, "Asiento del conductor"))
         assertEquals("Apagado", mainValue(first, "Asiento del acompañante"))
         assertEquals("Encendido", mainValue(first, "Asiento trasero izquierdo"))
         assertEquals("Calefacción baja", mainValue(first, "Asiento trasero derecho"))
 
-        val second = StatusFormat.blocks(map(seats(driver = 5, passenger = 42, rearLeft = 3, rearRight = 8)))
+        val second = StatusFormat.blocks(map(seats(driver = 5, passenger = 42, rearLeft = 3, rearRight = 8)), EngineType.UNKNOWN)
         assertEquals("Ventilación alta", mainValue(second, "Asiento del conductor"))
         assertEquals("código 42", mainValue(second, "Asiento del acompañante"))
         assertEquals("Ventilación baja", mainValue(second, "Asiento trasero izquierdo"))
         assertEquals("Calefacción alta", mainValue(second, "Asiento trasero derecho"))
 
         // Asiento que no llega: a «No disponible».
-        val missing = StatusFormat.blocks(map("""{"Cabin":{"Seat":{"Row1":{"Driver":{"Climate":{"State":7}}}}}}"""))
+        val missing = StatusFormat.blocks(map("""{"Cabin":{"Seat":{"Row1":{"Driver":{"Climate":{"State":7}}}}}}"""), EngineType.UNKNOWN)
         assertEquals("Calefacción media", mainValue(missing, "Asiento del conductor"))
         assertEquals(StatusFormat.NOT_SENT, unavailableValue(missing, "Asiento del acompañante"))
         assertNull(mainRow(missing, "Asiento del acompañante"))
@@ -258,6 +258,7 @@ class StatusFormatTest {
 
         val unknownUnit = StatusFormat.blocks(
             map("""{"Drivetrain":{"FuelSystem":{"AverageFuelEconomy":{"Accumulated":5.2,"Drive":"x","Unit":99}}}}"""),
+            EngineType.UNKNOWN,
         )
         assertEquals("5,2 (unidad desconocida)", mainValue(unknownUnit, "Consumo medio acumulado"))
         assertEquals(StatusFormat.NO_READING, mainValue(unknownUnit, "Consumo medio del trayecto"))
@@ -265,6 +266,7 @@ class StatusFormatTest {
 
         val kmPerLitre = StatusFormat.blocks(
             map("""{"Drivetrain":{"FuelSystem":{"AverageFuelEconomy":{"Accumulated":18.5,"Unit":0}}}}"""),
+            EngineType.UNKNOWN,
         )
         assertEquals("18,5 km/L", mainValue(kmPerLitre, "Consumo medio acumulado"))
     }
