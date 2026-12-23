@@ -206,6 +206,91 @@ class DashboardFormatTest {
         assertEquals(FUEL_TITLE, DashboardFormat.fuelAlert(s.copy(fuel = s.fuel.copy(levelPercent = 10)), EngineType.UNKNOWN)!!.title)
     }
 
+    /** CA1 de #43: un eléctrico no tiene anillo ni aviso de combustible, mande lo que mande el coche en esos campos. */
+    @Test
+    fun electricHasNoFuel() {
+        assertEquals(listOf(GaugeKind.BATTERY_12V), DashboardFormat.gauges(null, EngineType.EV).map { it.kind })
+        assertNull(DashboardFormat.fuelAlert(null, EngineType.EV))
+
+        val zero = emptyTank()
+        for (range in listOf(100.0, 420.0, null)) {
+            for (lowWarning in listOf(false, true, null)) {
+                val s = zero.copy(fuel = zero.fuel.copy(lowWarning = lowWarning), range = zero.range.copy(total = range))
+                val gauges = DashboardFormat.gauges(s, EngineType.EV)
+                assertEquals(listOf(GaugeKind.BATTERY_12V), gauges.map { it.kind })
+                // El anillo de 12 V es el mismo que en los demás motores.
+                assertEquals(DashboardFormat.gauges(s, EngineType.UNKNOWN)[1], gauges.single())
+                assertNull("autonomía $range, aviso $lowWarning", DashboardFormat.fuelAlert(s, EngineType.EV))
+            }
+        }
+    }
+
+    /** CA2 de #43: con poca autonomía un eléctrico sí avisa, sin nombrar el depósito ni el aviso de combustible del coche. */
+    @Test
+    fun electricLowRangeAlert() {
+        val zero = emptyTank()
+        for (percent in listOf(0, 80, null)) {
+            for (lowWarning in listOf(false, true, null)) {
+                val s = zero.copy(
+                    fuel = zero.fuel.copy(levelPercent = percent, lowWarning = lowWarning),
+                    range = zero.range.copy(total = 45.0),
+                )
+                assertEquals(
+                    FuelAlert(StatusLevel.PROBLEM, RANGE_TITLE, "Autonomía: 45 km"),
+                    DashboardFormat.fuelAlert(s, EngineType.EV),
+                )
+            }
+        }
+        val edge = zero.copy(range = zero.range.copy(total = 99.9))
+        assertEquals("Autonomía: 99,9 km", DashboardFormat.fuelAlert(edge, EngineType.EV)!!.text)
+    }
+
+    /**
+     * CA4 de #43: los demás motores siguen como estaban, también con el aviso del coche y el depósito alto o sin lectura.
+     * El gasóleo no se distingue: llega como ICE.
+     */
+    @Test
+    fun otherEnginesUnchanged() {
+        val readings = STATUS_FIXTURES.map { status(it) }
+        for (engine in OTHER_ENGINES) {
+            assertEquals(DashboardFormat.gauges(null, EngineType.UNKNOWN), DashboardFormat.gauges(null, engine))
+            for (s in readings + readings.map { it.copy(fuel = it.fuel.copy(levelPercent = 0)) }) {
+                val gauges = DashboardFormat.gauges(s, engine)
+                assertEquals(listOf(GaugeKind.FUEL, GaugeKind.BATTERY_12V), gauges.map { it.kind })
+                assertEquals(DashboardFormat.gauges(s, EngineType.UNKNOWN), gauges)
+                assertEquals(DashboardFormat.fuelAlert(s, EngineType.UNKNOWN), DashboardFormat.fuelAlert(s, engine))
+            }
+
+            // Un cero de verdad sigue avisando.
+            val zero = emptyTank()
+            assertEquals("$engine", "0 %", DashboardFormat.gauges(zero, engine)[0].value)
+            assertEquals("$engine", LevelBand.CRITICAL, DashboardFormat.gauges(zero, engine)[0].band)
+            assertEquals(
+                "$engine",
+                FuelAlert(StatusLevel.PROBLEM, FUEL_TITLE, "Depósito: 0 % · autonomía: 420 km"),
+                DashboardFormat.fuelAlert(zero, engine),
+            )
+
+            // Aviso del propio coche con autonomía de sobra: depósito por encima de 30 y depósito sin lectura.
+            val warned = ice.copy(fuel = ice.fuel.copy(levelPercent = 60, lowWarning = true), range = ice.range.copy(total = 540.0))
+            assertEquals("$engine", StatusLevel.WARNING, DashboardFormat.gauges(warned, engine)[0].level)
+            assertEquals("$engine", LevelBand.LOW, DashboardFormat.gauges(warned, engine)[0].band)
+            assertEquals(
+                "$engine",
+                FuelAlert(StatusLevel.WARNING, FUEL_TITLE, "Depósito: 60 % · autonomía: 540 km (aviso del coche)"),
+                DashboardFormat.fuelAlert(warned, engine),
+            )
+            val blind = warned.copy(fuel = warned.fuel.copy(levelPercent = null))
+            assertEquals("$engine", StatusLevel.WARNING, DashboardFormat.gauges(blind, engine)[0].level)
+            assertEquals("$engine", LevelBand.LOW, DashboardFormat.gauges(blind, engine)[0].band)
+            assertEquals(
+                "$engine",
+                FuelAlert(StatusLevel.WARNING, FUEL_TITLE, "Autonomía: 540 km (aviso del coche)"),
+                DashboardFormat.fuelAlert(blind, engine),
+            )
+        }
+    }
+
     /** Segunda ronda de #29 (importante 1 del reviewer): con aviso y escalón, la insignia es la del escalón. */
     @Test
     fun gaugeBadgeChoice() {
@@ -545,12 +630,23 @@ class DashboardFormatTest {
     private fun card(status: VehicleStatus, kind: BlockKind): Pair<StatusLevel, String> =
         DashboardFormat.cards(status).single { it.kind == kind }.let { it.level to it.summary }
 
+    /** El ICE sintético con el depósito a cero, que es lo que puede mandar un eléctrico. */
+    private fun emptyTank(): VehicleStatus {
+        val json = Fixtures.read("carstatus_latest_ice.json").replace("\"FuelLevel\": 35", "\"FuelLevel\": 0")
+        val status = (KiaResponseParser.parseCarStatus(json) as ApiResult.Success).value
+        assertEquals(0, status.fuel.levelPercent)
+        return status
+    }
+
     private fun status(name: String): VehicleStatus =
         (KiaResponseParser.parseCarStatus(Fixtures.read(name)) as ApiResult.Success).value
 
     private companion object {
         const val FUEL_TITLE = "Combustible bajo"
         const val RANGE_TITLE = "Autonomía baja"
+        val OTHER_ENGINES = listOf(EngineType.ICE, EngineType.HEV) + listOf(EngineType.PHEV, EngineType.UNKNOWN)
+        val STATUS_FIXTURES = listOf("carstatus_latest_ice.json", "carstatus_latest_hev.json", "carstatus_latest_minimal.json") +
+            listOf("carstatus_latest_no_ccs2.json", "carstatus_latest_sentinels.json")
 
         val CARD_ORDER = listOf(BlockKind.LOCKS, BlockKind.LIGHTS) + listOf(BlockKind.TIRES, BlockKind.BATTERY_12V) +
             listOf(BlockKind.CLIMATE, BlockKind.WARNINGS)

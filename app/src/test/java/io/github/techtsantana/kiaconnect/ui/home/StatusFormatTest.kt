@@ -200,6 +200,49 @@ class StatusFormatTest {
         assertEquals(StatusFormat.NOT_SENT, unavailableValue(unknown, "Autonomía de combustión"))
     }
 
+    /** CA3 de #43: en un eléctrico las dos filas de combustible no aplican, y el primer bloque no lo nombra. */
+    @Test
+    fun electricFuelRowsDoNotApply() {
+        val zero = emptyTank()
+        for (lowWarning in listOf(false, true, null)) {
+            val blocks = StatusFormat.blocks(zero.copy(fuel = zero.fuel.copy(lowWarning = lowWarning)), EngineType.EV)
+            assertEquals("Autonomía y odómetro", blocks.first().title)
+            for (label in FUEL_LABELS) {
+                val rows = blocks.flatMap { it.rows }.filter { it.label == label }
+                assertEquals(listOf(InfoRow(label, StatusFormat.NOT_APPLICABLE)), rows)
+                assertNull(mainRow(blocks, label))
+            }
+            assertEquals("420 km", mainValue(blocks, "Autonomía total"))
+            assertEquals("54.321 km", mainValue(blocks, "Odómetro"))
+        }
+    }
+
+    /** CA4 de #43: en los demás motores, el primer bloque y sus dos filas de combustible siguen como estaban. */
+    @Test
+    fun otherEnginesUnchanged() {
+        val readings = STATUS_FIXTURES.map { status(it) }
+        val variants = readings + readings.map { it.copy(fuel = it.fuel.copy(levelPercent = 0)) } +
+            readings.map { it.copy(fuel = it.fuel.copy(levelPercent = 60, lowWarning = true)) } +
+            readings.map { it.copy(fuel = it.fuel.copy(levelPercent = null, lowWarning = true)) }
+        for (engine in OTHER_ENGINES) {
+            for (s in variants) {
+                val blocks = StatusFormat.blocks(s, engine)
+                val low = s.fuel.lowWarning
+                val lowText = if (low == null) StatusFormat.NO_READING else if (low) "Sí" else "No"
+                assertEquals("Combustible, autonomía y odómetro", blocks.first().title)
+                assertEquals(BlockKind.ENERGY, blocks.first().kind)
+                assertEquals(
+                    listOf(
+                        InfoRow("Combustible", s.fuel.levelPercent?.let { "$it %" } ?: StatusFormat.NO_READING, low == true),
+                        InfoRow("Aviso de combustible bajo", lowText, low == true),
+                    ),
+                    blocks.first().rows.take(2),
+                )
+                for (label in FUEL_LABELS) assertNull("$engine $label", unavailableRow(blocks, label))
+            }
+        }
+    }
+
     /** CA7 de #20: sin sensor por rueda, cada rueda solo muestra su aviso. */
     @Test
     fun indirectTpmsShowsWarningsOnly() {
@@ -291,11 +334,23 @@ class StatusFormatTest {
 
     private fun map(vehicle: String): VehicleStatus = Ccs2StatusMapper.map(Json.parseToJsonElement(vehicle) as JsonObject)
 
+    /** El ICE sintético con el depósito a cero, que es lo que puede mandar un eléctrico. */
+    private fun emptyTank(): VehicleStatus {
+        val json = Fixtures.read("carstatus_latest_ice.json").replace("\"FuelLevel\": 35", "\"FuelLevel\": 0")
+        val status = (KiaResponseParser.parseCarStatus(json) as ApiResult.Success).value
+        assertEquals(0, status.fuel.levelPercent)
+        return status
+    }
+
     private fun status(name: String): VehicleStatus =
         (KiaResponseParser.parseCarStatus(Fixtures.read(name)) as ApiResult.Success).value
 
     private companion object {
         const val MINUTE = 60_000L
         const val HOUR = 60 * MINUTE
+        val FUEL_LABELS = listOf("Combustible", "Aviso de combustible bajo")
+        val OTHER_ENGINES = listOf(EngineType.ICE, EngineType.HEV) + listOf(EngineType.PHEV, EngineType.UNKNOWN)
+        val STATUS_FIXTURES = listOf("carstatus_latest_ice.json", "carstatus_latest_hev.json", "carstatus_latest_minimal.json") +
+            listOf("carstatus_latest_no_ccs2.json", "carstatus_latest_sentinels.json")
     }
 }
