@@ -741,6 +741,23 @@ class VehicleDataViewModelTest {
         0,
     )
 
+    /** CA18 de #38: abrir Inicio, Ajustes o «Evolución», y cada acción, son lecturas y escrituras locales. */
+    @Test
+    fun historyMakesNoRequests() {
+        programAll()
+        val vm = newVm()
+        repeat(2) { vm.onSectionOpened(HomeSection.HISTORY) }
+        assertEquals(listOf("readingHistory", "readingHistory"), gateway.calls.toList())
+
+        vm.onSectionOpened(HomeSection.OVERVIEW)
+        vm.onSectionOpened(HomeSection.SETTINGS)
+        vm.turnOnSaving()
+        vm.turnOffSaving(erase = true)
+        vm.eraseSaved()
+        val local = LOCAL_READS + listOf("turnOnReadingHistory", "turnOffReadingHistory") + "clearReadingHistory"
+        assertEquals(local.toSet(), gateway.calls.toSet())
+    }
+
     /** CA19 de #38: un dato guardado no es un estado leído, y no abre «Forzar lectura». */
     @Test
     fun savedReadingIsNeverCurrent() {

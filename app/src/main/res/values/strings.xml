@@ -9,12 +9,12 @@
     <string name="retry">Reintentar</string>
     <string name="back">Volver</string>
     <string name="logout_confirm_title">¿Cerrar sesión?</string>
-    <string name="logout_confirm_body">Se borran de este móvil el usuario, la contraseña recordada, la sesión, el vehículo elegido y también el perfil de firma: tendrás que importarlo otra vez.</string>
+    <string name="logout_confirm_body">Se borran de este móvil el usuario, la contraseña recordada, la sesión, el vehículo elegido, el historial de lecturas y también el perfil de firma: tendrás que importarlo otra vez.</string>
     <string name="notice_password_forgotten">Contraseña olvidada. La próxima vez que caduque la sesión tendrás que escribirla.</string>
     <string name="notice_password_forget_failed">No se ha podido olvidar la contraseña. Desbloquea el móvil y vuelve a intentarlo.</string>
     <string name="notice_logout_failed">No se ha podido cerrar la sesión. Desbloquea el móvil y vuelve a intentarlo.</string>
     <string name="notice_selection_not_saved">No se ha podido guardar el vehículo elegido: al volver a abrir la app habrá que elegirlo otra vez.</string>
-    <string name="notice_selection_not_forgotten">No se ha podido olvidar el vehículo guardado. Si cierras la app sin elegir otro, volverá a salir este.</string>
+    <string name="notice_selection_not_forgotten">No se ha podido olvidar el vehículo guardado, y puede que siga también su historial de lecturas. Si cierras la app sin elegir otro, volverá a salir este.</string>
 
     <!-- No se puede leer el almacén -->
     <string name="unreadable_title">No se pueden leer los datos guardados</string>
@@ -177,7 +177,7 @@
     <string name="settings_forced">Lecturas forzadas hoy: %1$d de 2</string>
     <string name="settings_limit">Tope diario: %1$d peticiones</string>
     <string name="settings_limit_help">La app deja de llamar a Kia al llegar al tope; Kia no publica su límite.</string>
-    <string name="settings_costs">Cuenta cada llamada a Kia: abrir una sección por primera vez en la visita, 1; «Actualizar», 1; cada día de viajes, 1; comparar con el mes anterior, 1 si no lo has leído; renovar la sesión, 2; iniciar sesión, unas 15; «Forzar lectura», 2. Volver a una sección ya leída, «Datos en crudo» y «Ajustes» no cuentan. Al cerrar la app o cambiar de coche se olvida lo leído, y abrir una sección vuelve a costar.</string>
+    <string name="settings_costs">Cuenta cada llamada a Kia: abrir una sección por primera vez en la visita, 1; «Actualizar», 1; cada día de viajes, 1; comparar con el mes anterior, 1 si no lo has leído; renovar la sesión, 2; iniciar sesión, unas 15; «Forzar lectura», 2. Volver a una sección ya leída, «Evolución», «Datos en crudo» y «Ajustes» no cuentan. Al cerrar la app o cambiar de coche se olvida lo leído, y abrir una sección vuelve a costar; al cerrar la app, el historial de lecturas sigue si lo tienes activado.</string>
     <!-- Coche en 3D de Inicio (#27) -->
     <string name="car_rotate_left">Girar a la izquierda</string>
     <string name="car_rotate_right">Girar a la derecha</string>
@@ -185,6 +185,38 @@
     <string name="car_drag_hint">Desliza para girar el coche; doble toque para volver a la vista inicial.</string>
     <string name="settings_car3d_retry">Volver a probar el coche en 3D</string>
     <string name="settings_car3d_off">El coche en 3D está desactivado: la última vez no terminó de arrancar. Inicio muestra la silueta plana.</string>
+
+    <!-- Historial de lecturas (#38) -->
+    <string name="saved_ask_title">¿Guardar un historial en este móvil?</string>
+    <string name="saved_ask_what">Guarda el combustible, la autonomía, los kilómetros y la batería de 12 V con su fecha, cifrados y solo aquí. Sin ubicación ni viajes. Empieza con la siguiente lectura que pidas.</string>
+    <string name="saved_ask_control">Quien tenga el móvil desbloqueado puede verlo en «Evolución». Puedes apagarlo o borrarlo en Ajustes.</string>
+    <string name="saved_ask_yes">Guardar historial</string>
+    <string name="saved_ask_no">No, gracias</string>
+    <string name="saved_what">Queda una lectura por día, la última, que sustituye entera a la anterior de ese día. La hora solo se guarda en la más reciente.</string>
+    <string name="saved_expiry">Lo de hace más de un año deja de verse y se borra al abrir la app otro día; si no la abres, se queda. Si la fecha del móvil va adelantada en dos días de uso, puede borrar lecturas buenas.</string>
+    <string name="saved_open">Ver evolución</string>
+    <string name="saved_title">Evolución</string>
+    <string name="saved_loading">Leyendo lo guardado en el móvil…</string>
+    <string name="saved_days">31 días</string>
+    <string name="saved_months">12 meses</string>
+    <string name="saved_last_date">Fecha del dato: %1$s</string>
+    <string name="saved_gaps">Solo hay datos de los días en que leíste el coche. Un trazo discontinuo es un día o un mes sin lectura, no un cero.</string>
+    <string name="saved_bars">Cada barra es la última lectura de ese día o mes.</string>
+    <string name="saved_empty_on">Aún no hay lecturas guardadas. La siguiente vez que leas el estado del coche se guardará la primera.</string>
+    <string name="saved_empty_off">No hay lecturas guardadas y el historial está apagado. Puedes activarlo en Ajustes.</string>
+    <string name="saved_unreadable">No se puede leer el historial guardado. Prueba a desbloquear el móvil y volver a abrir esta pantalla; si sigue igual, puedes borrarlo en Ajustes.</string>
+    <string name="saved_no_chart">No hay datos guardados para una gráfica en este periodo.</string>
+    <string name="saved_settings_title">Historial de lecturas</string>
+    <string name="saved_switch">Guardar la última lectura de cada día</string>
+    <string name="saved_erase">Borrar historial</string>
+    <string name="saved_erase_title">¿Borrar el historial?</string>
+    <string name="saved_erase_body">Se borran de este móvil todas las lecturas guardadas. No se pueden recuperar.</string>
+    <string name="saved_off_title">¿Apagar el historial?</string>
+    <string name="saved_off_body">«Apagar» deja de guardar y conserva lo que hay: se sigue viendo desde Ajustes. «Apagar y borrar» lo quita también, y no se puede recuperar.</string>
+    <string name="saved_off_keep">Apagar</string>
+    <string name="saved_off_erase">Apagar y borrar</string>
+    <string name="saved_change_title">¿Cambiar de vehículo?</string>
+    <string name="saved_change_body">Se borra también el historial de lecturas de este coche, y no se puede recuperar.</string>
 
     <!-- Acerca de y licencias (#10). Los textos de licencia están en assets/licenses: llevan URL y aquí no caben. -->
     <string name="settings_licenses">Acerca de y licencias</string>
