@@ -8,8 +8,8 @@
 ## Contexto
 La API de Kia Connect Europa no es oficial y no publica su cuota (la cifra comunitaria de 200 peticiones al día no
 tiene fuente). Kia bloquea cuentas por abuso (`BK02`, el bloqueo del WAF). El repo es público y la primera prueba real
-contra Kia es la de #8, así que todo lo que sigue se probó con MockWebServer. Los datos del coche no van a disco
-(`AGENTS.md`, «Datos sensibles»). Hace falta un tope local que sobreviva a matar el proceso y a «Cerrar sesión».
+contra Kia es la de #8, así que todo lo que sigue se probó con MockWebServer. Los datos del coche no iban entonces a disco
+(desde #38, cuatro de ellos sí, cifrados y solo si se acepta: [ADR-0013](0013-historial-cifrado-de-lecturas.md)). Hace falta un tope local que sobreviva a matar el proceso y a «Cerrar sesión».
 
 ## Decisión
 - **Presupuesto único por instalación.** `RequestBudget` (`core/budget/`) implementa `RequestGate` y es la única

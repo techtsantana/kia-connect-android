@@ -80,3 +80,9 @@ decidir cómo se separa la UI del núcleo, cuánto vive en memoria cada pantalla
   exclusión de arriba. Siguen fuera el VIN y `raw`; el color tampoco entra, porque, hasta donde se sabe, solo llega un código sin tabla (ADR-0012).
 - Formato v2, con esos dos datos en `details`. La v1 se sigue leyendo. Ajustes los enseña y admite capturas.
 - Arrancar con el coche elegido sigue sin hacer peticiones.
+
+## Enmienda de #38 ([ADR-0013](0013-historial-cifrado-de-lecturas.md))
+- **Olvidar el coche olvida también su historial de lecturas.** «Cambiar de vehículo» borra primero el historial y después la ficha, y pide confirmación si hay lecturas o no se
+  puede saber. Entrar con otro usuario borra los dos; la comparación sigue siendo exacta.
+- **Un usuario guardado que no se puede leer ya no cuenta como otro**: el login falla con `StorageUnavailable`, antes de gastar peticiones y sin borrar nada.
+- `HISTORY` («Evolución») se suma a las secciones con `FLAG_SECURE`.

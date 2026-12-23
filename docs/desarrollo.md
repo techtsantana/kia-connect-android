@@ -52,7 +52,7 @@ if [ "$comprobado" = si ]; then adb install -r ~/lector-kc.apk; else echo "No lo
 }
 ```
 
-- **Guarda la clave y su contraseña en un sitio seguro y con copia.** Sin ella no podrás actualizar: habrá que desinstalar, y se pierden la sesión y el perfil.
+- **Guarda la clave y su contraseña en un sitio seguro y con copia.** Sin ella no podrás actualizar: habrá que desinstalar, y se pierden la sesión, el perfil y el historial de lecturas.
 - **Con tu cuenta de Kia usa solo este APK, nunca el debug** (`assembleDebug`). El debug se puede depurar por ADB, y quien tenga acceso al móvil por
   esa vía podría usar la clave que cifra tus datos ([ADR-0003](adr/0003-almacen-de-secretos.md), [ADR-0004](adr/0004-firma-del-apk-release.md)).
 - El debug y el release llevan firmas distintas: para pasar de uno a otro hay que desinstalar.
@@ -101,6 +101,7 @@ decir que la respuesta fue «todo bien», sin anotar cada paso.
 | Q-T10 (#10) | 2026-12-22 | [«Bien»](https://github.com/techtsantana/kia-connect-android/issues/10#issuecomment-7971177274), sobre el APK firmado de `db0552b`. Global: no consta qué pasos se miraron | [plan de #10](superpowers/plans/2026-12-22-10-v0.1.0.md) |
 | **Q-T36 (#36)** | **Pendiente** | «Marcha y alimentación», «Ficha del coche» y «Campos sin interpretar», instalando encima | [abajo](#q-t36-estado-completo-36) |
 | **Q-T37 (#37)** | **Pendiente** | Medias, comparación entre meses, viaje más largo, reparto de la energía y «Desde siempre» por meses | [abajo](#q-t37-viajes-y-consumo-37) |
+| **Q-T38 (#38)** | **Pendiente** | Historial de lecturas: pregunta, aviso en Inicio, «Evolución», apagar y borrar | [abajo](#q-t38-historial-de-lecturas-38) |
 
 **Sin verificar en un móvil:** la lectura forzada, la renovación de la sesión, el móvil bloqueado, el borrado del portapapeles, TalkBack, la letra al
 200 %, las miniaturas de apps recientes y el calor con Inicio abierto.
@@ -146,3 +147,25 @@ Opcional, 1 petición más: «Desde siempre» tiene que salir por meses.
 **En la issue solo se anota** «bien» o «mal», el paso y la pantalla. **Ni cifras, ni qué datos manda el coche.**
 
 Aunque salga bien, quedará sin verificar en qué unidades llegan los datos, qué son los periodos 1 y 2 y si el reparto es correcto en otros tipos de motor.
+
+### Q-T38: historial de lecturas (#38)
+
+**Pendiente, sin resultados.** Cuesta 2 peticiones; normalmente 4 si hay que renovar la sesión, y más si Kia rechaza el token. Con el APK release de `main`, instalado encima y sin «Forzar lectura». Valen
+las reglas de «Pruebas reales» de [`AGENTS.md`](../AGENTS.md): un paso cada vez, y parar ante un código de límite. Antes del paso 4, pausar la copia de fotos en la nube.
+
+Hacerla después de Q-T36, que cambia de vehículo y borraría el historial. Si la pregunta de Inicio sale durante otra prueba, dejarla sin contestar. Empezar con la app cerrada del todo.
+
+| Paso | Qué se hace y qué tiene que salir | Peticiones |
+|---|---|---|
+| 1 | Abrir la app: sigue la sesión y sale «¿Guardar un historial en este móvil?». Tocar «Guardar historial»: la pregunta desaparece | 0 |
+| 2 | «Leer estado» y luego «Actualizar». En Ajustes, «1 día guardado» (2 si el dato del coche cambia de día entre las dos; 0 si el coche no manda la hora del dato) | 2 |
+| 3 | Cerrar la app del todo, poner el modo avión y abrirla: Inicio dice que hay un dato guardado y de hace cuánto, sin ningún valor; anillos y coche, sin lectura. No tocar «Leer estado» | 0 |
+| 4 | «Ver evolución»: el último dato, las gráficas de «31 días» y «12 meses» con sus huecos, y, si solo hay un día guardado, el aviso de que para los kilómetros hace falta más de una lectura. Mirarlo en los dos temas. Probar una captura: no debe dejar | 0 |
+| 5 | Ajustes → apagar el interruptor → «Apagar»: Inicio ya no dice nada del dato guardado. Volver a activarlo y «Borrar historial»: «0 días guardados». Quitar el modo avión | 0 |
+
+Al terminar, el historial queda activado y vacío.
+
+**En la issue solo se anota** «bien» o «mal», el paso y la pantalla. **Ni cifras, ni fechas, ni qué datos manda el coche.**
+
+Aunque salga bien, quedará sin verificar en un móvil: el borrado al cerrar sesión o entrar con otro usuario (obliga a importar el perfil y gasta unas 15 peticiones), la caducidad y el reloj mal
+puesto (habría que cambiar la fecha), y las gráficas con muchas lecturas. Su lógica solo tiene pruebas automáticas.

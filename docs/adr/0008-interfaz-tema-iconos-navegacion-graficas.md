@@ -56,7 +56,7 @@ quiere nada de la app oficial ni de la marca Kia. Inicio admite capturas (QT9-1,
 ## Consecuencias
 - **Capturas de Inicio (S5, aceptada):** tras «Leer estado», la miniatura de recientes y las capturas de Inicio muestran el
   estado (combustible, odómetro, cierres abiertos). Es el mismo dato que «Estado» ya mostraba sin protección (QT9-1), pero
-  Inicio es donde aterriza la app. Antes de leer no hay datos del coche en memoria ni en la miniatura. Ubicación, Viajes,
+  Inicio es donde aterriza la app. Antes de leer no hay datos del coche en memoria ni en la miniatura (desde #38 puede salir la antigüedad del dato guardado, ver la enmienda). Ubicación, Viajes,
   Estadísticas y Crudo siguen protegidas.
 - 24 ficheros Apache-2.0 en `res/` (25 al decidir): los incluye «Acerca de y licencias» desde #10 ([ADR-0011](0011-version-publicacion-y-licencias.md)).
 - La silueta, las tarjetas, la barra y las gráficas no tienen test de UI: se prueban por sus formateadores puros y
@@ -114,3 +114,7 @@ La decisión sigue en pie; se añaden una regla de color y los escalones. Plan y
   200 % y TalkBack, sin verificar.
 - **Q-T21 (2026-12-21)** confirmó que la interfaz se instala y se ve. **Los límites de #33 se vieron en el móvil el 2026-12-22**, bien, con respuesta global
   ([resultado](https://github.com/techtsantana/kia-connect-android/issues/33#issuecomment-7958580263)).
+
+## Enmienda (#38, 2026-12-23; ver [ADR-0013](0013-historial-cifrado-de-lecturas.md))
+**S5 se mantiene: Inicio no enseña ningún valor del coche antes de leer.** Lo nuevo, con el historial activado, es una línea que dice que hay un dato guardado y de hace cuánto, que sí puede
+salir en capturas y en la miniatura. Anillos, cifras, tarjetas y coche siguen «sin lectura». Los valores guardados están en «Evolución», con `FLAG_SECURE`.

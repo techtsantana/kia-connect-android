@@ -59,7 +59,7 @@ Código en `core/secure/` y `data/secure/` (ver `AGENTS.md`).
   (`storageKey` `selected_vehicle`), la ficha mínima del vehículo elegido (`SelectedVehicleCodec`, JSON v1 (v2 desde #36, ver la enmienda), sin VIN, `raw`,
   año ni fecha de registro). Es compatible hacia atrás: una versión anterior ignora la clave desconocida y `clear()` la
   borra. Se escribe bajo el `Mutex` de `SessionManager`; se borra con «Cerrar sesión» y al entrar con otro usuario. Los
-  datos del coche (estado, ubicación, viajes) siguen sin entrar. `entriesAreTheClosedSet` incluye la entrada nueva.
+  datos del coche (estado, ubicación, viajes) siguen sin entrar (hasta #38, ver la enmienda). `entriesAreTheClosedSet` incluye la entrada nueva.
 - **Confirmado en dispositivo en Q-T1 (2026-12-19, #8):** `AndroidKeystoreKeyProvider`, `SecureStoreFactory` y
   `DataStoreSecureStore` funcionan en un móvil real. Tras guardar la sesión y el vehículo elegido, cerrar la app desde
   recientes y reabrirla, la app vuelve al coche **sin indicador de carga** (arrancar no hace peticiones por diseño): el almacén descifró lo
@@ -69,3 +69,6 @@ Código en `core/secure/` y `data/secure/` (ver `AGENTS.md`).
   2026-12-22) lo incluía y dio [«bien»](https://github.com/techtsantana/kia-connect-android/issues/10#issuecomment-7971177274) en global, sin anotar ese paso. El móvil bloqueado sigue sin verificar.
 - **Enmienda de #36** ([ADR-0012](0012-rutas-del-estado-y-ficha-del-coche.md)): `SELECTED_VEHICLE` pasa al formato v2 y suma el año del modelo y la fecha de alta sin
   hora. No cambian `storageKey`, la clave, el cifrado ni el borrado. La v1 se sigue leyendo; una versión anterior no lee la v2 y pide elegir el coche.
+- **Enmienda de #38** ([ADR-0013](0013-historial-cifrado-de-lecturas.md)): `SecureEntry` gana `READING_HISTORY` (`storageKey` `reading_history`), y con ella
+  entran cuatro datos del coche por día, solo si el usuario lo acepta. Ubicación, viajes, VIN y JSON siguen fuera. No cambian la clave ni el cifrado; una versión anterior ignora la
+  entrada y `clear()` la borra.

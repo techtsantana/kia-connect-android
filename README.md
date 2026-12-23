@@ -28,6 +28,9 @@ Muestra:
   - El viaje más largo **de los días que hayas abierto**, no de todo el mes: Kia no lo da en el resumen. Abrir cada día cuesta 1 petición.
 - En «Estadísticas»: en qué se va la energía (motor, clima, electrónica y cuidado de la batería), si Kia da todas las partes; el consumo medio de combustible, si ya has leído «Estado»; y «Desde
   siempre», ahora por meses y con gráfica. El reparto de la energía solo se ha comprobado con muestras de coches eléctricos: en gasolina, diésel e híbridos puede no ser correcto.
+- **Historial de lecturas, solo si lo aceptas** (Inicio lo pregunta). Al leer el estado, guarda en el móvil el combustible, la autonomía, los kilómetros y la batería de 12 V. «Evolución» enseña el
+  último dato guardado y gráficas de 31 días o 12 meses, sin gastar peticiones; Inicio solo dice que hay un dato guardado y de hace cuánto. Qué se guarda y cómo se borra: [Privacidad](#privacidad).
+  - Los kilómetros salen del cuentakilómetros. Si baja dentro del periodo, no hay total ni gráfica. Una lectura mala que no provoque una bajada no se detecta, y el total puede salir mal sin aviso.
 - **Las unidades de los viajes y del consumo de energía están sin verificar.** La app lo avisa.
 
 **No da órdenes de control**: no abre, no cierra, no arranca y no programa nada. La única acción que llega al coche es «Forzar lectura», que lo
@@ -57,7 +60,7 @@ desarrollo en Android.
 - Si las notas de una versión dan un SHA-256, es el del APK del propietario, que no se publica. El tuyo será distinto, porque lo firmas tú.
 - Para instalar el APK desde el móvil, Android te pedirá que permitas instalar apps desde esa fuente (el navegador o el gestor de ficheros).
   Quita el permiso al terminar.
-- **Para actualizar, instala la versión nueva encima, sin desinstalar**, y firmada con la misma clave. Si desinstalas, se borran la sesión y el perfil.
+- **Para actualizar, instala la versión nueva encima, sin desinstalar**, y firmada con la misma clave. Si desinstalas, se borran la sesión, el perfil y el historial de lecturas.
 - **No se puede volver a una versión anterior sin desinstalar.** Si pierdes tu clave, tampoco puedes actualizar sin desinstalar.
 - Android va a cambiar cómo se instalan las apps de desarrolladores sin verificar. Google prevé extenderlo a todo el mundo a partir de
   2027: harán falta más pasos en el móvil, y la instalación por ADB seguirá igual
@@ -93,11 +96,18 @@ Queda guardado y cifrado en el móvil. Si Kia cambia la firma, hará falta uno n
 |---|---|---|
 | Usuario, sesión, identificador del dispositivo y perfil de firma | En el móvil, cifrado | «Cerrar sesión» o desinstalar |
 | Coche elegido: su identificador en Kia, el nombre que le pusiste, el del modelo, el tipo de motor, si admite el formato de datos nuevo de Kia y, después de la 0.1.0, el **año del modelo y la fecha de alta** (sin hora). Ni el número de bastidor ni el color | En el móvil, cifrado | «Cambiar de vehículo», «Cerrar sesión», entrar con otro usuario o desinstalar |
+| Después de la 0.1.0 y **solo si aceptas el historial**: combustible, autonomía, kilómetros y batería de 12 V de la última lectura de cada día, con su fecha | En el móvil, cifrado | Ajustes → «Borrar historial» o «Apagar y borrar», «Cambiar de vehículo», «Cerrar sesión», entrar con otro usuario o desinstalar |
 | Contraseña, **solo si marcas «Recordar contraseña»** | En el móvil, cifrada | «Olvidar contraseña», «Cerrar sesión» o desinstalar |
 | Contadores de peticiones y de intentos de acceso, con sus horas, y una marca del coche en 3D | En el móvil, sin cifrar y sin datos de la cuenta ni del coche | Desinstalar |
-| Estado, ubicación, viajes y estadísticas | Solo en memoria | Al cerrar la app, cambiar de coche o cerrar sesión |
-| De cada coche leído, el último dato de la batería de 12 V: nivel, avisos y hora | Solo en memoria | «Cerrar sesión», o cuando la app se cierra del todo. Cambiar de coche no lo borra |
+| El resto del estado, la ubicación, los viajes y las estadísticas. Sin historial, todo el estado | Solo en memoria | Al cerrar la app, cambiar de coche o cerrar sesión |
+| De cada coche leído, el último dato de la batería de 12 V para «Forzar lectura»: nivel, avisos y hora. Es aparte del historial | Solo en memoria | «Cerrar sesión», o cuando la app se cierra del todo. Cambiar de coche no lo borra |
 
+- **Historial de lecturas:**
+  - Queda **una lectura por día, la última, que sustituye entera a la anterior**: si no trae un dato que la anterior sí traía, ese dato se pierde. La hora solo se guarda en la más reciente.
+  - Lo de hace más de un año **deja de verse al abrir la app y se borra al abrirla otro día posterior. Si no la abres, sigue guardado.**
+  - Si la fecha del móvil va adelantada en dos días de uso, puede borrar lecturas buenas.
+  - **Escribe tu usuario siempre igual.** Si inicias sesión con otra mayúscula o un espacio de más y Kia lo acepta, la app te toma por otra persona y borra el historial y el coche elegido, sin avisar.
+  - Quien tenga tu móvil desbloqueado puede verlo en «Evolución».
 - **«Cerrar sesión» solo borra lo que hay en el móvil.** No cierra la sesión en Kia ni anula los permisos que le hayas dado.
 - **Qué recibe Kia:** tu usuario, tu contraseña, un identificador del dispositivo y las consultas que haces. También recibe datos de tu
   perfil de firma: la app los usa para identificarse ante Kia, unos tal cual y otros solo para calcular una firma. El identificador del dispositivo
@@ -105,15 +115,15 @@ Queda guardado y cifrado en el móvil. Si Kia cambia la firma, hará falta uno n
 - **Con quién habla la app:** solo con Kia. No tiene analítica ni avisos automáticos de fallos, y no entra en las copias de seguridad de Android.
 - **«Abrir en mapas»** entrega la posición del coche a la app de mapas, que puede enviarla a su servicio.
 - **Capturas de pantalla.** La lista de vehículos, Inicio, «Estado» y Ajustes se pueden capturar y salen en la miniatura de apps recientes. Inicio y
-  «Estado» enseñan datos del coche; Ajustes, el año del modelo y la fecha de alta; la lista, su nombre y los cuatro últimos caracteres del número de bastidor (VIN). Las pantallas de acceso, del
-  perfil, Ubicación, Viajes, Estadísticas, los datos en crudo y «Campos sin interpretar» están protegidas contra capturas.
+  «Estado» enseñan datos del coche, e Inicio, también de hace cuánto es el dato guardado; Ajustes, el año del modelo, la fecha de alta y cuántos días hay guardados; la lista, su nombre y los cuatro últimos caracteres del número de bastidor (VIN). Las pantallas de acceso, del
+  perfil, Ubicación, Viajes, Estadísticas, los datos en crudo, «Campos sin interpretar» y «Evolución» están protegidas contra capturas.
 - **Fuera del control de la app:** el teclado puede guardar en su historial un perfil copiado, y el controlador gráfico del móvil puede guardar
   una caché de dibujo, sin datos del coche ni de la cuenta.
 
 ## Problemas frecuentes
 
 **No repitas una y otra vez algo que falla, y no reinstales para arreglarlo**: gastas peticiones, Kia puede bloquear la cuenta y pierdes la
-sesión y el perfil.
+sesión, el perfil y el historial.
 
 | Mensaje | Qué hacer |
 |---|---|
