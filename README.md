@@ -30,7 +30,7 @@ Muestra:
   siempre», ahora por meses y con gráfica. El reparto de la energía solo se ha comprobado con muestras de coches eléctricos: en gasolina, diésel e híbridos puede no ser correcto.
 - **Historial de lecturas, solo si lo aceptas** (Inicio lo pregunta). Al leer el estado, guarda en el móvil el combustible, la autonomía, los kilómetros y la batería de 12 V. «Evolución» enseña el
   último dato guardado y gráficas de 31 días o 12 meses, sin gastar peticiones; Inicio solo dice que hay un dato guardado y de hace cuánto. Qué se guarda y cómo se borra: [Privacidad](#privacidad).
-  - Los kilómetros salen del cuentakilómetros. Si baja dentro del periodo, no hay total ni gráfica. Una lectura mala que no provoque una bajada no se detecta, y el total puede salir mal sin aviso.
+  - Los kilómetros salen del cuentakilómetros. Si baja dentro del periodo, no hay total ni gráfica. Una lectura mala que no provoque una bajada no se detecta, y el total puede salir mal: la gráfica lo advierte.
 - **Las unidades de los viajes y del consumo de energía están sin verificar.** La app lo avisa.
 
 **No da órdenes de control**: no abre, no cierra, no arranca y no programa nada. La única acción que llega al coche es «Forzar lectura», que lo

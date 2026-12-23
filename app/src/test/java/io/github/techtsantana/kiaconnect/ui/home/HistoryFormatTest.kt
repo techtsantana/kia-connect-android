@@ -90,7 +90,11 @@ class HistoryFormatTest {
         val chart = HistoryFormat.charts(readings, HistoryWindow.DAYS, today).single { it.title == "Kilómetros" }
         assertEquals(listOf(0.0, null, null, null, 200.5), chart.bars.take(5).map { it.value })
         assertEquals(500.0, chart.axisMax, 0.0)
-        assertEquals("Kilómetros, últimos 31 días: 200,5 km entre el día 01/01/2020 y el día 05/01/2020.", chart.summary)
+        assertEquals(
+            "Kilómetros, últimos 31 días: 200,5 km entre el día 01/01/2020 y el día 05/01/2020. " +
+                "Es la última lectura guardada del periodo menos la primera: si una de las dos es errónea, el total también.",
+            chart.summary,
+        )
         assertNull(HistoryFormat.kilometersNote(readings, HistoryWindow.DAYS, today))
     }
 

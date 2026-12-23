@@ -169,7 +169,7 @@ object HistoryFormat {
         val bars = period.bars { reading -> reading.odometerKm?.let { it - firstKm } }
         val total = lastKm - firstKm
         val summary = "$KILOMETERS, ${period.text}: ${number(total)} km entre el día ${TripsFormat.dayLabel(firstDay)} y el día " +
-            "${TripsFormat.dayLabel(lastDay)}."
+            "${TripsFormat.dayLabel(lastDay)}. $KILOMETERS_ENDS"
         return BarChartData(KILOMETERS, "km desde la primera lectura del periodo", bars, ChartFormat.niceMax(total), summary)
     }
 
@@ -197,6 +197,8 @@ object HistoryFormat {
     private const val KILOMETERS = "Kilómetros"
     private const val KILOMETERS_MISMATCH =
         "Los kilómetros guardados de este periodo no cuadran: el cuentakilómetros baja. No se pueden calcular."
+    private const val KILOMETERS_ENDS =
+        "Es la última lectura guardada del periodo menos la primera: si una de las dos es errónea, el total también."
     private const val NOT_IN_READING = "la lectura no trae este dato"
     private const val BATTERY = "Batería de 12 V"
     private const val CHECK_DATE = "Si la fecha del móvil está mal, corrígela."

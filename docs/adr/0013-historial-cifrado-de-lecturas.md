@@ -46,7 +46,7 @@ regla de la v1. Los kilómetros de cada día revelan hábitos, no hay segundo pl
 - **Corte de corriente justo después de borrar:** DataStore no sincroniza el directorio, y el fichero anterior podría volver con las lecturas. Con «Cerrar sesión» no importa, porque
   también se borra la clave.
 - **Kilómetros:** si el cuentakilómetros baja dentro del periodo, no hay total ni gráfica, porque no se sabe qué lectura es la mala. **Una lectura mala que no provoque una bajada no se
-  detecta**: si es la primera del periodo y es baja, o la última y es alta, el total sale mal sin aviso.
+  detecta**: si es la primera del periodo y es baja, o la última y es alta, el total sale mal. El resumen de la gráfica advierte siempre de que puede pasar.
 - **Quien tenga el móvil desbloqueado** puede abrir «Evolución».
 
 **Sin verificar:** todo en un móvil (Q-T38, pendiente), también cuánto tarda en cifrar.

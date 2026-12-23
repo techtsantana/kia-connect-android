@@ -21,9 +21,11 @@ import io.github.techtsantana.kiaconnect.ui.StatusText
 import io.github.techtsantana.kiaconnect.ui.theme.GlassCard
 
 /**
- * Lo que enseña Inicio de lo guardado en el móvil (#38): la pregunta, una sola vez, y después solo que hay un dato y de hace
- * cuánto. Inicio admite capturas, así que aquí no llega ningún valor (UiRulesTest.overviewShowsOnlyStatus): los valores
- * están en «Evolución», con la ventana segura. Apagado o ilegible, nada. Con el estado leído ([statusLoaded]), solo el botón.
+ * Lo que enseña Inicio de lo guardado en el móvil (#38): la pregunta mientras no haya respuesta y, después, solo que hay un
+ * dato y de hace cuánto. La respuesta se borra con la entrada del historial, así que se vuelve a preguntar al cambiar de
+ * coche, al entrar con otro usuario y tras cerrar sesión. Inicio admite capturas y aquí no llega ningún valor
+ * (UiRulesTest.overviewShowsOnlyStatus): los valores están en «Evolución», con la ventana segura. Apagado o ilegible, nada.
+ * Con el estado leído ([statusLoaded]), solo el botón.
  */
 @Composable
 internal fun SavedCards(data: VehicleDataViewModel, statusLoaded: Boolean, onOpen: () -> Unit) {

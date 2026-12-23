@@ -604,7 +604,7 @@ dependencias ni subida de versión. **No instalar un APK de la rama**: el format
   (`HomeSection.HISTORY`, ventana segura, Atrás a Inicio). Ajustes enseña el número de días.
 - **Tras borrar la entrada** (cambiar de coche, otro usuario, cerrar sesión), Inicio vuelve a preguntar. «Borrar historial» conserva el interruptor como estaba.
 - **`HistoryFormat`** (puro): una barra por día o mes, haya o no lectura; distingue «sin lectura» de «la lectura no trae este dato». Sin medias ni tendencias. Si el cuentakilómetros baja en el
-  periodo, ni total ni gráfica. **Hueco**: una lectura mala que no provoque una bajada (primera y baja, o última y alta) da un total falso sin aviso.
+  periodo, ni total ni gráfica. **Hueco**: una lectura mala que no provoque una bajada (primera y baja, o última y alta) da un total falso; no se detecta, y el resumen solo advierte de que puede pasar.
 - **Reglas sobre fuentes**: `WiringRulesTest.historyHasOneWriter` (quién lee y quién escribe) y `savedReadingIsNotStatus` (`VehicleStatus(` y `BatterySnapshot(` solo se construyen en su sitio);
   `overviewShowsOnlyStatus` vigila también `HistoryCards.kt` y prohíbe la serie y sus tipos. **En los ficheros de Inicio no puede aparecer `.history`**, ni en un import o un `R.string`: de ahí
   el paquete `readings` y los textos `saved_…`. Ampliadas: `coreIsNotExposed`, `sessionIsNotExposed`, `viewModelsArePure` y `fieldNamesCannotLeave`.
