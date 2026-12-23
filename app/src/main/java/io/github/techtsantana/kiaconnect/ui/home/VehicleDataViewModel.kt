@@ -16,6 +16,8 @@ import io.github.techtsantana.kiaconnect.core.auth.AuthError
 import io.github.techtsantana.kiaconnect.core.budget.BudgetStatus
 import io.github.techtsantana.kiaconnect.core.read.ReadError
 import io.github.techtsantana.kiaconnect.core.read.ReadResult
+import io.github.techtsantana.kiaconnect.core.readings.HistoryView
+import io.github.techtsantana.kiaconnect.core.readings.SavingMode
 import io.github.techtsantana.kiaconnect.ui.AppGateway
 import io.github.techtsantana.kiaconnect.ui.HomeSection
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -80,13 +82,16 @@ class OpenedDays(val days: List<DayTrips>) {
 
 /**
  * Datos del coche elegido durante UNA visita a `Home` (#9). Vive en el dueño de la ruta (`RouteScopes`): cambiar de
- * sección lo conserva y salir de `Home` lo borra, con todo lo leído. Nada se guarda en disco.
+ * sección lo conserva y salir de `Home` lo borra, con todo lo leído. Esta clase no guarda nada en
+ * disco: el historial de lecturas (#38), si está activado, lo guarda el núcleo al leer el estado.
  *
  * - Crearlo no hace ninguna petición. Abrir una sección de datos por primera vez en la visita hace su petición (una);
  *   volver a ella no repite nada. Repetir es «Actualizar» ([refreshStatus]…), y solo si el error lo ofrece.
  * - Un mes, un día o un periodo ya leídos en la visita no se vuelven a pedir.
  * - El mes anterior solo se pide al tocar «Comparar» ([compareWithPreviousMonth], #37) y solo si no está ya leído.
  * - Tras cada lectura se relee el contador (local, sin petición).
+ * - Lo guardado (#38) se enseña aparte ([savedSeries], [lastSavedAt]) y nunca entra en [status]: no es una lectura de
+ *   ahora ni sirve para «Forzar lectura». Leerlo no hace peticiones.
  * - La vista en crudo solo recibe texto ya redactado: el JSON de Kia sin redactar no sale de esta clase
  *   (UiRulesTest.rawOnlyThroughRedactor).
  */
@@ -115,6 +120,12 @@ class VehicleDataViewModel(
     private val _rawEntries = MutableStateFlow<List<RawEntry>>(emptyList())
     private val _notice = MutableStateFlow<String?>(null)
     private val _visitUsed = MutableStateFlow<Int?>(null)
+    private val _savedSeries = MutableStateFlow<HistoryView?>(null)
+    private val _lastSavedAt = MutableStateFlow<Instant?>(null)
+    private val _savingMode = MutableStateFlow<SavingMode?>(null)
+
+    /** Consultas de lo guardado: solo se publica la última, por si una anterior acaba después. */
+    private var savedReads = 0
 
     /** (día, usadas) del primer contador leído en la visita; null hasta entonces. */
     private var visitBase: Pair<LocalDate, Int>? = null
@@ -153,12 +164,21 @@ class VehicleDataViewModel(
     /** Bloques de la vista en crudo, ya redactados. */
     val rawEntries: StateFlow<List<RawEntry>> = _rawEntries.asStateFlow()
 
+    /** Lo guardado (#38), con sus valores: solo para «Evolución» y Ajustes. null = sin leer del disco. */
+    val savedSeries: StateFlow<HistoryView?> = _savedSeries.asStateFlow()
+
+    /** Solo la hora del último dato guardado, y solo con el historial activado: lo único que ve Inicio. */
+    val lastSavedAt: StateFlow<Instant?> = _lastSavedAt.asStateFlow()
+
+    /** null = sin leer o ilegible. */
+    val savingMode: StateFlow<SavingMode?> = _savingMode.asStateFlow()
+
     /** Aviso de una línea (p. ej. «No se ha podido guardar el tope»). */
     val notice: StateFlow<String?> = _notice.asStateFlow()
 
     /**
      * STATUS, LOCATION, TRIPS y STATS cargan si están en Idle; RAW rehace sus bloques; OVERVIEW y SETTINGS releen el
-     * contador; LICENSES y UNUSED_FIELDS, nada.
+     * contador y lo guardado (#38); LICENSES y UNUSED_FIELDS, nada.
      */
     fun onSectionOpened(section: HomeSection) {
         when (section) {
@@ -167,7 +187,10 @@ class VehicleDataViewModel(
             HomeSection.TRIPS -> if (_monthTrips.value == Load.Idle) loadMonth(_month.value)
             HomeSection.STATS -> if (_history.value == Load.Idle) loadHistory(_historyPeriod.value)
             HomeSection.RAW -> rebuildRaw()
-            HomeSection.OVERVIEW, HomeSection.SETTINGS -> viewModelScope.launch { readBudget() }
+            HomeSection.OVERVIEW, HomeSection.SETTINGS -> viewModelScope.launch {
+                readBudget()
+                readSaved()
+            }
             HomeSection.LICENSES, HomeSection.UNUSED_FIELDS -> Unit
         }
     }
@@ -270,6 +293,7 @@ class VehicleDataViewModel(
                 }
             }
             readBudget()
+            readSaved()
         }
     }
 
@@ -285,6 +309,15 @@ class VehicleDataViewModel(
         }
     }
 
+    /** «Guardar historial» (#38): guarda desde la siguiente lectura que se pida, no la que ya se ve. */
+    fun turnOnSaving() = changeSaved(TURN_ON_FAILED) { gateway.turnOnReadingHistory(vehicle) }
+
+    /** Sin [erase], lo guardado se conserva y se sigue viendo en «Evolución». */
+    fun turnOffSaving(erase: Boolean) =
+        changeSaved(if (erase) TURN_OFF_AND_ERASE_FAILED else TURN_OFF_FAILED) { gateway.turnOffReadingHistory(vehicle, erase) }
+
+    fun eraseSaved() = changeSaved(ERASE_FAILED) { gateway.clearReadingHistory(vehicle) }
+
     fun dismissNotice() {
         _notice.value = null
     }
@@ -292,7 +325,12 @@ class VehicleDataViewModel(
     // --- Cargas ----------------------------------------------------------------------------------------------
 
     private fun loadStatus() =
-        load(_status, call = { gateway.cachedStatus(vehicle) }, wrap = { StatusView(it, StatusSource.SERVER_CACHE) })
+        load(
+            _status,
+            call = { gateway.cachedStatus(vehicle) },
+            wrap = { StatusView(it, StatusSource.SERVER_CACHE) },
+            after = { readSaved() },
+        )
 
     private fun loadLocation() = load(_location, call = { gateway.parkLocation(vehicle) }, wrap = { it })
 
@@ -346,13 +384,15 @@ class VehicleDataViewModel(
 
     /**
      * Pone Loading, hace UNA llamada al gateway y, al terminar, relee el contador. Con Loading ya puesto, nada.
-     * Cancelled devuelve el estado anterior; Loaded y NoData quedan en la caché de la visita ([onDone]).
+     * Cancelled devuelve el estado anterior; Loaded y NoData quedan en la caché de la visita ([onDone]). [after]: lo último,
+     * salga como salga.
      */
     private fun <R, T> load(
         target: MutableStateFlow<Load<T>>,
         call: suspend () -> ReadResult<R>,
         wrap: (R) -> T,
         onDone: (Load<T>) -> Unit = {},
+        after: suspend () -> Unit = {},
     ) {
         val previous = target.value
         if (previous == Load.Loading) return
@@ -369,7 +409,27 @@ class VehicleDataViewModel(
                 if (outcome is Load.Loaded || outcome == Load.NoData) onDone(outcome)
             }
             readBudget()
+            after()
         }
+    }
+
+    private fun changeSaved(failure: String, change: suspend () -> Boolean) {
+        _notice.value = null
+        viewModelScope.launch {
+            if (!change()) _notice.value = failure
+            readSaved()
+        }
+    }
+
+    /** Relee lo guardado: local, sin peticiones. */
+    private suspend fun readSaved() {
+        val turn = ++savedReads
+        val view = gateway.readingHistory(vehicle)
+        if (turn != savedReads) return
+        val available = view as? HistoryView.Available
+        _savedSeries.value = view
+        _savingMode.value = available?.mode
+        _lastSavedAt.value = available?.takeIf { it.mode == SavingMode.ON }?.lastAt
     }
 
     private suspend fun readBudget() {
@@ -413,6 +473,10 @@ class VehicleDataViewModel(
 
     private companion object {
         const val LIMIT_NOT_SAVED = "No se ha podido guardar el tope"
+        const val TURN_ON_FAILED = "No se ha podido activar el historial."
+        const val TURN_OFF_FAILED = "No se ha podido apagar: el historial sigue activado."
+        const val TURN_OFF_AND_ERASE_FAILED = "$TURN_OFF_FAILED Lo guardado sigue en el móvil."
+        const val ERASE_FAILED = "No se ha podido borrar el historial."
         const val TITLE_STATUS = "Estado"
         const val TITLE_LOCATION = "Ubicación"
         const val TITLE_MONTH = "Viajes del mes"

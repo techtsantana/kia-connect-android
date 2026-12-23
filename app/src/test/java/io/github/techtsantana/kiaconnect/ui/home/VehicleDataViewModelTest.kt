@@ -18,6 +18,9 @@ import io.github.techtsantana.kiaconnect.core.budget.ForceDenial
 import io.github.techtsantana.kiaconnect.core.read.ReadError
 import io.github.techtsantana.kiaconnect.core.read.ReadResult
 import io.github.techtsantana.kiaconnect.core.read.SelectedVehicleCodec
+import io.github.techtsantana.kiaconnect.core.readings.HistoryView
+import io.github.techtsantana.kiaconnect.core.readings.SavedReading
+import io.github.techtsantana.kiaconnect.core.readings.SavingMode
 import io.github.techtsantana.kiaconnect.ui.FakeAppGateway
 import io.github.techtsantana.kiaconnect.ui.HomeSection
 import io.github.techtsantana.kiaconnect.ui.MainDispatcherRule
@@ -33,6 +36,7 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -91,12 +95,12 @@ class VehicleDataViewModelTest {
         assertTrue(gateway.calls.isEmpty())
 
         vm.onSectionOpened(HomeSection.OVERVIEW)
-        assertEquals(listOf("budgetStatus"), gateway.calls.toList())
+        assertEquals(LOCAL_READS, gateway.calls.toList())
         vm.onSectionOpened(HomeSection.SETTINGS)
-        assertEquals(listOf("budgetStatus", "budgetStatus"), gateway.calls.toList())
+        assertEquals(LOCAL_READS + LOCAL_READS, gateway.calls.toList())
     }
 
-    /** CA3 de #21: abrir Inicio (también varias veces) solo relee el contador local; nada a Kia. */
+    /** CA3 de #21: abrir Inicio (también varias veces) solo relee el contador y lo guardado (#38), locales; nada a Kia. */
     @Test
     fun overviewMakesNoReadRequests() {
         programAll()
@@ -105,8 +109,7 @@ class VehicleDataViewModelTest {
         repeat(3) { vm.onSectionOpened(HomeSection.OVERVIEW) }
 
         assertEquals(0, gateway.count("cachedStatus"))
-        // Nunca tres nombres alfanuméricos seguidos: la regla kia-fingerprint-triplet de gitleaks los marcaría.
-        assertEquals(listOf("budgetStatus", "budgetStatus") + "budgetStatus", gateway.calls.toList())
+        assertEquals(LOCAL_READS + LOCAL_READS + LOCAL_READS, gateway.calls.toList())
         assertEquals(Load.Idle, vm.status.value)
     }
 
@@ -727,10 +730,107 @@ class VehicleDataViewModelTest {
         assertEquals(3, gateway.count("budgetStatus"))
     }
 
+    // --- Historial de lecturas (#38) ---------------------------------------------------------------------------
+
+    private val savedAt = Instant.parse("2020-01-01T10:00:00Z")
+
+    private fun saved(mode: SavingMode) = HistoryView.Available(
+        mode,
+        listOf(SavedReading(LocalDate.of(2020, 1, 1), 10, null, null, 12345.0, 90)),
+        savedAt,
+        0,
+    )
+
+    /** CA19 de #38: un dato guardado no es un estado leído, y no abre «Forzar lectura». */
+    @Test
+    fun savedReadingIsNeverCurrent() {
+        gateway.budget = budget
+        gateway.savedHistory = saved(SavingMode.ON)
+        val vm = newVm()
+
+        vm.onSectionOpened(HomeSection.OVERVIEW)
+        assertEquals(savedAt, vm.lastSavedAt.value)
+        assertEquals(Load.Idle, vm.status.value)
+        assertTrue(DashboardFormat.gauges(null).all { it.value == StatusFormat.NO_READING })
+
+        vm.requestForceRefresh()
+        assertEquals(ForceState.Idle, vm.force.value)
+        assertEquals(0, gateway.count("forceRefresh"))
+    }
+
+    /** CA20 de #38: Inicio recibe el modo y una hora, y solo con el historial activado. */
+    @Test
+    fun overviewOnlyGetsAge() {
+        val vm = newVm()
+        assertNull(vm.savingMode.value)
+        for (mode in SavingMode.entries) {
+            gateway.savedHistory = saved(mode)
+            vm.onSectionOpened(HomeSection.OVERVIEW)
+            assertEquals(mode, vm.savingMode.value)
+            assertEquals(if (mode == SavingMode.ON) savedAt else null, vm.lastSavedAt.value)
+        }
+        gateway.savedHistory = HistoryView.Unreadable
+        vm.onSectionOpened(HomeSection.OVERVIEW)
+        assertNull(vm.savingMode.value)
+        assertNull(vm.lastSavedAt.value)
+        assertSame(HistoryView.Unreadable, vm.savedSeries.value)
+    }
+
+    /** Tras cada lectura del estado, normal o forzada, se relee lo guardado; con las demás, no. */
+    @Test
+    fun savedIsReadAgainAfterEachStatus() {
+        programAll()
+        val vm = newVm()
+        vm.refreshStatus()
+        assertEquals(1, gateway.count("readingHistory"))
+        vm.onSectionOpened(HomeSection.TRIPS)
+        assertEquals(1, gateway.count("readingHistory"))
+
+        gateway.forceResult = ReadResult.Success(status)
+        vm.requestForceRefresh()
+        vm.confirmForceRefresh()
+        assertEquals(1, gateway.count("forceRefresh"))
+        assertEquals(2, gateway.count("readingHistory"))
+    }
+
+    /** Activar, apagar y borrar; si falla, se dice y se publica lo que sigue habiendo. */
+    @Test
+    fun savingActions() {
+        val vm = newVm()
+        vm.turnOnSaving()
+        assertEquals(SavingMode.ON, vm.savingMode.value)
+        assertNull(vm.notice.value)
+
+        gateway.savedHistory = saved(SavingMode.ON)
+        gateway.historyActionResult = false
+        vm.turnOffSaving(erase = false)
+        assertEquals("No se ha podido apagar: el historial sigue activado.", vm.notice.value)
+        assertEquals(SavingMode.ON, vm.savingMode.value)
+        vm.turnOffSaving(erase = true)
+        assertEquals("No se ha podido apagar: el historial sigue activado. Lo guardado sigue en el móvil.", vm.notice.value)
+        vm.eraseSaved()
+        assertEquals("No se ha podido borrar el historial.", vm.notice.value)
+        vm.turnOnSaving()
+        assertEquals("No se ha podido activar el historial.", vm.notice.value)
+        assertEquals(1, (vm.savedSeries.value as HistoryView.Available).readings.size)
+
+        gateway.historyActionResult = true
+        vm.turnOffSaving(erase = false)
+        assertNull(vm.notice.value)
+        assertEquals(SavingMode.OFF, vm.savingMode.value)
+        assertEquals(1, (vm.savedSeries.value as HistoryView.Available).readings.size)
+        vm.eraseSaved()
+        assertTrue((vm.savedSeries.value as HistoryView.Available).readings.isEmpty())
+        vm.turnOffSaving(erase = true)
+        assertEquals(listOf(false, true, false, true), gateway.erases.toList())
+        assertEquals(0, gateway.count("cachedStatus"))
+    }
+
     /** CA19: ningún toString ni estado publicado lleva posición, VIN, el id completo, el 12 V ni cifras de viajes. */
     @Test
     fun toStringsHideData() {
         programMonths()
+        gateway.savedHistory = saved(SavingMode.ON)
         val vm = newVm()
         for (section in HomeSection.entries) vm.onSectionOpened(section)
         vm.openDay(LocalDate.of(2020, 1, 5))
@@ -745,11 +845,13 @@ class VehicleDataViewModelTest {
             vm.status.value, vm.location.value, vm.monthTrips.value, vm.dayTrips.value, vm.history.value,
             vm.force.value, vm.rawEntries.value, vm.notice.value, vm.month.value, vm.selectedDay.value,
             vm.previousMonth.value, vm.previousMonthRead.value, vm.openedDays.value,
+            vm.savedSeries.value, vm.savingMode.value,
         ).joinToString(" ") { it.toString() }
         val forbidden = listOf(FakeAppGateway.VIN, LAT, FakeAppGateway.VEHICLE_ID, "12345", "90", "120", "42,5", "85")
         for (value in forbidden) assertFalse("dato en un toString", published.contains(value))
         assertTrue(vm.previousMonth.value is Load.Loaded)
         assertEquals("OpenedDays(days=1)", vm.openedDays.value.toString())
+        assertEquals("Available(mode=ON, readings=1)", vm.savedSeries.value.toString())
         assertTrue(published.contains("ForcePreview(denial=null, unsupported=false)"))
     }
 
@@ -767,6 +869,9 @@ class VehicleDataViewModelTest {
 
     private companion object {
         const val HOUR = 3_600_000L
+
+        /** Lo que hace abrir Inicio o Ajustes: dos lecturas locales, ninguna petición. */
+        val LOCAL_READS = listOf("budgetStatus", "readingHistory")
         const val LAT = "41.987654"
         const val RAW_REDACTED = "<redactado>"
     }
