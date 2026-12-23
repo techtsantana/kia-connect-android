@@ -28,7 +28,7 @@ class HistoryFormatTest {
         assertEquals("Último dato guardado", card.title)
         assertEquals("Dato de hace 2 días", card.age)
         assertEquals("20/01/2020 12:00", card.at)
-        assertEquals(listOf("10 %", "100 mi") + listOf(StatusFormat.NO_READING, StatusFormat.NO_READING), card.rows.map { it.value })
+        assertEquals(listOf("10 %", "100 mi") + List(2) { "la lectura no trae este dato" }, card.rows.map { it.value })
         assertTrue(HistoryFormat.NOT_CURRENT.startsWith("No es una lectura de ahora"))
 
         val future = HistoryFormat.last(view, at.toEpochMilli() - DAY, ZoneOffset.UTC)!!
@@ -51,7 +51,7 @@ class HistoryFormatTest {
         assertEquals(mapOf(0 to 10.0, 1 to 0.0, 19 to 30.0), chart.bars.withIndex().filter { it.value.value != null }.associate { it.index to it.value.value })
         assertEquals(100.0, chart.axisMax, 0.0)
         assertEquals(
-            "Combustible, últimos 31 días: última lectura 30 % el día 20/01/2020; entre 0 % y 30 %; 3 días con lectura y 28 sin ella.",
+            "Combustible, últimos 31 días: última lectura 30 % el día 20/01/2020; entre 0 % y 30 %; 3 días con este dato y 28 sin lectura.",
             chart.summary,
         )
     }
@@ -70,10 +70,10 @@ class HistoryFormatTest {
         // El dato de enero es del día 1: la lectura del día 2 no lo trae.
         assertEquals(listOf(10.0, 20.0), fuel.bars.mapNotNull { it.value })
         assertEquals(
-            "Combustible, últimos 12 meses: última lectura 20 % el día 01/01/2020; entre 10 % y 20 %; 2 meses con lectura y 10 sin ella.",
+            "Combustible, últimos 12 meses: última lectura 20 % el día 01/01/2020; entre 10 % y 20 %; 2 meses con este dato y 10 sin lectura.",
             fuel.summary,
         )
-        assertTrue(battery.summary, battery.summary.endsWith("1 mes con lectura y 11 sin ella."))
+        assertTrue(battery.summary, battery.summary.endsWith("1 mes con este dato, 1 con lectura pero sin él y 10 sin lectura."))
     }
 
     /** El periodo acaba en la última lectura si el reloj del móvil va por detrás. */
@@ -84,26 +84,39 @@ class HistoryFormatTest {
         assertEquals(10.0, chart.bars.last().value!!, 0.0)
     }
 
-    /** CA23. */
+    @Test
+    fun kilometersSinceFirstReading() {
+        val readings = listOf(reading(1, odometer = 1_000.0), reading(2, fuel = 10), reading(5, odometer = 1_200.5))
+        val chart = HistoryFormat.charts(readings, HistoryWindow.DAYS, today).single { it.title == "Kilómetros" }
+        assertEquals(listOf(0.0, null, null, null, 200.5), chart.bars.take(5).map { it.value })
+        assertEquals(500.0, chart.axisMax, 0.0)
+        assertEquals("Kilómetros, últimos 31 días: 200,5 km entre el día 01/01/2020 y el día 05/01/2020.", chart.summary)
+        assertNull(HistoryFormat.kilometersNote(readings, HistoryWindow.DAYS, today))
+    }
+
+    /** CA23: una lectura mala, por alta o por baja. No se sabe cuál es, así que no hay total ni gráfica de kilómetros. */
     @Test
     fun odometerDrops() {
-        val readings = listOf(
-            reading(1, odometer = 1_000.0),
-            reading(2, odometer = 1_100.0),
-            reading(3, odometer = 900.0),
-            reading(4, odometer = 1_050.0),
-            reading(5, odometer = 1_200.5),
-        )
-        val chart = HistoryFormat.charts(readings, HistoryWindow.DAYS, today).single()
-        assertEquals(listOf(0.0, 100.0, null, null, 200.5), chart.bars.take(5).map { it.value })
-        assertTrue(chart.bars.all { (it.value ?: 0.0) >= 0.0 })
-        assertEquals(500.0, chart.axisMax, 0.0)
-        assertEquals(
-            "Kilómetros, últimos 31 días: 200,5 km entre el día 01/01/2020 y el día 05/01/2020. " +
-                "El cuentakilómetros baja en 2 lecturas: no se cuentan.",
-            chart.summary,
-        )
+        val tooHigh = listOf(1_000.0, 9_000.0, 1_100.0, 1_200.0)
+        val tooLow = listOf(1_000.0, 100.0, 1_100.0, 1_200.0)
+        for (odometers in listOf(tooHigh, tooLow)) for (window in HistoryWindow.entries) {
+            val readings = odometers.mapIndexed { index, km ->
+                SavedReading(january.plusDays(index.toLong()), 10 + index, 100.0, DistanceUnit.KM, km, 80)
+            }
+            val titles = HistoryFormat.charts(readings, window, today).map { it.title }
+            assertEquals(setOf("Combustible", "Autonomía") + "Batería de 12 V", titles.toSet())
+            assertEquals(
+                "Los kilómetros guardados de este periodo no cuadran: el cuentakilómetros baja. No se pueden calcular.",
+                HistoryFormat.kilometersNote(readings, window, today),
+            )
+        }
+
+        // Fuera del periodo, la lectura mala no estorba: los 31 días se calculan y los 12 meses no.
+        val old = SavedReading(january.minusMonths(2), null, null, null, 9_000.0, null)
+        val readings = listOf(old, reading(1, odometer = 1_000.0), reading(2, odometer = 1_100.0))
+        assertEquals("Kilómetros", HistoryFormat.charts(readings, HistoryWindow.DAYS, today).single().title)
         assertNull(HistoryFormat.kilometersNote(readings, HistoryWindow.DAYS, today))
+        assertTrue(HistoryFormat.charts(readings, HistoryWindow.MONTHS, today).isEmpty())
     }
 
     @Test
@@ -111,10 +124,6 @@ class HistoryFormatTest {
         val one = listOf(reading(1, odometer = 1_000.0))
         assertTrue(HistoryFormat.charts(one, HistoryWindow.DAYS, today).isEmpty())
         assertEquals("Kilómetros: hace falta más de una lectura.", HistoryFormat.kilometersNote(one, HistoryWindow.DAYS, today))
-        assertEquals(
-            "Kilómetros: hace falta más de una lectura. El cuentakilómetros baja en 1 lectura: no se cuenta.",
-            HistoryFormat.kilometersNote(one + reading(2, odometer = 900.0), HistoryWindow.DAYS, today),
-        )
         assertNull(HistoryFormat.kilometersNote(listOf(reading(1, fuel = 10)), HistoryWindow.DAYS, today))
         // Sin moverse: dos lecturas iguales son 0 km, no un hueco.
         val still = HistoryFormat.charts(one + reading(2, odometer = 1_000.0), HistoryWindow.DAYS, today).single()

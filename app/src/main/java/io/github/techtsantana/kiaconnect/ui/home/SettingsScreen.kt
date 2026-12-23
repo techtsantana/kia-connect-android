@@ -188,6 +188,10 @@ private fun SavedReadingsCard(data: VehicleDataViewModel, saved: HistoryView?, o
         BlockTitle(stringResource(R.string.saved_settings_title))
         when (saved) {
             HistoryView.Unreadable -> Text(stringResource(R.string.saved_unreadable))
+            HistoryView.NotErased -> {
+                Text(stringResource(R.string.saved_not_erased))
+                OutlinedWideButton(R.string.saved_retry_erase, onClick = data::eraseSaved)
+            }
             is HistoryView.Available -> {
                 val on = saved.mode == SavingMode.ON
                 Row(
@@ -273,9 +277,10 @@ private fun ConfirmDialog(
     )
 }
 
-/** Hay lecturas en disco (también las caducadas aún sin borrar), o no se puede saber. */
+/** Hay lecturas propias en disco (también las caducadas aún sin borrar), o no se puede saber. */
 private fun hasSaved(saved: HistoryView?): Boolean = when (saved) {
     null, HistoryView.Unreadable -> true
+    HistoryView.NotErased -> false
     is HistoryView.Available -> saved.readings.isNotEmpty() || saved.expiring > 0
 }
 

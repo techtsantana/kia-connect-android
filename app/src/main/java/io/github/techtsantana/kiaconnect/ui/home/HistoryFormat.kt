@@ -18,8 +18,9 @@ enum class HistoryWindow { DAYS, MONTHS }
 
 /**
  * Textos y gráficas de «Evolución» (#38). Kotlin puro. Todo sale de lo guardado, así que siempre se dice que lo es y de
- * hace cuánto. Hay una barra por día (o por mes) natural, haya o no lectura: sin ella, null, nunca 0. Sin medias ni
- * tendencias: con lecturas en fechas irregulares engañarían.
+ * hace cuánto. Hay una barra por día (o por mes) natural, haya o no lectura: sin dato, null, nunca 0, y el
+ * resumen distingue el día sin lectura del día cuya lectura no trae ese dato. Sin medias ni tendencias: con lecturas en
+ * fechas irregulares engañarían.
  */
 object HistoryFormat {
 
@@ -39,13 +40,17 @@ object HistoryFormat {
             age = age,
             at = dateTime(at.toEpochMilli(), zone),
             rows = listOf(
-                InfoRow(FUEL, StatusFormat.percent(reading.fuelPercent)),
-                InfoRow(RANGE, StatusFormat.distance(reading.range, reading.rangeUnit)),
-                InfoRow("Odómetro", StatusFormat.distance(reading.odometerKm, DistanceUnit.KM)),
-                InfoRow(BATTERY, StatusFormat.percent(reading.battery12vPercent)),
+                row(FUEL, reading.fuelPercent) { StatusFormat.percent(it) },
+                row(RANGE, reading.range) { StatusFormat.distance(it, reading.rangeUnit) },
+                row("Odómetro", reading.odometerKm) { StatusFormat.distance(it, DistanceUnit.KM) },
+                row(BATTERY, reading.battery12vPercent) { StatusFormat.percent(it) },
             ),
         )
     }
+
+    /** Hay lectura, así que lo que falta no es «sin lectura». */
+    private fun <T : Any> row(label: String, value: T?, show: (T) -> String): InfoRow =
+        InfoRow(label, value?.let(show) ?: NOT_IN_READING)
 
     /** «1 día guardado», «N días guardados»: el número, sin fechas ni valores. */
     fun savedDays(count: Int): String = if (count == 1) "1 día guardado" else "$count días guardados"
@@ -68,11 +73,17 @@ object HistoryFormat {
         )
     }
 
-    /** Por qué falta la gráfica de kilómetros cuando hay cuentakilómetros pero no basta; null en otro caso. */
+    /**
+     * Por qué falta la gráfica de kilómetros cuando hay cuentakilómetros: baja dentro del periodo (no se sabe cuál es la
+     * lectura mala, así que no se calcula nada con ellas) o solo hay una lectura. null en otro caso.
+     */
     fun kilometersNote(readings: List<SavedReading>, window: HistoryWindow, today: LocalDate): String? {
-        val odometer = Odometer(Period(readings, window, today).readings)
-        if (odometer.valid.size != 1) return null
-        return listOfNotNull("$KILOMETERS: hace falta más de una lectura.", odometer.dropsText()).joinToString(" ")
+        val odometer = odometerOf(Period(readings, window, today))
+        return when {
+            drops(odometer) -> KILOMETERS_MISMATCH
+            odometer.size == 1 -> "$KILOMETERS: hace falta más de una lectura."
+            else -> null
+        }
     }
 
     private class Slot(val label: String, val readings: List<SavedReading>)
@@ -104,14 +115,17 @@ object HistoryFormat {
         fun bars(value: (SavedReading) -> Double?): List<Bar> =
             slots.map { slot -> Bar(slot.label, slot.readings.mapNotNull(value).lastOrNull()) }
 
-        /** «20 días con lectura y 11 sin ella». */
+        /** «20 días con este dato, 1 con lectura pero sin él y 10 sin lectura». */
         fun coverage(bars: List<Bar>): String {
-            val read = bars.count { it.value != null }
+            val withData = bars.count { it.value != null }
+            val unread = slots.count { it.readings.isEmpty() }
+            val missing = bars.size - withData - unread
             val unit = when {
-                window == HistoryWindow.DAYS -> if (read == 1) "día" else "días"
-                else -> if (read == 1) "mes" else "meses"
+                window == HistoryWindow.DAYS -> if (withData == 1) "día" else "días"
+                else -> if (withData == 1) "mes" else "meses"
             }
-            return "$read $unit con lectura y ${bars.size - read} sin ella"
+            val gap = if (missing > 0) ", $missing con lectura pero sin él" else ""
+            return "$withData $unit con este dato$gap y $unread sin lectura"
         }
     }
 
@@ -146,44 +160,25 @@ object HistoryFormat {
         return BarChartData(title, unit, bars, axisMax(max), summary)
     }
 
-    /** Kilómetros recorridos desde la primera lectura del periodo, que vale 0. */
+    /** Kilómetros recorridos desde la primera lectura del periodo, que vale 0. Si el cuentakilómetros baja, no hay gráfica. */
     private fun kilometersChart(period: Period): BarChartData? {
-        val odometer = Odometer(period.readings)
-        val first = odometer.valid.firstOrNull() ?: return null
-        val last = odometer.valid.last()
-        if (odometer.valid.size < 2) return null
-        val bars = period.bars { odometer.since(it, first) }
-        val total = odometer.since(last, first) ?: return null
-        val summary = "$KILOMETERS, ${period.text}: ${number(total)} km entre el día ${TripsFormat.dayLabel(first.day)} y el día " +
-            "${TripsFormat.dayLabel(last.day)}." + odometer.dropsText()?.let { " $it" }.orEmpty()
+        val odometer = odometerOf(period)
+        if (odometer.size < 2 || drops(odometer)) return null
+        val (firstDay, firstKm) = odometer.first()
+        val (lastDay, lastKm) = odometer.last()
+        val bars = period.bars { reading -> reading.odometerKm?.let { it - firstKm } }
+        val total = lastKm - firstKm
+        val summary = "$KILOMETERS, ${period.text}: ${number(total)} km entre el día ${TripsFormat.dayLabel(firstDay)} y el día " +
+            "${TripsFormat.dayLabel(lastDay)}."
         return BarChartData(KILOMETERS, "km desde la primera lectura del periodo", bars, ChartFormat.niceMax(total), summary)
     }
 
-    /** Separa las lecturas en las que el cuentakilómetros baja respecto a la última buena: no se cuentan, y se dice. */
-    private class Odometer(readings: List<SavedReading>) {
-        val valid = mutableListOf<SavedReading>()
-        private var drops = 0
+    /** Día y cuentakilómetros de cada lectura del periodo que lo trae. */
+    private fun odometerOf(period: Period): List<Pair<LocalDate, Double>> =
+        period.readings.mapNotNull { reading -> reading.odometerKm?.let { reading.day to it } }
 
-        init {
-            for (reading in readings) {
-                val km = reading.odometerKm ?: continue
-                val previous = valid.lastOrNull()?.odometerKm
-                if (previous != null && km < previous) drops++ else valid += reading
-            }
-        }
-
-        fun since(reading: SavedReading, first: SavedReading): Double? {
-            if (reading !in valid) return null
-            val km = reading.odometerKm ?: return null
-            return first.odometerKm?.let { km - it }
-        }
-
-        fun dropsText(): String? = when (drops) {
-            0 -> null
-            1 -> "El cuentakilómetros baja en 1 lectura: no se cuenta."
-            else -> "El cuentakilómetros baja en $drops lecturas: no se cuentan."
-        }
-    }
+    private fun drops(odometer: List<Pair<LocalDate, Double>>): Boolean =
+        odometer.zipWithNext().any { (before, after) -> after.second < before.second }
 
     private fun rangeIn(reading: SavedReading, unit: DistanceUnit): Double? {
         val range = reading.range ?: return null
@@ -200,6 +195,9 @@ object HistoryFormat {
     private const val FUEL = "Combustible"
     private const val RANGE = "Autonomía"
     private const val KILOMETERS = "Kilómetros"
+    private const val KILOMETERS_MISMATCH =
+        "Los kilómetros guardados de este periodo no cuadran: el cuentakilómetros baja. No se pueden calcular."
+    private const val NOT_IN_READING = "la lectura no trae este dato"
     private const val BATTERY = "Batería de 12 V"
     private const val CHECK_DATE = "Si la fecha del móvil está mal, corrígela."
     private val SHORT_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM", SPANISH)

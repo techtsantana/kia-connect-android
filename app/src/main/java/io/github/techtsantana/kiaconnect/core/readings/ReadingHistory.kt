@@ -56,6 +56,9 @@ sealed interface HistoryView {
     /** Hay algo guardado que ahora no se puede leer o no se entiende. */
     data object Unreadable : HistoryView
 
+    /** Hay un historial de otro coche o de otra cuenta y no se ha podido borrar. Sin ningún dato suyo. */
+    data object NotErased : HistoryView
+
     /**
      * [readings]: solo las vigentes. [lastAt]: null si no hay ninguna vigente. [expiring]: cuántas están ocultas por
      * caducadas y siguen en disco.

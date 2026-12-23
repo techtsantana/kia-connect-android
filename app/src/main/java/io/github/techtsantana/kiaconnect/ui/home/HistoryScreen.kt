@@ -40,6 +40,10 @@ internal fun HistoryScreen(data: VehicleDataViewModel, onBack: () -> Unit, modif
         when (val view = saved) {
             null -> LoadingRow(stringResource(R.string.saved_loading))
             HistoryView.Unreadable -> EmptyState(stringResource(R.string.saved_unreadable))
+            HistoryView.NotErased -> {
+                EmptyState(stringResource(R.string.saved_not_erased))
+                OutlinedWideButton(R.string.saved_retry_erase, onClick = data::eraseSaved)
+            }
             is HistoryView.Available -> SavedSeries(view)
         }
     }
@@ -84,7 +88,8 @@ private fun SavedSeries(view: HistoryView.Available) {
 
     val today = remember(view) { Instant.ofEpochMilli(System.currentTimeMillis()).atZone(zone).toLocalDate() }
     val charts = remember(view, window, today) { HistoryFormat.charts(view.readings, window, today) }
-    if (charts.isEmpty()) EmptyState(stringResource(R.string.saved_no_chart))
+    val kilometers = HistoryFormat.kilometersNote(view.readings, window, today)
+    if (charts.isEmpty() && kilometers == null) EmptyState(stringResource(R.string.saved_no_chart))
     charts.forEach { BarChart(it) }
-    HistoryFormat.kilometersNote(view.readings, window, today)?.let { EmptyState(it) }
+    kilometers?.let { EmptyState(it) }
 }

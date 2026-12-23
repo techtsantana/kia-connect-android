@@ -170,7 +170,7 @@ class VehicleDataViewModel(
     /** Solo la hora del último dato guardado, y solo con el historial activado: lo único que ve Inicio. */
     val lastSavedAt: StateFlow<Instant?> = _lastSavedAt.asStateFlow()
 
-    /** null = sin leer o ilegible. */
+    /** null = sin leer, ilegible o de otro coche o cuenta sin poder borrarlo. */
     val savingMode: StateFlow<SavingMode?> = _savingMode.asStateFlow()
 
     /** Aviso de una línea (p. ej. «No se ha podido guardar el tope»). */
@@ -313,9 +313,15 @@ class VehicleDataViewModel(
     /** «Guardar historial» (#38): guarda desde la siguiente lectura que se pida, no la que ya se ve. */
     fun turnOnSaving() = changeSaved(TURN_ON_FAILED) { gateway.turnOnReadingHistory(vehicle) }
 
-    /** Sin [erase], lo guardado se conserva y se sigue viendo en «Evolución». */
-    fun turnOffSaving(erase: Boolean) =
-        changeSaved(if (erase) TURN_OFF_AND_ERASE_FAILED else TURN_OFF_FAILED) { gateway.turnOffReadingHistory(vehicle, erase) }
+    /** También es el «No, gracias» de Inicio. Sin [erase], lo guardado se conserva y se sigue viendo en «Evolución». */
+    fun turnOffSaving(erase: Boolean) {
+        val failure = when {
+            _savingMode.value == SavingMode.UNDECIDED -> ANSWER_NOT_SAVED
+            erase -> TURN_OFF_AND_ERASE_FAILED
+            else -> TURN_OFF_FAILED
+        }
+        changeSaved(failure) { gateway.turnOffReadingHistory(vehicle, erase) }
+    }
 
     fun eraseSaved() = changeSaved(ERASE_FAILED) { gateway.clearReadingHistory(vehicle) }
 
@@ -475,6 +481,7 @@ class VehicleDataViewModel(
     private companion object {
         const val LIMIT_NOT_SAVED = "No se ha podido guardar el tope"
         const val TURN_ON_FAILED = "No se ha podido activar el historial."
+        const val ANSWER_NOT_SAVED = "No se ha podido guardar tu respuesta. El historial sigue apagado y no se guarda nada."
         const val TURN_OFF_FAILED = "No se ha podido apagar: el historial sigue activado."
         const val TURN_OFF_AND_ERASE_FAILED = "$TURN_OFF_FAILED Lo guardado sigue en el móvil."
         const val ERASE_FAILED = "No se ha podido borrar el historial."

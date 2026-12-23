@@ -793,6 +793,34 @@ class VehicleDataViewModelTest {
         assertSame(HistoryView.Unreadable, vm.savedSeries.value)
     }
 
+    /** Si no se guarda el «No, gracias», el aviso no dice que siga activado: nunca lo estuvo. */
+    @Test
+    fun declineFailureTellsTheTruth() {
+        gateway.historyActionResult = false
+        val vm = newVm()
+        vm.onSectionOpened(HomeSection.OVERVIEW)
+
+        vm.turnOffSaving(erase = false)
+
+        assertEquals("No se ha podido guardar tu respuesta. El historial sigue apagado y no se guarda nada.", vm.notice.value)
+        assertEquals(SavingMode.UNDECIDED, vm.savingMode.value)
+    }
+
+    /** Un historial ajeno sin borrar: Inicio no pregunta ni enseña nada, y borrar lo reintenta. */
+    @Test
+    fun notErasedCanBeRetried() {
+        gateway.savedHistory = HistoryView.NotErased
+        val vm = newVm()
+        vm.onSectionOpened(HomeSection.OVERVIEW)
+        assertSame(HistoryView.NotErased, vm.savedSeries.value)
+        assertNull(vm.savingMode.value)
+        assertNull(vm.lastSavedAt.value)
+
+        vm.eraseSaved()
+        assertEquals(1, gateway.count("clearReadingHistory"))
+        assertEquals(SavingMode.UNDECIDED, vm.savingMode.value)
+    }
+
     /** Tras cada lectura del estado, normal o forzada, se relee lo guardado; con las demás, no. */
     @Test
     fun savedIsReadAgainAfterEachStatus() {

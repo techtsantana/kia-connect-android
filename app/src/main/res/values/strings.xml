@@ -200,11 +200,13 @@
     <string name="saved_days">31 días</string>
     <string name="saved_months">12 meses</string>
     <string name="saved_last_date">Fecha del dato: %1$s</string>
-    <string name="saved_gaps">Solo hay datos de los días en que leíste el coche. Un trazo discontinuo es un día o un mes sin lectura, no un cero.</string>
+    <string name="saved_gaps">Solo hay datos de los días en que leíste el coche. Un trazo discontinuo es un día o un mes sin lectura, o con una lectura que no trae ese dato; no es un cero.</string>
     <string name="saved_bars">Cada barra es la última lectura de ese día o mes.</string>
     <string name="saved_empty_on">Aún no hay lecturas guardadas. La siguiente vez que leas el estado del coche se guardará la primera.</string>
     <string name="saved_empty_off">No hay lecturas guardadas y el historial está apagado. Puedes activarlo en Ajustes.</string>
     <string name="saved_unreadable">No se puede leer el historial guardado. Prueba a desbloquear el móvil y volver a abrir esta pantalla; si sigue igual, puedes borrarlo en Ajustes.</string>
+    <string name="saved_not_erased">No se ha podido borrar un historial guardado de otro coche o de otra cuenta. No se enseña nada de él y no se guarda nada nuevo.</string>
+    <string name="saved_retry_erase">Reintentar el borrado</string>
     <string name="saved_no_chart">No hay datos guardados para una gráfica en este periodo.</string>
     <string name="saved_settings_title">Historial de lecturas</string>
     <string name="saved_switch">Guardar la última lectura de cada día</string>

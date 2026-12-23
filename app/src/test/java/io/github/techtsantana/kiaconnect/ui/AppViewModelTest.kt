@@ -336,7 +336,7 @@ class AppViewModelTest {
         assertFalse(vm.back())
     }
 
-    /** CA11 de #36: Atrás desde «Campos sin interpretar» va a «Ajustes», que admite capturas, con el mismo dueño. */
+    /** CA24 de #38: Atrás desde «Evolución» va a Inicio, y la ventana segura se quita. */
     @Test
     fun backFromHistoryGoesToOverview() {
         gateway.sessionState = SessionState.SignedIn
@@ -350,6 +350,7 @@ class AppViewModelTest {
         assertFalse(vm.screen.value.secureWindow)
     }
 
+    /** CA11 de #36: Atrás desde «Campos sin interpretar» va a «Ajustes», que admite capturas, con el mismo dueño. */
     @Test
     fun backFromUnusedFieldsGoesToSettings() {
         gateway.sessionState = SessionState.SignedIn

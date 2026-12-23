@@ -200,11 +200,13 @@ object DashboardFormat {
         else -> GaugeBadge.NONE
     }
 
-    /** Junto al coche mientras Inicio no tiene el estado leído (#30): el dibujo se ve normal y no dice nada del coche. */
+    // Lo guardado en el móvil (#38).
     internal const val SAVED_AHEAD = "con fecha posterior a la del móvil: revisa su hora"
     private const val SAVED_NOTICE = "Hay un dato guardado"
     private const val MINUTE_MILLIS = 60_000L
     private const val MAX_AHEAD_MILLIS = 5 * MINUTE_MILLIS
+
+    /** Junto al coche mientras Inicio no tiene el estado leído (#30): el dibujo se ve normal y no dice nada del coche. */
     const val CAR_NOTICE = "Sin datos del coche: el dibujo no muestra su estado."
 
     /** Solo cuando Inicio enseña el botón «Leer estado». */

@@ -43,10 +43,15 @@ class ReadingRecorder(
             Found.Unreadable -> HistoryView.Unreadable
             Found.Absent -> NOTHING
             Found.Foreign -> {
-                session.updateReadingHistory(ticket, vehicle.vehicleId) {
-                    if (find(it) == Found.Foreign) HistoryEdit.Remove else HistoryEdit.Keep
+                val erased = session.updateReadingHistory(ticket, vehicle.vehicleId) {
+                    when (find(it)) {
+                        Found.Foreign -> HistoryEdit.Remove
+                        Found.Unreadable -> HistoryEdit.Reject
+                        Found.Absent, is Found.Own -> HistoryEdit.Keep
+                    }
                 }
-                NOTHING
+                // Con otro ticket no ha fallado: el historial ha cambiado mientras tanto y esta consulta ya no vale.
+                if (erased || session.historyTicket() != ticket) NOTHING else HistoryView.NotErased
             }
             is Found.Own -> {
                 val trimmed = ReadingRules.expire(found.history, today)

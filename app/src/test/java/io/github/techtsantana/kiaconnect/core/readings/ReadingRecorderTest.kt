@@ -285,6 +285,24 @@ class ReadingRecorderTest {
         }
     }
 
+    /** Lo ajeno que no se puede borrar no se presenta como «nada guardado», ni se enseña; se puede reintentar. */
+    @Test
+    fun foreignHistoryNotErasedIsSaid() = test { rig ->
+        rig.recorder.turnOn(rig.car)
+        rig.read(10)
+
+        rig.store.failRemove = { it == SecureEntry.READING_HISTORY }
+        assertSame(HistoryView.NotErased, rig.recorder.history(rig.otherCar))
+        assertFalse(rig.recorder.clear(rig.otherCar))
+        assertSame(HistoryView.NotErased, rig.recorder.history(rig.otherCar))
+        assertEquals("ON [10]", rig.disk())
+
+        rig.store.failRemove = { false }
+        assertTrue(rig.recorder.clear(rig.otherCar))
+        assertEquals(ABSENT, rig.disk())
+        assertEquals(SavingMode.UNDECIDED, rig.view(rig.otherCar).mode)
+    }
+
     /** N4: una consulta del coche anterior que acaba tarde no borra el historial del coche nuevo. */
     @Test
     fun lateQueryOfOldVehicleKeepsNewHistory() = test { rig ->
