@@ -17,6 +17,8 @@ import io.github.techtsantana.kiaconnect.core.budget.BudgetStatus
 import io.github.techtsantana.kiaconnect.core.read.ReadError
 import io.github.techtsantana.kiaconnect.core.read.ReadResult
 import io.github.techtsantana.kiaconnect.core.read.SelectedVehicleCodec
+import io.github.techtsantana.kiaconnect.core.readings.HistoryView
+import io.github.techtsantana.kiaconnect.core.readings.SavingMode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -69,6 +71,13 @@ class FakeAppGateway : AppGateway {
     var dayResult: ReadResult<DayTrips> = ReadResult.Failure(ReadError.Network)
     var historyResult: ReadResult<DrivingHistory> = ReadResult.Failure(ReadError.Network)
     var budget: BudgetStatus? = null
+
+    /** Historial de lecturas (#38). Activar, apagar y borrar lo cambian solo si su resultado es true. */
+    var savedHistory: HistoryView = HistoryView.Available(SavingMode.UNDECIDED, emptyList(), null, 0)
+    var historyActionResult: Boolean = true
+
+    /** El argumento `erase` de cada turnOffReadingHistory. */
+    val erases: MutableList<Boolean> = Collections.synchronizedList(mutableListOf())
     var setLimitResult: Boolean = true
 
     /** Argumentos de las lecturas con parámetro y de setDailyLimit, en orden. */
@@ -163,6 +172,38 @@ class FakeAppGateway : AppGateway {
     override suspend fun forceRefresh(vehicle: Vehicle): ReadResult<VehicleStatus> {
         calls += "forceRefresh"
         return forceGate?.await() ?: forceResult
+    }
+
+    override suspend fun readingHistory(vehicle: Vehicle): HistoryView {
+        calls += "readingHistory"
+        return savedHistory
+    }
+
+    override suspend fun turnOnReadingHistory(vehicle: Vehicle): Boolean {
+        calls += "turnOnReadingHistory"
+        return changeHistory(SavingMode.ON, erase = false)
+    }
+
+    override suspend fun turnOffReadingHistory(vehicle: Vehicle, erase: Boolean): Boolean {
+        calls += "turnOffReadingHistory"
+        erases += erase
+        return changeHistory(SavingMode.OFF, erase)
+    }
+
+    override suspend fun clearReadingHistory(vehicle: Vehicle): Boolean {
+        calls += "clearReadingHistory"
+        return changeHistory((savedHistory as? HistoryView.Available)?.mode ?: SavingMode.UNDECIDED, erase = true)
+    }
+
+    private fun changeHistory(mode: SavingMode, erase: Boolean): Boolean {
+        if (!historyActionResult) return false
+        val before = savedHistory as? HistoryView.Available
+        savedHistory = if (erase || before == null) {
+            HistoryView.Available(mode, emptyList(), null, 0)
+        } else {
+            HistoryView.Available(mode, before.readings, before.lastAt, before.expiring)
+        }
+        return true
     }
 
     override suspend fun parkLocation(vehicle: Vehicle): ReadResult<ParkLocation> {

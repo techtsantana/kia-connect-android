@@ -12,6 +12,7 @@ import io.github.techtsantana.kiaconnect.core.auth.ProfileStatus
 import io.github.techtsantana.kiaconnect.core.auth.SessionState
 import io.github.techtsantana.kiaconnect.core.budget.BudgetStatus
 import io.github.techtsantana.kiaconnect.core.read.ReadResult
+import io.github.techtsantana.kiaconnect.core.readings.HistoryView
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -51,6 +52,18 @@ interface AppGateway {
     suspend fun cachedStatus(vehicle: Vehicle): ReadResult<VehicleStatus>
 
     suspend fun forceRefresh(vehicle: Vehicle): ReadResult<VehicleStatus>
+
+    /** El historial de lecturas guardado (#38). Local, sin peticiones. */
+    suspend fun readingHistory(vehicle: Vehicle): HistoryView
+
+    /** Empieza a guardar con la siguiente lectura que se pida. false: queda como estaba. */
+    suspend fun turnOnReadingHistory(vehicle: Vehicle): Boolean
+
+    /** Deja de guardar; con [erase], borra además lo guardado. false: no se ha podido, y sigue como estaba. */
+    suspend fun turnOffReadingHistory(vehicle: Vehicle, erase: Boolean): Boolean
+
+    /** Borra lo guardado sin cambiar el modo. */
+    suspend fun clearReadingHistory(vehicle: Vehicle): Boolean
 
     suspend fun parkLocation(vehicle: Vehicle): ReadResult<ParkLocation>
 
