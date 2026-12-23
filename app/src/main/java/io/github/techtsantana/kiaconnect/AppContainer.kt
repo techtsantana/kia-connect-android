@@ -21,6 +21,8 @@ import io.github.techtsantana.kiaconnect.core.budget.RequestBudget
 import io.github.techtsantana.kiaconnect.core.read.ReadResult
 import io.github.techtsantana.kiaconnect.core.read.SelectedVehicleCodec
 import io.github.techtsantana.kiaconnect.core.read.VehicleReader
+import io.github.techtsantana.kiaconnect.core.readings.HistoryView
+import io.github.techtsantana.kiaconnect.core.readings.ReadingRecorder
 import io.github.techtsantana.kiaconnect.core.secure.AccountSecrets
 import io.github.techtsantana.kiaconnect.core.secure.SecureStore
 import io.github.techtsantana.kiaconnect.data.budget.LimitsStoreFactory
@@ -33,13 +35,15 @@ import io.github.techtsantana.kiaconnect.ui.AppGateway
 import okhttp3.OkHttpClient
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
 
 /**
  * Las piezas de la app, una vez por proceso. ÚNICO sitio de `src/main` que llama a `SecureStoreFactory.create`
  * (SingleSecureStoreTest) y a `LimitsStoreFactory.create` (WiringRulesTest). Una sola instancia de [RequestBudget]
  * hace de `RequestGate` para el login y para las lecturas (#7): toda petición a Kia cuenta. La UI solo lo ve como
  * [AppGateway] (#8): la sesión es privada y su cierre pasa por [logout] (S7 de #7). Desde #9 también son privados el
- * presupuesto y el lector (WiringRulesTest.coreIsNotExposed): la UI los usa solo por los métodos de [AppGateway].
+ * presupuesto y el lector (WiringRulesTest.coreIsNotExposed), y desde #38 quien guarda el historial: la UI los usa solo por
+ * los métodos de [AppGateway].
  */
 class AppContainer(context: Context) : AppGateway {
     private val clock: () -> Long = System::currentTimeMillis
@@ -62,6 +66,9 @@ class AppContainer(context: Context) : AppGateway {
         ForceRefreshGuard(limitsStore, clock),
         clock,
     )
+
+    /** Las dos lecturas del estado pasan por aquí (#38): es el único que guarda, y solo con el historial activado. */
+    private val recorder = ReadingRecorder(reader, session, clock, ZoneId::systemDefault)
 
     override suspend fun sessionState(): SessionState = session.state()
 
@@ -93,9 +100,17 @@ class AppContainer(context: Context) : AppGateway {
 
     override suspend fun forgetSelectedVehicle(): Boolean = session.forgetSelectedVehicle()
 
-    override suspend fun cachedStatus(vehicle: Vehicle): ReadResult<VehicleStatus> = reader.cachedStatus(vehicle)
+    override suspend fun cachedStatus(vehicle: Vehicle): ReadResult<VehicleStatus> = recorder.cachedStatus(vehicle)
 
-    override suspend fun forceRefresh(vehicle: Vehicle): ReadResult<VehicleStatus> = reader.forceRefresh(vehicle)
+    override suspend fun forceRefresh(vehicle: Vehicle): ReadResult<VehicleStatus> = recorder.forceRefresh(vehicle)
+
+    override suspend fun readingHistory(vehicle: Vehicle): HistoryView = recorder.history(vehicle)
+
+    override suspend fun turnOnReadingHistory(vehicle: Vehicle): Boolean = recorder.turnOn(vehicle)
+
+    override suspend fun turnOffReadingHistory(vehicle: Vehicle, erase: Boolean): Boolean = recorder.turnOff(vehicle, erase)
+
+    override suspend fun clearReadingHistory(vehicle: Vehicle): Boolean = recorder.clear(vehicle)
 
     override suspend fun parkLocation(vehicle: Vehicle): ReadResult<ParkLocation> = reader.parkLocation(vehicle)
 

@@ -65,6 +65,7 @@ class AccountSecretsTest {
         assertNotNull(account.deviceId())
         assertTrue(account.saveSessionTokens(SAMPLE_2))
         assertTrue(account.saveSelectedVehicle(SAMPLE_1))
+        assertTrue(account.saveReadingHistory(SAMPLE_2))
         assertEquals(SecureEntry.entries.toSet(), account.storedEntries())
 
         assertTrue(account.logout())
@@ -124,6 +125,25 @@ class AccountSecretsTest {
         assertTrue(account.saveSigningProfile(SAMPLE_PROFILE))
 
         assertEquals(SAMPLE_PROFILE, account.signingProfile())
+    }
+
+    /** #38: el historial se guarda y se borra sin tocar el resto. */
+    @Test
+    fun readingHistoryRoundTrip() = runBlocking<Unit> {
+        assertNull(account.readingHistory())
+        assertTrue(account.saveSelectedVehicle(SAMPLE_1))
+        assertTrue(account.saveReadingHistory(SAMPLE_2))
+        assertEquals(SAMPLE_2, account.readingHistory())
+
+        // Con la clave no disponible no se lee, pero la entrada consta y se puede borrar.
+        keys.failing = true
+        assertNull(account.readingHistory())
+        assertTrue(SecureEntry.READING_HISTORY in account.storedEntries()!!)
+        assertTrue(account.forgetReadingHistory())
+        keys.failing = false
+
+        assertEquals(setOf(SecureEntry.SELECTED_VEHICLE), account.storedEntries())
+        assertEquals(SAMPLE_1, account.selectedVehicle())
     }
 
     private companion object {

@@ -191,7 +191,7 @@ class AppViewModelTest {
             },
         )
         val secure = setOf(HomeSection.RAW, HomeSection.LOCATION, HomeSection.TRIPS, HomeSection.STATS) +
-            HomeSection.UNUSED_FIELDS
+            setOf(HomeSection.UNUSED_FIELDS, HomeSection.HISTORY)
         for (section in HomeSection.entries) {
             sections.openSection(section)
             assertEquals(section, sections.screen.value.section)
@@ -282,6 +282,7 @@ class AppViewModelTest {
             HomeSection.RAW to HomeTab.SETTINGS,
             HomeSection.LICENSES to HomeTab.SETTINGS,
             HomeSection.UNUSED_FIELDS to HomeTab.SETTINGS,
+            HomeSection.HISTORY to HomeTab.HOME,
         )
         assertEquals(HomeSection.entries.toSet(), expected.keys)
         for ((section, tab) in expected) assertEquals(section.name, tab, HomeTab.of(section))
@@ -333,6 +334,20 @@ class AppViewModelTest {
         assertTrue(vm.back())
         assertEquals(HomeSection.OVERVIEW, vm.screen.value.section)
         assertFalse(vm.back())
+    }
+
+    /** CA24 de #38: Atrás desde «Evolución» va a Inicio, y la ventana segura se quita. */
+    @Test
+    fun backFromHistoryGoesToOverview() {
+        gateway.sessionState = SessionState.SignedIn
+        gateway.selected = SelectedVehicleCodec.minimal(FakeAppGateway.vehicle())
+        val vm = AppViewModel(gateway)
+        vm.openSection(HomeSection.HISTORY)
+        assertTrue(vm.screen.value.secureWindow)
+
+        assertTrue(vm.back())
+        assertEquals(HomeSection.OVERVIEW, vm.screen.value.section)
+        assertFalse(vm.screen.value.secureWindow)
     }
 
     /** CA11 de #36: Atrás desde «Campos sin interpretar» va a «Ajustes», que admite capturas, con el mismo dueño. */

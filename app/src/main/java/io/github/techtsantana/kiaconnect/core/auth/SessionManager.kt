@@ -5,6 +5,7 @@ import io.github.techtsantana.kiaconnect.core.secure.AccountSecrets
 import io.github.techtsantana.kiaconnect.core.secure.SecureEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -14,6 +15,7 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
@@ -33,6 +35,30 @@ sealed interface SessionState {
 
 /** Estado del perfil de firma guardado (#8), sin peticiones. */
 enum class ProfileStatus { MISSING, VALID, INVALID, UNREADABLE }
+
+/**
+ * El historial de lecturas guardado (#38), sin interpretar. [owner]: marca de la cuenta y el coche con los que se
+ * pregunta. [text]: null = no hay historial. `toString` sin marca ni datos.
+ */
+class HistorySlot(val owner: String, val text: String?) {
+    override fun toString(): String = "HistorySlot(<redactado>)"
+}
+
+/** Qué hacer con el historial tras verlo bajo el Mutex. La sesión no conoce su formato. */
+sealed interface HistoryEdit {
+    /** No escribe; true. */
+    data object Keep : HistoryEdit
+
+    /** No escribe; false. */
+    data object Reject : HistoryEdit
+
+    data object Remove : HistoryEdit
+
+    /** Si no se puede guardar, queda lo anterior; con [removeIfFails], se quita la entrada. `toString` sin el valor. */
+    class Put(val value: String, val removeIfFails: Boolean = false) : HistoryEdit {
+        override fun toString(): String = "Put(<redactado>)"
+    }
+}
 
 /**
  * Sesión de Kia Connect Europa: login, renovación del token CCS y cierre de sesión.
@@ -57,6 +83,9 @@ class SessionManager(
     private val scope = CoroutineScope(scopeJob)
     private val epoch = AtomicLong(0)
     private val closing = AtomicInteger(0)
+
+    /** Aparte de [epoch] (#38): también cambia al activar, apagar o borrar el historial, y al cambiar de coche o de usuario. */
+    private val historyEpoch = AtomicLong(0)
 
     suspend fun state(): SessionState {
         val entries = account.storedEntries() ?: return SessionState.Unreadable
@@ -93,16 +122,79 @@ class SessionManager(
         }
     }
 
-    /** «Cambiar de vehículo», bajo el Mutex. true si la entrada ya no está. */
+    /**
+     * «Cambiar de vehículo», bajo el Mutex: borra primero el historial de lecturas (#38) y después la ficha. Si el
+     * historial no se puede borrar, la ficha no se toca. true si ya no está ninguno de los dos.
+     */
     suspend fun forgetSelectedVehicle(): Boolean {
+        historyEpoch.incrementAndGet()
         val result = runExclusive { started ->
             when {
                 isStale(started) -> fail(AuthError.Cancelled)
-                account.forgetSelectedVehicle() -> AuthResult.Success(Unit)
+                account.forgetReadingHistory() && account.forgetSelectedVehicle() -> AuthResult.Success(Unit)
                 else -> fail(AuthError.StorageUnavailable)
             }
         }
         return result is AuthResult.Success
+    }
+
+    // --- Historial de lecturas (#38) ----------------------------------------------------------------------
+
+    /** Se pide antes de empezar una lectura y se entrega a [updateReadingHistory]. */
+    fun historyTicket(): Long = historyEpoch.get()
+
+    /** Lo guardado para esta cuenta y [vehicleId], o null si ahora no se puede saber. Sin Mutex y sin peticiones. */
+    suspend fun readingHistory(vehicleId: String): HistorySlot? =
+        withContext(Dispatchers.Default) { historySlot(vehicleId) }
+
+    /**
+     * Aplica [edit] bajo el Mutex, solo si nadie ha activado, apagado, borrado ni cambiado de coche o de usuario desde
+     * [ticket]; si no, false sin escribir. [edit] recibe lo guardado en ese momento y no debe lanzar.
+     */
+    suspend fun updateReadingHistory(ticket: Long, vehicleId: String, edit: (HistorySlot?) -> HistoryEdit): Boolean =
+        editHistory(vehicleId, edit) { historyEpoch.get() == ticket }
+
+    /** Activar, apagar o borrar: invalida las lecturas en marcha **antes** de esperar al Mutex y aplica [edit]. */
+    suspend fun resetReadingHistory(vehicleId: String, edit: (HistorySlot?) -> HistoryEdit): Boolean {
+        historyEpoch.incrementAndGet()
+        return editHistory(vehicleId, edit) { true }
+    }
+
+    private suspend fun editHistory(
+        vehicleId: String,
+        edit: (HistorySlot?) -> HistoryEdit,
+        isCurrent: () -> Boolean,
+    ): Boolean {
+        val result = runExclusive { started ->
+            if (!isCurrent()) return@runExclusive fail(AuthError.Cancelled)
+            val change = edit(historySlot(vehicleId))
+            // Otra vez, justo antes de escribir: leer y descifrar puede tardar.
+            if (isStale(started) || !isCurrent()) return@runExclusive fail(AuthError.Cancelled)
+            if (apply(change)) AuthResult.Success(Unit) else fail(AuthError.StorageUnavailable)
+        }
+        return result is AuthResult.Success
+    }
+
+    private suspend fun apply(change: HistoryEdit): Boolean = when (change) {
+        HistoryEdit.Keep -> true
+        HistoryEdit.Reject -> false
+        HistoryEdit.Remove -> account.forgetReadingHistory()
+        is HistoryEdit.Put ->
+            account.saveReadingHistory(change.value) || (change.removeIfFails && account.forgetReadingHistory())
+    }
+
+    /**
+     * null si no se puede saber de quién es o qué hay: el usuario falta o no se puede leer, o la entrada está y no se deja
+     * leer. Una entrada dañada la borra el almacén al leerla: por eso [AccountSecrets.storedEntries] va después.
+     */
+    private suspend fun historySlot(vehicleId: String): HistorySlot? {
+        val username = account.username() ?: return null
+        val text = account.readingHistory()
+        if (text == null) {
+            val entries = account.storedEntries() ?: return null
+            if (SecureEntry.READING_HISTORY in entries) return null
+        }
+        return HistorySlot(historyOwner(username, vehicleId), text)
     }
 
     suspend fun login(
@@ -141,6 +233,7 @@ class SessionManager(
     suspend fun logout(): Boolean = withContext(NonCancellable) {
         closing.incrementAndGet()
         epoch.incrementAndGet()
+        historyEpoch.incrementAndGet()
         try {
             val running = scopeJob.children.toList()
             running.forEach { it.cancel() }
@@ -212,6 +305,8 @@ class SessionManager(
             is AuthResult.Success -> loaded.value
             is AuthResult.Failure -> return loaded
         }
+        // #38 (N3): si no se sabe quién hay guardado, el login no podría terminar: mejor antes de gastar peticiones.
+        if (storedUser(username) == StoredUser.UNREADABLE) return fail(AuthError.StorageUnavailable)
 
         val deviceId = when (val registered = api.registerDevice(profile)) {
             is AuthResult.Success -> {
@@ -249,13 +344,41 @@ class SessionManager(
 
         if (isStale(started)) return fail(AuthError.Cancelled)
         val tokens = TokenSet(cci, ccs.accessToken, TokenSet.validUntil(clock(), ccs.expiresInSeconds))
-        // S3 de #8: otra cuenta (o un usuario guardado ilegible) no hereda el vehículo elegido. El re-login de renew()
-        // usa el mismo usuario y lo conserva.
-        if (account.username() != username && !account.forgetSelectedVehicle()) return fail(AuthError.StorageUnavailable)
+        // S3 de #8: otra cuenta no hereda el vehículo elegido ni, desde #38, el historial. El re-login de renew() usa el
+        // mismo usuario y los conserva.
+        if (!prepareFor(username)) return fail(AuthError.StorageUnavailable)
         if (!account.saveLogin(username, usedPassword, rememberPassword)) return fail(AuthError.StorageUnavailable)
         if (!account.saveSessionTokens(TokenSetCodec.encode(tokens))) return fail(AuthError.StorageUnavailable)
         throttle.reset()
         return AuthResult.Success(AccessGrant(tokens.ccsAccessToken, deviceId, profile))
+    }
+
+    private enum class StoredUser { SAME, OTHER, MISSING, UNREADABLE }
+
+    /** `storedEntries()` va después de `username()` (N3 de #38): un usuario dañado lo borra el almacén al leerlo y falta. */
+    private suspend fun storedUser(username: String): StoredUser {
+        val stored = account.username()
+        if (stored != null) return if (stored == username) StoredUser.SAME else StoredUser.OTHER
+        val entries = account.storedEntries() ?: return StoredUser.UNREADABLE
+        return if (SecureEntry.USERNAME in entries) StoredUser.UNREADABLE else StoredUser.MISSING
+    }
+
+    /**
+     * Lo guardado que no debe heredar [username] (#38). false = no se ha podido, y el login no sigue. Un usuario guardado
+     * que no se puede leer no es otro usuario: no se borra nada. Si falta, no se sabe de quién era el historial: se olvida
+     * la ficha, como siempre, y el historial lo decide después su marca.
+     */
+    private suspend fun prepareFor(username: String): Boolean = when (storedUser(username)) {
+        StoredUser.SAME -> true
+        StoredUser.OTHER -> {
+            historyEpoch.incrementAndGet()
+            account.forgetReadingHistory() && account.forgetSelectedVehicle()
+        }
+        StoredUser.MISSING -> {
+            historyEpoch.incrementAndGet()
+            account.forgetSelectedVehicle()
+        }
+        StoredUser.UNREADABLE -> false
     }
 
     /**
@@ -363,5 +486,13 @@ class SessionManager(
 
     private companion object {
         const val MAX_PASSWORD_HINT = 20
+        const val OWNER_BYTES = 4
+
+        /** Marca de la cuenta y el coche (#38): 8 cifras hexadecimales. Solo vive cifrada y en memoria. */
+        fun historyOwner(username: String, vehicleId: String): String =
+            MessageDigest.getInstance("SHA-256")
+                .digest("kia.history:${username.length}:$username:$vehicleId".toByteArray(Charsets.UTF_8))
+                .take(OWNER_BYTES)
+                .joinToString("") { "%02x".format(it) }
     }
 }

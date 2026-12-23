@@ -8,6 +8,8 @@ import io.github.techtsantana.kiaconnect.core.secure.SecureStore
 import io.github.techtsantana.kiaconnect.core.secure.SoftwareKeyProvider
 import io.github.techtsantana.kiaconnect.data.secure.DataStoreSecureStore
 import io.github.techtsantana.kiaconnect.data.secure.InMemoryPreferencesDataStore
+import androidx.datastore.preferences.core.byteArrayPreferencesKey
+import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -646,7 +648,151 @@ class SessionManagerTest {
         assertEquals(USER, account.username())
     }
 
+    // --- Historial de lecturas (#38) ----------------------------------------------------------------------
+
+    /** CA10: un usuario guardado que no se puede leer no es otro usuario. Se ve antes de gastar peticiones (N3). */
+    @Test
+    fun unreadableUserErasesNothing() = runBlocking<Unit> {
+        loggedInWithHistory()
+
+        store.failGet = { it == SecureEntry.USERNAME }
+        assertEquals(AuthResult.Failure(AuthError.StorageUnavailable), session.login(OTHER_USER, PASSWORD, rememberPassword = false))
+        assertTrue(api.calls.isEmpty())
+
+        // Y si deja de poder leerse a mitad del login, tampoco borra ni entra.
+        store.failGet = { it == SecureEntry.USERNAME && api.count("exchangeCcs") > 0 }
+        assertEquals(AuthResult.Failure(AuthError.StorageUnavailable), session.login(OTHER_USER, PASSWORD, rememberPassword = false))
+        assertEquals(1, api.count("exchangeCcs"))
+
+        store.failGet = { false }
+        assertEquals(USER, account.username())
+        assertEquals(SELECTION, session.selectedVehicle())
+        assertEquals(HISTORY, session.readingHistory(VEHICLE)!!.text)
+    }
+
+    /** N3: un usuario dañado lo borra el almacén al leerlo; cuenta como ausente y el login sigue. */
+    @Test
+    fun damagedUserCountsAsMissing() = runBlocking<Unit> {
+        loggedInWithHistory()
+        dataStore.edit {
+            it[byteArrayPreferencesKey(SecureEntry.USERNAME.storageKey)] = byteArrayOf(AesGcmCipher.FORMAT_VERSION) + ByteArray(40)
+        }
+
+        assertTrue(session.login(USER, PASSWORD, rememberPassword = false) is AuthResult.Success)
+
+        assertEquals(null, session.selectedVehicle())
+        assertEquals(HISTORY, session.readingHistory(VEHICLE)!!.text)
+    }
+
+    /** CA11. */
+    @Test
+    fun otherUserErasesHistory() = runBlocking<Unit> {
+        loggedInWithHistory()
+        val ticket = session.historyTicket()
+
+        assertTrue(session.login(USER, PASSWORD, rememberPassword = false) is AuthResult.Success)
+        assertEquals(HISTORY, session.readingHistory(VEHICLE)!!.text)
+        assertEquals(ticket, session.historyTicket())
+
+        store.failRemove = { it == SecureEntry.READING_HISTORY }
+        assertEquals(AuthResult.Failure(AuthError.StorageUnavailable), session.login(OTHER_USER, PASSWORD, rememberPassword = false))
+        assertEquals(USER, account.username())
+        assertEquals(SELECTION, session.selectedVehicle())
+
+        store.failRemove = { false }
+        assertTrue(session.login(OTHER_USER, PASSWORD, rememberPassword = false) is AuthResult.Success)
+        assertEquals(null, session.readingHistory(VEHICLE)!!.text)
+        assertEquals(null, session.selectedVehicle())
+        assertFalse(session.updateReadingHistory(ticket, VEHICLE) { HistoryEdit.Put(HISTORY) })
+        assertFalse(SecureEntry.READING_HISTORY in account.storedEntries()!!)
+    }
+
+    /** CA14. */
+    @Test
+    fun changingVehicleErasesHistoryFirst() = runBlocking<Unit> {
+        loggedInWithHistory()
+        val ticket = session.historyTicket()
+
+        store.failRemove = { it == SecureEntry.READING_HISTORY }
+        assertFalse(session.forgetSelectedVehicle())
+        assertEquals(SELECTION, session.selectedVehicle())
+        assertEquals(HISTORY, session.readingHistory(VEHICLE)!!.text)
+
+        // Falla la ficha: el historial ya no está.
+        store.failRemove = { it == SecureEntry.SELECTED_VEHICLE }
+        assertFalse(session.forgetSelectedVehicle())
+        assertEquals(null, session.readingHistory(VEHICLE)!!.text)
+
+        store.failRemove = { false }
+        assertTrue(session.forgetSelectedVehicle())
+        assertEquals(null, session.selectedVehicle())
+        assertFalse(session.updateReadingHistory(ticket, VEHICLE) { HistoryEdit.Put(HISTORY) })
+        assertFalse(SecureEntry.READING_HISTORY in account.storedEntries()!!)
+    }
+
+    /** CA16: «Cerrar sesión» no deja ninguna entrada, y una escritura anterior ya no vale. */
+    @Test
+    fun logoutErasesHistory() = runBlocking<Unit> {
+        loggedInWithHistory()
+        val ticket = session.historyTicket()
+
+        assertTrue(session.logout())
+
+        assertEquals(emptySet<SecureEntry>(), account.storedEntries())
+        assertFalse(session.updateReadingHistory(ticket, VEHICLE) { HistoryEdit.Put(HISTORY) })
+        assertEquals(emptySet<SecureEntry>(), account.storedEntries())
+    }
+
+    /** Qué hace cada [HistoryEdit], y cuándo no se sabe qué hay. */
+    @Test
+    fun historyEdits() = runBlocking<Unit> {
+        loggedInWithHistory()
+        val ticket = session.historyTicket()
+        assertTrue(session.updateReadingHistory(ticket, VEHICLE) { HistoryEdit.Keep })
+        assertFalse(session.updateReadingHistory(ticket, VEHICLE) { HistoryEdit.Reject })
+        assertEquals(HISTORY, session.readingHistory(VEHICLE)!!.text)
+
+        store.failPut = { it == SecureEntry.READING_HISTORY }
+        assertFalse(session.resetReadingHistory(VEHICLE) { HistoryEdit.Put("otro-texto-de-prueba") })
+        assertEquals(HISTORY, session.readingHistory(VEHICLE)!!.text)
+        // El reset ha invalidado el ticket aunque no haya escrito.
+        assertFalse(session.updateReadingHistory(ticket, VEHICLE) { HistoryEdit.Keep })
+
+        assertTrue(session.resetReadingHistory(VEHICLE) { HistoryEdit.Put("otro-texto-de-prueba", removeIfFails = true) })
+        assertEquals(null, session.readingHistory(VEHICLE)!!.text)
+        store.failPut = { false }
+
+        assertTrue(session.resetReadingHistory(VEHICLE) { HistoryEdit.Put(HISTORY) })
+        store.failGet = { it == SecureEntry.READING_HISTORY }
+        assertEquals(null, session.readingHistory(VEHICLE))
+        store.failGet = { it == SecureEntry.USERNAME }
+        assertEquals(null, session.readingHistory(VEHICLE))
+        store.failGet = { false }
+        assertEquals(HISTORY, session.readingHistory(VEHICLE)!!.text)
+    }
+
+    /** CA25: la marca distingue cuenta y coche, no los lleva en claro, y ningún toString la imprime. */
+    @Test
+    fun historyOwnerIsOpaque() = runBlocking<Unit> {
+        loggedInWithHistory()
+        val slot = session.readingHistory(VEHICLE)!!
+        assertTrue(Regex("[0-9a-f]{8}").matches(slot.owner))
+        assertEquals(slot.owner, session.readingHistory(VEHICLE)!!.owner)
+        assertNotEquals(slot.owner, session.readingHistory(OTHER_VEHICLE)!!.owner)
+        assertEquals("HistorySlot(<redactado>)", slot.toString())
+        assertEquals("Put(<redactado>)", HistoryEdit.Put(HISTORY).toString())
+
+        assertTrue(session.login(OTHER_USER, PASSWORD, rememberPassword = false) is AuthResult.Success)
+        assertNotEquals(slot.owner, session.readingHistory(VEHICLE)!!.owner)
+    }
+
     // --- Ayudantes ----------------------------------------------------------------------------------------
+
+    private suspend fun loggedInWithHistory() {
+        loggedIn()
+        assertTrue(session.saveSelectedVehicle(SELECTION) is AuthResult.Success)
+        assertTrue(session.resetReadingHistory(VEHICLE) { HistoryEdit.Put(HISTORY) })
+    }
 
     private suspend fun withProfile() {
         assertTrue(account.saveSigningProfile(TestProfiles.json()))
@@ -672,29 +818,39 @@ class SessionManagerTest {
         const val USER = "usuario-de-prueba"
         const val OTHER_USER = "otro-usuario-de-prueba"
         const val SELECTION = "ficha-de-prueba"
+        const val HISTORY = "historial-de-prueba"
+        const val VEHICLE = "00000000-0000-0000-0000-000000000001"
+        const val OTHER_VEHICLE = "00000000-0000-0000-0000-000000000002"
         const val PASSWORD = "contraseña-de-prueba"
         const val TIMEOUT = 5_000L
         const val NEW_DEVICE_ID = "00000000-0000-0000-0000-000000000011"
     }
 }
 
-/** [SecureStore] que anota el nombre de cada llamada antes de delegar. Solo existe bajo `src/test`. */
+/**
+ * [SecureStore] que anota el nombre de cada llamada antes de delegar. Con [failGet], [failPut] o [failRemove], esa entrada
+ * falla sin tocar el almacén (#38), como con la clave no disponible o el disco lleno. Solo existe bajo `src/test`.
+ */
 internal class CountingStore(private val delegate: SecureStore) : SecureStore {
     val log: MutableList<String> = Collections.synchronizedList(mutableListOf())
 
+    @Volatile var failGet: (SecureEntry) -> Boolean = { false }
+    @Volatile var failPut: (SecureEntry) -> Boolean = { false }
+    @Volatile var failRemove: (SecureEntry) -> Boolean = { false }
+
     override suspend fun get(entry: SecureEntry): String? {
         log += "get"
-        return delegate.get(entry)
+        return if (failGet(entry)) null else delegate.get(entry)
     }
 
     override suspend fun put(entry: SecureEntry, value: String): Boolean {
         log += "put"
-        return delegate.put(entry, value)
+        return !failPut(entry) && delegate.put(entry, value)
     }
 
     override suspend fun remove(entry: SecureEntry): Boolean {
         log += "remove"
-        return delegate.remove(entry)
+        return !failRemove(entry) && delegate.remove(entry)
     }
 
     override suspend fun getOrPut(entry: SecureEntry, produce: () -> String): String? {

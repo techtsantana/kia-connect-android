@@ -36,7 +36,7 @@ enum class LoginReason { SIGN_IN, NEEDS_PASSWORD }
  * Secciones de la ruta `Home` (#9). No son parte de [AppRoute]: cambiar de sección no cambia de ruta, así que el dueño
  * de la visita (y su `VehicleDataViewModel`, con lo ya leído) se conserva.
  */
-enum class HomeSection { OVERVIEW, STATUS, LOCATION, TRIPS, STATS, RAW, SETTINGS, LICENSES, UNUSED_FIELDS }
+enum class HomeSection { OVERVIEW, STATUS, LOCATION, TRIPS, STATS, RAW, SETTINGS, LICENSES, UNUSED_FIELDS, HISTORY }
 
 /**
  * Pestañas de la barra inferior de `Home` (#21). Cada una abre su sección raíz con `openSection`: la barra no cambia de
@@ -50,9 +50,9 @@ enum class HomeTab(val root: HomeSection) {
     ;
 
     companion object {
-        /** OVERVIEW, STATUS → HOME; LOCATION → LOCATION; TRIPS, STATS → TRIPS; SETTINGS, RAW, LICENSES, UNUSED_FIELDS → SETTINGS. */
+        /** OVERVIEW, STATUS, HISTORY → HOME; LOCATION → LOCATION; TRIPS, STATS → TRIPS; SETTINGS, RAW, LICENSES, UNUSED_FIELDS → SETTINGS. */
         fun of(section: HomeSection): HomeTab = when (section) {
-            HomeSection.OVERVIEW, HomeSection.STATUS -> HOME
+            HomeSection.OVERVIEW, HomeSection.STATUS, HomeSection.HISTORY -> HOME
             HomeSection.LOCATION -> LOCATION
             HomeSection.TRIPS, HomeSection.STATS -> TRIPS
             HomeSection.SETTINGS, HomeSection.RAW, HomeSection.LICENSES, HomeSection.UNUSED_FIELDS -> SETTINGS
@@ -247,10 +247,10 @@ class AppViewModel(private val gateway: AppGateway) : ViewModel() {
     private companion object {
         /**
          * QT9-1 = (a), amplía QT8-2: secciones de `Home` con la posición o hábitos de conducción; y los nombres de campo
-         * recibidos (#36), que describen el equipamiento del coche.
+         * recibidos (#36), que describen el equipamiento del coche. Desde #38, «Evolución»: los kilómetros de cada día.
          */
         val SECURE_SECTIONS = setOf(HomeSection.RAW, HomeSection.LOCATION, HomeSection.TRIPS, HomeSection.STATS) +
-            HomeSection.UNUSED_FIELDS
+            setOf(HomeSection.UNUSED_FIELDS, HomeSection.HISTORY)
 
         /** «Datos en crudo», «Acerca de y licencias» (#10) y «Campos sin interpretar» (#36). */
         val SETTINGS_CHILDREN = setOf(HomeSection.RAW, HomeSection.LICENSES, HomeSection.UNUSED_FIELDS)

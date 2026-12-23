@@ -33,7 +33,7 @@ petición cuenta contra el presupuesto de [ADR-0005](0005-presupuesto-de-peticio
 - **La UI deja de ver `reader` y `budget`**: `AppGateway` gana ocho métodos (`cachedStatus`, `forceRefresh`,
   `parkLocation`, `monthTrips`, `dayTrips`, `drivingHistory`, `budgetStatus`, `setDailyLimit`) y ambos pasan a `private`
   en `AppContainer` (`WiringRulesTest.coreIsNotExposed`).
-- Sin dependencias, permisos ni almacenamiento nuevos: los datos del coche siguen solo en memoria.
+- Sin dependencias, permisos ni almacenamiento nuevos: los datos del coche siguen solo en memoria (cambia en #38, ver la enmienda).
 
 ## Opciones consideradas
 | Opción | A favor | En contra |
@@ -47,7 +47,8 @@ petición cuenta contra el presupuesto de [ADR-0005](0005-presupuesto-de-peticio
 | **`geo:` con excepción con nombre a `noBrowser`** | Respeta la app de mapas del usuario, sin geocodificación propia | La posición sale hacia esa app por gesto del usuario; la pantalla lo avisa |
 
 ## Consecuencias
-- Los datos del coche viven lo que dura la visita a `Home`; cambiar de vehículo o cerrar sesión los borra.
+- Los datos del coche viven lo que dura la visita a `Home`; cambiar de vehículo o cerrar sesión los borra. Desde #38,
+  cuatro de ellos pueden quedar guardados (ver la enmienda).
 - La regla `noBrowser` tiene una excepción única, revisada y con lista blanca (`MapsLauncher.kt`).
 - Dos `catch` revisados fuera de la lista de `AGENTS.md`: `RuntimeException` en `RawJsonRedactor.toRedactedText` y
   `ActivityNotFoundException` en `MapsLauncher`; ninguno guarda ni imprime la excepción.
@@ -98,3 +99,9 @@ Decide Tomás. Las reglas de petición por gesto, caché de la visita y ventana 
 - **Sin verificar:** todo en un móvil (Q-T37) y las unidades. Revisar la opción descartada solo si se llega a conocer la cuota de Kia, con plan nuevo.
 
 Fórmulas y límites: «Viajes y consumo (#37)» de [`AGENTS.md`](../../AGENTS.md) y [plan de #37](../superpowers/plans/2026-12-22-37-viajes-consumo.md).
+
+## Enmienda (#38, 2026-12-23; ver [ADR-0013](0013-historial-cifrado-de-lecturas.md))
+- **Cambia «solo en memoria»:** si el usuario lo acepta, quedan cifrados en el móvil el combustible, la autonomía, los kilómetros y la 12 V de la última lectura de cada día. El resto
+  del estado, la ubicación, los viajes y las estadísticas siguen solo en memoria.
+- **Sección nueva `HISTORY`** («Evolución»), desde Inicio o Ajustes: no hace peticiones, Atrás vuelve a `OVERVIEW` y lleva `FLAG_SECURE`, que ahora cubre seis secciones.
+- «Forzar lectura» sigue exigiendo el estado leído en la visita: un dato guardado no vale.

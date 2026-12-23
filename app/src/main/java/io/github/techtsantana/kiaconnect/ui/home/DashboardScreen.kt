@@ -36,7 +36,8 @@ import java.time.ZoneId
  * estado sin leer en la visita, todo sale «sin lectura» y «Leer estado» hace la misma petición que abrir «Estado»
  * (QT21-1). Solo usa el estado del coche, nunca la ubicación, los viajes ni el JSON de Kia
  * (UiRulesTest.overviewShowsOnlyStatus): admite capturas. Es la única pantalla con animaciones (#27), y respetan
- * «Quitar animaciones». La escala sale de `LocalLayoutSpec` (ancho disponible), no de la configuración de la pantalla.
+ * «Quitar animaciones». De lo guardado en el móvil (#38) solo dice que lo hay y de hace cuánto: anillos, cifras, tarjetas y
+ * coche siguen sin lectura hasta leer el estado. La escala sale de `LocalLayoutSpec` (ancho disponible), no de la configuración de la pantalla.
  */
 @Composable
 internal fun DashboardScreen(
@@ -114,6 +115,8 @@ internal fun DashboardScreen(
                 }
             }
         }
+
+        SavedCards(data, statusLoaded = loaded != null, onOpen = { onOpenSection(HomeSection.HISTORY) })
 
         // Aviso de combustible bajo (#29): resume lo que ya dicen el anillo y la autonomía; no añade datos.
         DashboardFormat.fuelAlert(loaded)?.let { alert ->

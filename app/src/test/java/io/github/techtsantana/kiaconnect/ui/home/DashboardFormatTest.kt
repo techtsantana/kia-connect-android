@@ -522,6 +522,22 @@ class DashboardFormatTest {
         assertNull(DashboardFormat.carNotice(Load.Loaded(ice, 1_000L)))
     }
 
+    /** CA21 de #38: siempre la antigüedad y que es un dato guardado; con fecha futura, nunca «ahora». */
+    @Test
+    fun savedNoticeShowsAge() {
+        val at = Instant.parse("2020-01-01T12:00:00Z")
+        val millis = at.toEpochMilli()
+        val minute = 60_000L
+        assertEquals("Hay un dato guardado de hace 2 días", DashboardFormat.savedNotice(at, millis + 2 * 24 * 60 * minute))
+        assertEquals("Hay un dato guardado de hace 3 h", DashboardFormat.savedNotice(at, millis + 180 * minute))
+        assertEquals("Hay un dato guardado de hace un momento", DashboardFormat.savedNotice(at, millis))
+        assertEquals("Hay un dato guardado de hace un momento", DashboardFormat.savedNotice(at, millis - 5 * minute))
+        assertEquals(
+            "Hay un dato guardado con fecha posterior a la del móvil: revisa su hora",
+            DashboardFormat.savedNotice(at, millis - 5 * minute - 1),
+        )
+    }
+
     /** CA13 (S6): ni el valor ni la fracción ni el resumen salen en un toString. */
     @Test
     fun toStringsHideValues() {

@@ -6,7 +6,8 @@ import java.util.UUID
  * Política de los secretos de la cuenta sobre un [SecureStore] (P7 del plan de la v1).
  *
  * La contraseña solo se guarda si el usuario marca «recordar»; el usuario se guarda siempre, cifrado.
- * «Cerrar sesión» borra todas las entradas, también el perfil de firma y el `deviceId`, y la clave.
+ * «Cerrar sesión» borra todas las entradas, también el perfil de firma, el `deviceId` y el historial de lecturas (#38), y
+ * la clave.
  * Ningún método lanza.
  */
 class AccountSecrets(private val store: SecureStore) {
@@ -56,6 +57,18 @@ class AccountSecrets(private val store: SecureStore) {
 
     /** true si la entrada ya no existe. */
     suspend fun forgetSelectedVehicle(): Boolean = store.remove(SecureEntry.SELECTED_VEHICLE)
+
+    /**
+     * Historial de lecturas (#38, formato de ReadingHistoryCodec), o null si falta o no se puede leer: quien necesite
+     * distinguirlo mira después [storedEntries].
+     */
+    suspend fun readingHistory(): String? = store.get(SecureEntry.READING_HISTORY)
+
+    /** Solo la llama SessionManager, bajo su Mutex (WiringRulesTest.historyHasOneWriter). */
+    suspend fun saveReadingHistory(encoded: String): Boolean = store.put(SecureEntry.READING_HISTORY, encoded)
+
+    /** true si la entrada ya no existe. No necesita la clave. */
+    suspend fun forgetReadingHistory(): Boolean = store.remove(SecureEntry.READING_HISTORY)
 
     /** «Cerrar sesión»: store.clear(). Borra todo, también el perfil de firma y el deviceId (Q2). */
     suspend fun logout(): Boolean = store.clear()
