@@ -204,3 +204,4 @@ Asumido, sin verificar:
 - **Paso 1:** el primer run ([51452959673](https://github.com/techtsantana/kia-connect-android/actions/runs/51452959673)) no compiló las pruebas, porque una llamada que ya llevaba motor recibió otro. Corregido en un commit aparte; run en verde: [51453420741](https://github.com/techtsantana/kia-connect-android/actions/runs/51453420741).
 - **Paso 2, run en rojo:** [51454124303](https://github.com/techtsantana/kia-connect-android/actions/runs/51454124303), 627 pruebas y 3 fallos, solo `electricHasNoFuel`, `electricLowRangeAlert` y `electricFuelRowsDoNotApply`.
 - **`otherEnginesUnchanged` se añadió en el paso 2, no en el 3**, en los dos ficheros. Pasa antes del arreglo, así que prueba que los demás motores siguen como estaban, y no solo que son iguales entre sí.
+- **Documentación:** además de lo previsto, `publicar-version.md` nombra Q-T43 como prueba de la 0.1.0, y `AGENTS.md` dice que la publicación espera a #43 y que Q-T10 ya está hecha.

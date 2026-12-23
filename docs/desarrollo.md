@@ -1,6 +1,6 @@
 # Desarrollo
 
-Actualizado: 2026-12-22
+Actualizado: 2026-12-23
 
 Para quien quiera compilar, cambiar o probar la app. Cómo se usa está en el [`README`](../README.md). Las capas, las reglas del código, las
 versiones y lo que hace la CI están en [`AGENTS.md`](../AGENTS.md); el porqué de cada decisión, en [`docs/adr/`](adr/).
@@ -98,7 +98,24 @@ decir que la respuesta fue «todo bien», sin anotar cada paso.
 | Q-T29 (#29) | 2026-12-22 | Textos en modo oscuro y colores en los dos temas. Global | [plan de #29](superpowers/plans/2026-12-21-29-mejoras-v3.md) |
 | Q-T30 (#30) | 2026-12-22 | Aspecto del coche nuevo y rótulo antes de leer. Global | [plan de #30](superpowers/plans/2026-12-22-30-coche-3d.md) |
 | Límites de color (#33) | 2026-12-22 | Los colores nuevos. Global | [resultado en #33](https://github.com/techtsantana/kia-connect-android/issues/33#issuecomment-7958580263) |
-| **Q-T10 (#10)** | **Pendiente** | Instalar 0.1.0 encima, conservar la sesión y la pantalla «Acerca de y licencias» | [plan de #10](superpowers/plans/2026-12-22-10-v0.1.0.md) |
+| Q-T10 (#10) | 2026-12-22 | [«Bien»](https://github.com/techtsantana/kia-connect-android/issues/10#issuecomment-7971177274), sobre el APK firmado de `db0552b`. Global: no consta qué pasos se miraron | [plan de #10](superpowers/plans/2026-12-22-10-v0.1.0.md) |
+| **Q-T43 (#43)** | **Pendiente** | Instalar encima el APK nuevo de la 0.1.0, conservar la sesión, y que Inicio y «Estado» cuadren con el motor | [abajo](#q-t43-combustible-según-el-motor-43) |
 
 **Sin verificar en un móvil:** la lectura forzada, la renovación de la sesión, el móvil bloqueado, el borrado del portapapeles, TalkBack, la letra al
 200 %, las miniaturas de apps recientes y el calor con Inicio abierto.
+
+### Q-T43: combustible según el motor (#43)
+
+**Pendiente, sin resultados.** Vale para cualquier motor. Cuesta 1 petición, o 3 si hay que renovar la sesión, y más si Kia rechaza el token. Con el APK
+release de `main`, comprobado antes en el ordenador ([paso 3 de `publicar-version.md`](publicar-version.md#pasos)) y sin «Forzar lectura». Valen las
+reglas de «Pruebas reales» de [`AGENTS.md`](../AGENTS.md).
+
+| Paso | Qué se hace y qué tiene que salir | Peticiones |
+|---|---|---|
+| 0 | Borrar del móvil el fichero del APK anterior, sin desinstalar la app. Comparar en el ordenador el SHA-256 del nuevo con el del resumen del run y pasarlo con otro nombre, por ejemplo con el principio de ese SHA-256: los dos APK dicen 0.1.0 (100) | 0 |
+| 1 | Instalarlo encima, **sin desinstalar**, y abrir la app: siguen la sesión y el coche. En los ajustes de Android, la fecha de actualización de la app es la de ese momento; si el móvil no la enseña, se anota | 0 |
+| 2 | Ajustes → «Acerca de y licencias»: pone 0.1.0 | 0 |
+| 3 | Inicio → «Leer estado»: los anillos, las cifras y los avisos cuadran con el motor que pone bajo el nombre. Lo de combustible falta solo si pone «Eléctrico» | 1 o 3 |
+| 4 | Abrir «Estado»: cuadra igual | 0 |
+
+En la issue solo se anota «bien» o «mal» y el paso. **Ni valores, ni qué anillos salen, ni qué motor es.** Un «bien» solo vale para el motor probado.
