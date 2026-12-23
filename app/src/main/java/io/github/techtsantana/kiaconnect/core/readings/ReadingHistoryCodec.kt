@@ -56,6 +56,10 @@ object ReadingHistoryCodec {
     /** Un día de margen: la hora mínima, en una zona al oeste de UTC, cae en el día anterior. */
     private val MIN_DAY = Math.floorDiv(ReadingRules.MIN_AT.epochSecond, 86_400L) - 1
 
+    /** Un tope holgado (año 9999): por encima, pasar la hora a milisegundos podría desbordar. */
+    private const val MAX_SECONDS = 253_402_300_799L
+    private const val MAX_DAY = MAX_SECONDS / 86_400L
+
     @OptIn(ExperimentalSerializationApi::class)
     private val parser = Json { exceptionsWithDebugInfo = false }
 
@@ -152,7 +156,7 @@ object ReadingHistoryCodec {
     private fun numeric(element: JsonElement?): JsonPrimitive? =
         (element as? JsonPrimitive)?.takeIf { it !is JsonNull && !it.isString }
 
-    private fun isDay(value: Long): Boolean = value in MIN_DAY..LocalDate.MAX.toEpochDay()
+    private fun isDay(value: Long): Boolean = value in MIN_DAY..MAX_DAY
 
-    private fun isInstant(value: Long): Boolean = value in ReadingRules.MIN_AT.epochSecond..Instant.MAX.epochSecond
+    private fun isInstant(value: Long): Boolean = value in ReadingRules.MIN_AT.epochSecond..MAX_SECONDS
 }

@@ -201,6 +201,10 @@ object DashboardFormat {
     }
 
     /** Junto al coche mientras Inicio no tiene el estado leído (#30): el dibujo se ve normal y no dice nada del coche. */
+    internal const val SAVED_AHEAD = "con fecha posterior a la del móvil: revisa su hora"
+    private const val SAVED_NOTICE = "Hay un dato guardado"
+    private const val MINUTE_MILLIS = 60_000L
+    private const val MAX_AHEAD_MILLIS = 5 * MINUTE_MILLIS
     const val CAR_NOTICE = "Sin datos del coche: el dibujo no muestra su estado."
 
     /** Solo cuando Inicio enseña el botón «Leer estado». */
@@ -222,6 +226,20 @@ object DashboardFormat {
         val millis = updatedAt.toEpochMilli()
         return Freshness(StatusFormat.age(millis, nowMillis), dateTime(millis, zone))
     }
+
+    /**
+     * La línea de Inicio sobre lo guardado (#38): solo que lo hay y de hace cuánto, nunca un valor. Con una hora posterior
+     * a la del móvil no dice «ahora»: pide revisar el reloj.
+     */
+    fun savedNotice(at: Instant, nowMillis: Long): String =
+        if (isAhead(at, nowMillis)) "$SAVED_NOTICE $SAVED_AHEAD" else "$SAVED_NOTICE de ${savedAge(at, nowMillis)}"
+
+    /** La antigüedad de un dato guardado: «hace 2 días»; de menos de un minuto, «hace un momento». */
+    internal fun savedAge(at: Instant, nowMillis: Long): String =
+        if (nowMillis - at.toEpochMilli() < MINUTE_MILLIS) "hace un momento" else StatusFormat.age(at.toEpochMilli(), nowMillis)
+
+    /** Más de cinco minutos por delante del móvil. */
+    internal fun isAhead(at: Instant, nowMillis: Long): Boolean = at.toEpochMilli() - nowMillis > MAX_AHEAD_MILLIS
 
     /** El odómetro como cifra (#27; antes la tercera de `headlines`). */
     fun odometer(status: VehicleStatus?): Headline {
