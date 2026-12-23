@@ -187,7 +187,7 @@ class StatusFormatTest {
         assertNull(unavailableRow(phev, "Autonomía de combustión"))
 
         for (engine in listOf(EngineType.HEV, EngineType.ICE)) {
-            val blocks = StatusFormat.blocks(s, engine, EngineType.UNKNOWN)
+            val blocks = StatusFormat.blocks(s, engine)
             for (label in listOf("Autonomía eléctrica", "Autonomía de combustión")) {
                 assertNull("$engine $label", mainRow(blocks, label))
                 assertEquals("$engine $label", StatusFormat.NOT_APPLICABLE, unavailableValue(blocks, label))
