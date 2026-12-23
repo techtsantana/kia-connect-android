@@ -65,9 +65,9 @@ Queda guardado y cifrado en el móvil. Si Kia cambia la firma, hará falta uno n
   no publica el suyo. Iniciar sesión gasta unas 15.
 - **Bloqueos y cambios.** Kia puede bloquear tu cuenta o cambiar la API sin avisar.
 - **Condiciones de uso.** Usar una app no oficial puede incumplir las condiciones de Kia. **Este proyecto no las ha analizado**: la decisión es tuya.
-- **Coches eléctricos.** La app no enseña todavía el nivel de la batería de tracción ni la carga, y en «Estado» todavía salen datos de motor de
-  combustión, como el aceite. No todo lo que cambia según el motor se ha comprobado con un coche real. Si la app dice «Motor desconocido», un
-  eléctrico puede ver «Combustible 0 %» y un aviso falso de combustible bajo.
+- **Coches eléctricos e híbridos enchufables.** La app no enseña todavía el nivel de la batería de tracción ni la carga. En «Estado», a un
+  eléctrico todavía le salen datos de motor de combustión, como el aceite. No todo lo que cambia según el motor se ha comprobado con un coche
+  real. Si la app dice «Motor desconocido», un eléctrico puede ver «Combustible 0 %» y un aviso falso de combustible bajo.
 - **Batería de 12 V.** «Forzar lectura» despierta el coche y gasta batería. La app permite 2 al día, con 30 minutos entre ellas, y no lo hace si la
   batería está baja. Esta función no se ha probado todavía con un coche real.
 - **Seguridad.** Los datos pueden ser antiguos o incorrectos. No los uses para decidir si el coche está cerrado o si es seguro conducir.
