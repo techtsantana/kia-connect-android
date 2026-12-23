@@ -35,7 +35,8 @@ regla de la v1. Los kilómetros de cada día revelan hábitos, no hay segundo pl
 
 ## Consecuencias
 - El conjunto cerrado del almacén admite estos cuatro datos y ninguno más. El formato (v1) hay que mantenerlo o migrarlo; otra versión no se lee ni se sobrescribe.
-- Si la clave falla o el usuario guardado no se puede leer, no se escribe ni se borra nada. Sin poder leer el usuario, el login tampoco sigue.
+- Si en ese momento la clave no está disponible o el usuario guardado no se puede leer, la app no escribe ni borra nada por su cuenta; «Borrar historial» sí borra uno ilegible. Una entrada dañada, que no se
+  puede descifrar, la quita el almacén al leerla, e Inicio vuelve a preguntar. Sin poder leer el usuario, el login tampoco sigue.
 - Un APK anterior ignora la entrada: solo la borran «Cerrar sesión» o desinstalar, y no caduca.
 
 **Riesgos conocidos, aceptados:**

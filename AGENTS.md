@@ -599,7 +599,7 @@ dependencias ni subida de versión. **No instalar un APK de la rama**: el format
 - **Solo guarda `ReadingRecorder`**, que envuelve `cachedStatus` y `forceRefresh` y nunca cambia su resultado. **El ticket (`historyTicket`) se pide antes de la petición** y se comprueba bajo el `Mutex`:
   activar, apagar, borrar, cambiar de coche o de usuario y cerrar sesión suben `historyEpoch`, y esa lectura ya no se guarda. No pedirlo más tarde.
 - **De quién es**: `SessionManager` calcula una marca de usuario y coche. Si no casa, cuenta como ausente y se borra; si no se puede borrar, `HistoryView.NotErased` («Reintentar el borrado»).
-  Usuario o entrada que no se pueden leer: ni se escribe ni se borra; si es el usuario, además, el login da `StorageUnavailable`. `storedEntries()` se consulta siempre **después** de `get`.
+  Usuario o entrada que no se pueden leer: la app ni escribe ni borra por su cuenta («Borrar historial» sí borra una ilegible, y una dañada la quita el almacén); si es el usuario, además, el login da `StorageUnavailable`. `storedEntries()` se consulta siempre **después** de `get`.
 - **Un dato guardado nunca es un estado leído**: no entra en `_status`, ni en anillos, coche, avisos o «Forzar lectura». Inicio solo recibe `savingMode` y `lastSavedAt`; los valores, solo «Evolución»
   (`HomeSection.HISTORY`, ventana segura, Atrás a Inicio). Ajustes enseña el número de días.
 - **Tras borrar la entrada** (cambiar de coche, otro usuario, cerrar sesión), Inicio vuelve a preguntar. «Borrar historial» conserva el interruptor como estaba.

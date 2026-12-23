@@ -56,7 +56,7 @@ quiere nada de la app oficial ni de la marca Kia. Inicio admite capturas (QT9-1,
 ## Consecuencias
 - **Capturas de Inicio (S5, aceptada):** tras «Leer estado», la miniatura de recientes y las capturas de Inicio muestran el
   estado (combustible, odómetro, cierres abiertos). Es el mismo dato que «Estado» ya mostraba sin protección (QT9-1), pero
-  Inicio es donde aterriza la app. Antes de leer no hay datos del coche en memoria ni en la miniatura (desde #38 puede salir la antigüedad del dato guardado, ver la enmienda). Ubicación, Viajes,
+  Inicio es donde aterriza la app. Antes de leer no hay datos del coche en memoria ni en la miniatura (desde #38, con el historial aceptado, abrir Inicio sí carga en memoria los valores guardados, aunque solo enseña su antigüedad; ver la enmienda). Ubicación, Viajes,
   Estadísticas y Crudo siguen protegidas.
 - 24 ficheros Apache-2.0 en `res/` (25 al decidir): los incluye «Acerca de y licencias» desde #10 ([ADR-0011](0011-version-publicacion-y-licencias.md)).
 - La silueta, las tarjetas, la barra y las gráficas no tienen test de UI: se prueban por sus formateadores puros y

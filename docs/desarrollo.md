@@ -158,9 +158,9 @@ Hacerla después de Q-T36, que cambia de vehículo y borraría el historial. Si 
 | Paso | Qué se hace y qué tiene que salir | Peticiones |
 |---|---|---|
 | 1 | Abrir la app: sigue la sesión y sale «¿Guardar un historial en este móvil?». Tocar «Guardar historial»: la pregunta desaparece | 0 |
-| 2 | «Leer estado» y luego «Actualizar». En Ajustes, «1 día guardado» (2 si el dato del coche cambia de día entre las dos; 0 si el coche no manda la hora del dato) | 2 |
+| 2 | «Leer estado» y luego «Actualizar». En Ajustes, «1 día guardado» (2 si el dato del coche cambia de día entre las dos; 0 si el coche no manda la hora del dato). Con «0 días guardados», parar aquí y anotar «paso 2, sin días guardados»: no repetir la lectura | 2 |
 | 3 | Cerrar la app del todo, poner el modo avión y abrirla: Inicio dice que hay un dato guardado y de hace cuánto, sin ningún valor; anillos y coche, sin lectura. No tocar «Leer estado» | 0 |
-| 4 | «Ver evolución»: el último dato, las gráficas de «31 días» y «12 meses» con sus huecos, y, si solo hay un día guardado, el aviso de que para los kilómetros hace falta más de una lectura. Mirarlo en los dos temas. Probar una captura: no debe dejar | 0 |
+| 4 | «Ver evolución»: el último dato, las gráficas de «31 días» y «12 meses» con sus huecos, y, si solo hay un día guardado, el aviso de que para los kilómetros hace falta más de una lectura. Mirarlo en los dos temas. Probar una captura: no debe dejar; si sale, borrarla y anotar «mal» | 0 |
 | 5 | Ajustes → apagar el interruptor → «Apagar»: Inicio ya no dice nada del dato guardado. Volver a activarlo y «Borrar historial»: «0 días guardados». Quitar el modo avión | 0 |
 
 Al terminar, el historial queda activado y vacío.
