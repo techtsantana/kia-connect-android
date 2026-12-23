@@ -1,9 +1,9 @@
 package io.github.techtsantana.kiaconnect.core.secure
 
 /**
- * Entradas del almacén cifrado. Conjunto CERRADO: los datos del coche (estado, ubicación, viajes) no entran nunca en
- * la v1; la ficha del vehículo elegido sí, sin VIN. `storageKey` es el nombre de la clave en DataStore y forma parte
- * del AAD: cambiarlo hace ilegible lo guardado.
+ * Entradas del almacén cifrado. Conjunto CERRADO. Del coche solo entran la ficha del vehículo elegido, sin VIN, y el
+ * historial de #38 (cuatro datos con su día, ADR-0013); nunca la ubicación, los viajes, el VIN ni el JSON de Kia.
+ * `storageKey` es el nombre de la clave en DataStore y forma parte del AAD: cambiarlo hace ilegible lo guardado.
  */
 enum class SecureEntry(val storageKey: String) {
     USERNAME("username"),
@@ -17,6 +17,11 @@ enum class SecureEntry(val storageKey: String) {
      * (#36): sin VIN ni `raw`. No es estado del coche.
      */
     SELECTED_VEHICLE("selected_vehicle"),
+    /**
+     * Historial de lecturas (#38, ReadingHistoryCodec), solo si el usuario lo activa: combustible, autonomía, kilómetros y
+     * 12 V de la última lectura de cada día, con su día.
+     */
+    READING_HISTORY("reading_history"),
 }
 
 /** Almacén de secretos. Ningún método lanza; los fallos se devuelven como null o false. */

@@ -168,6 +168,7 @@ class DataStoreSecureStoreTest {
             "device_id",
             "signing_profile",
             "selected_vehicle",
+            "reading_history",
         )
         val actual = SecureEntry.entries.map { it.storageKey }
 
