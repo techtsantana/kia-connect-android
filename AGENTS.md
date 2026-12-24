@@ -1,10 +1,10 @@
 # AGENTS.md — kia-connect-android
 
-Actualizado: 2026-12-22
+Actualizado: 2026-12-23
 
 App Android nativa (Kotlin + Jetpack Compose) de **solo lectura** para ver datos de un Kia vía la API no oficial de Kia Connect Europa. Repo
-público, un único permiso (`INTERNET`). **Versión 0.1.0 (`versionCode` 100): la v1 (#1) está completa en el código. Publicar v0.1.0 y probarla en un móvil (Q-T10)
-están pendientes.** La release lleva etiqueta y notas, **sin APK** ([ADR-0011](docs/adr/0011-version-publicacion-y-licencias.md)).
+público, un único permiso (`INTERNET`). **Versión 0.1.0 (`versionCode` 100): la v1 (#1) está completa en el código. La v0.1.0 está sin publicar:
+espera al arreglo de #43 y a su prueba en el móvil (Q-T43).** El borrador hecho sobre `db0552b` no se publica. La release lleva etiqueta y notas, **sin APK** ([ADR-0011](docs/adr/0011-version-publicacion-y-licencias.md)).
 
 La UI solo habla con `AppGateway`; tras elegir coche, `Home` ofrece ocho secciones con una barra inferior de cuatro pestañas. Lo confirmado en un móvil
 real y lo que falta está en «Pruebas reales»; lo que solo se apoya en MockWebServer, vectores sintéticos o tests JVM sigue sin probar contra Kia.
@@ -444,8 +444,15 @@ medidos y procedimiento Q-T29: `docs/superpowers/plans/2026-12-21-29-mejoras-v3.
   - `noHardcodedColorsOutsideTheme`: fuera de `ui/theme/`, ni `Color(0x` ni `Color.Black`, `White`, `Gray`, `DarkGray` o `LightGray`.
     **Huecos**: otros nombres (`Color.Red`), `Color(255, …)` y `Color.hsl(`.
   - Ampliadas con `LevelBands.kt`: `viewModelsArePure` y `overviewShowsOnlyStatus`.
-- **Limitación**: `fuelAlert` y el escalón de combustible no miran el tipo de motor; un eléctrico con poca autonomía recibiría
-  también este aviso, con el icono de combustible.
+- **Combustible según el motor (#43)**: `DashboardFormat.gauges`, `DashboardFormat.fuelAlert` y `StatusFormat.blocks` piden el `EngineType` **sin valor por
+  defecto**; no se lo pongas. Plan: `docs/superpowers/plans/2026-12-23-43-combustible-electricos.md`.
+  - Con `EV` no hay anillo ni escalón de combustible, y `fuelAlert` solo avisa con la autonomía en `CRITICAL`. En «Estado», el primer bloque es `BlockKind.RANGE` y las dos
+    filas de combustible salen como `NOT_APPLICABLE`. `rangeIcon` da la batería en vez del surtidor.
+  - **Con `EV` se ignora el aviso de combustible del coche** (`lowWarning`). Que ningún eléctrico lo use para la batería es un supuesto sin verificar (H43-1).
+  - Los demás motores, `UNKNOWN` incluido, siguen como antes: un eléctrico que llegue como `UNKNOWN` aún puede ver «Combustible 0 %» y el aviso falso. Un 0 % no se trata
+    como «sin lectura», porque en un coche de combustión puede ser cierto.
+  - **Pendiente en #39**: batería de tracción, carga, y el aceite, el consumo «desde el repostaje» y la tarjeta «Avisos» en eléctricos.
+  - **No verificado** (Q-T43, pendiente): nada de esto se ha visto en un móvil.
 - **Visto en Q-T29** (respuesta global, sin anotar cada paso): los textos en modo oscuro y los colores en los dos temas. **Los límites de #33, vistos el
   2026-12-22**, bien, también con respuesta global ([resultado](https://github.com/techtsantana/kia-connect-android/issues/33#issuecomment-7958580263)). **No verificado en
   dispositivo**: que los dos anillos queden redondos e iguales con una insignia larga, la barra de peticiones de Ajustes, TalkBack sobre anillos y cifras, y
@@ -513,12 +520,13 @@ Decisión y alternativas: [ADR-0011](docs/adr/0011-version-publicacion-y-licenci
   - `UiRulesTest.nativeOwnersRetained` no ve un `ToneMapper` creado con argumentos ni un `Builder(` importado sin su clase.
   - `UiRulesTest.assetsAreClosed` no ve un alias de `context.assets`, un salto de línea antes de `.open(` ni `getResourceAsStream`.
   - `LicensesScreen` no captura un fallo al leer un texto: cerraría la app. Muy improbable, el fichero va dentro del APK.
-- **No verificado en dispositivo** (Q-T10): la pantalla y la instalación encima del APK anterior.
+- **Q-T10** (2026-12-22, APK firmado de `db0552b`): [«bien»](https://github.com/techtsantana/kia-connect-android/issues/10#issuecomment-7971177274), respuesta global. No consta anotado ningún paso concreto, tampoco la pantalla de licencias ni que
+  la sesión se conservara al instalar encima.
 
 ### Pruebas reales
 
-Qué confirmó cada una (Q-T1, Q-T9, Q-T20, Q-T21, Q-T27, Q-T29 y Q-T30), con su procedimiento, y lo que sigue sin verificar: tabla de
-[`docs/desarrollo.md`](docs/desarrollo.md#pruebas-en-un-móvil-real). **Pendiente: Q-T10 (#10).** Al terminar una, se actualizan esa tabla, el ADR y la sección de aquí.
+Qué confirmó cada una (Q-T1, Q-T9, Q-T20, Q-T21, Q-T27, Q-T29, Q-T30 y Q-T10), con su procedimiento, y lo que sigue sin verificar: tabla de
+[`docs/desarrollo.md`](docs/desarrollo.md#pruebas-en-un-móvil-real). **Pendiente: Q-T43 (#43).** Al terminar una, se actualizan esa tabla, el ADR y la sección de aquí.
 
 Reglas de toda prueba en el móvil:
 
@@ -592,6 +600,9 @@ triplete (`kia-fingerprint-triplet`) **no dependen del nombre del campo**.
   código de `5de17f0`: https://github.com/techtsantana/kia-connect-android/actions/runs/50920035711
 - #33: `LevelBandsTest` y `DashboardFormatTest` con los límites nuevos, cada frontera por los dos lados (también en millas y en `fuelAlert`).
   Último run verde (608 tests, 0 fallos; lint 0 errores y 7 avisos) sobre el código de `6e98db5`: https://github.com/techtsantana/kia-connect-android/actions/runs/51101251062
+- #43: `DashboardFormatTest` (`electricHasNoFuel`, `electricLowRangeAlert`), `StatusFormatTest` (`electricFuelRowsDoNotApply`), `otherEnginesUnchanged` en los dos y
+  `AppLayoutTest.singleGauge`. Los tres primeros fallan sin el arreglo ([run 51454124303](https://github.com/techtsantana/kia-connect-android/actions/runs/51454124303)). Último run verde
+  (628 tests, 0 fallos; lint 0 errores y 7 avisos) sobre el código de `3fcd27d`: https://github.com/techtsantana/kia-connect-android/actions/runs/51454716063
 - #30: `ui/home/CarEnvironmentTest` (nuevo, 14 casos); ampliados `CarModelGlbTest` (geometría, límites, accesores y cajas), `CarSceneModelTest`
   (encuadre, óvalo, tintes y aspecto con lectura y sin ella), `DashboardFormatTest` (`carNoticeOnlyWithoutReading`),
   `ui/theme/AppColorsTest` y `core/UiRulesTest` (dos reglas nuevas). Último run verde (608 tests, 0 fallos; lint 0 errores y 7 avisos)

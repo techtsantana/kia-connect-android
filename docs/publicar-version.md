@@ -1,6 +1,6 @@
 # Publicar una versión
 
-Actualizado: 2026-12-22
+Actualizado: 2026-12-23
 
 Procedimiento para sacar una versión con etiqueta y notas, **sin APK**. Decisión y alternativas:
 [ADR-0011](adr/0011-version-publicacion-y-licencias.md). **Todavía no se ha ejecutado entero**: v0.1.0 será la primera.
@@ -73,7 +73,7 @@ if ($sha -cnotmatch '^[0-9a-f]{40}$') { throw 'Hace falta el SHA completo' }
    unzip -p app-release.apk "$rsa" | openssl pkcs7 -inform DER -print_certs | openssl x509 -outform DER | sha256sum
    ```
 
-4. **Tomás instala ese fichero encima** y hace la prueba de la versión (para 0.1.0, Q-T10, en el [plan de #10](superpowers/plans/2026-12-22-10-v0.1.0.md)).
+4. **Tomás instala ese fichero encima** y hace la prueba de la versión (para 0.1.0, Q-T43, en [`desarrollo.md`](desarrollo.md#q-t43-combustible-según-el-motor-43)).
    Si algo falla, no se publica: se arregla en otro PR y se empieza de nuevo.
 
 5. **Notas finales y borrador.** Las notas se leen **del commit `$sha`**, no de la carpeta de trabajo, y se guardan fuera del repo con los dos valores puestos.

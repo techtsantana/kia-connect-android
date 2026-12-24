@@ -25,7 +25,7 @@ data class Headline(
     override fun toString(): String = "Headline(label=$label, level=$level)"
 }
 
-/** Los dos anillos de Inicio (#27). */
+/** Los dos anillos de Inicio (#27); un eléctrico solo tiene el de 12 V (#43). */
 enum class GaugeKind { FUEL, BATTERY_12V }
 
 /**
@@ -95,12 +95,14 @@ object DashboardFormat {
      * Combustible y batería de 12 V, en este orden (#27). status == null → los dos UNKNOWN. Desde #29 la autonomía sale
      * del anillo ([figures]) y cada anillo lleva su escalón: el del combustible es el peor entre el depósito y la
      * autonomía, como mínimo LOW con el aviso del coche; el de la 12 V es orientativo y desaparece con cualquier aviso
-     * del coche (S1 de la pasada `plan`).
+     * del coche (S1 de la pasada `plan`). Con [engine] EV solo sale el de 12 V, también sin leer (#43): un eléctrico
+     * puede mandar el depósito a cero. Con motor desconocido salen los dos.
      */
-    fun gauges(status: VehicleStatus?): List<Gauge> {
+    fun gauges(status: VehicleStatus?, engine: EngineType): List<Gauge> {
+        val electric = engine == EngineType.EV
         if (status == null) {
-            return listOf(
-                Gauge(GaugeKind.FUEL, LABEL_FUEL, NO_READING, StatusLevel.UNKNOWN, null, null, null),
+            return listOfNotNull(
+                Gauge(GaugeKind.FUEL, LABEL_FUEL, NO_READING, StatusLevel.UNKNOWN, null, null, null).takeUnless { electric },
                 Gauge(GaugeKind.BATTERY_12V, LABEL_BATTERY, NO_READING, StatusLevel.UNKNOWN, null, null, null),
             )
         }
@@ -119,7 +121,7 @@ object DashboardFormat {
         }
         val (fuelBand, fuelBandText) = fuelBand(status)
         val batteryBand = if (batteryLevel == StatusLevel.PROBLEM) null else LevelBands.battery12v(b.percent)
-        return listOf(
+        return listOfNotNull(
             Gauge(
                 GaugeKind.FUEL,
                 LABEL_FUEL,
@@ -130,7 +132,7 @@ object DashboardFormat {
                 fuel.levelPercent?.coerceIn(0, 100),
                 fuelBand,
                 fuelBandText,
-            ),
+            ).takeUnless { electric },
             Gauge(
                 GaugeKind.BATTERY_12V,
                 LABEL_BATTERY,
@@ -165,9 +167,11 @@ object DashboardFormat {
      * PROBLEM con algún CRITICAL; si no, WARNING. Título «Autonomía baja» si lo único que falla es la autonomía (sin aviso
      * del coche y con el depósito fuera de CRITICAL); si no, «Combustible bajo». El texto no repite el título: «Depósito:
      * 12 % · autonomía: 45 km», más « (aviso del coche)». Solo lee `fuel` y `range`; las partes sin lectura se omiten.
+     * Con [engine] EV no lee `fuel` (#43): solo avisa con la autonomía en CRITICAL.
      */
-    fun fuelAlert(status: VehicleStatus?): FuelAlert? {
+    fun fuelAlert(status: VehicleStatus?, engine: EngineType): FuelAlert? {
         if (status == null) return null
+        if (engine == EngineType.EV) return electricRangeAlert(status)
         val percent = status.fuel.levelPercent
         val total = status.range.total
         val carWarning = status.fuel.lowWarning == true
@@ -186,6 +190,13 @@ object DashboardFormat {
         }.replaceFirstChar { it.titlecase(Locale.ROOT) }
         val level = if (fuelCritical || rangeCritical) StatusLevel.PROBLEM else StatusLevel.WARNING
         return FuelAlert(level, title, text)
+    }
+
+    private fun electricRangeAlert(status: VehicleStatus): FuelAlert? {
+        val total = status.range.total
+        val unit = status.range.unit
+        if (LevelBands.range(total, unit) != LevelBand.CRITICAL) return null
+        return FuelAlert(StatusLevel.PROBLEM, RANGE_ALERT, "$LABEL_RANGE: ${StatusFormat.distance(total, unit)}")
     }
 
     /**
@@ -384,6 +395,7 @@ object DashboardFormat {
         BlockKind.CLIMATE -> "Clima"
         BlockKind.WARNINGS -> "Avisos"
         BlockKind.ENERGY -> "Combustible, autonomía y odómetro"
+        BlockKind.RANGE -> "Autonomía y odómetro"
         BlockKind.UNAVAILABLE -> StatusFormat.UNAVAILABLE_TITLE
     }
 
